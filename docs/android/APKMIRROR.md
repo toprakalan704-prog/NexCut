@@ -36,3 +36,7 @@ Run from the project root with JDK 17, Android SDK Platform 36 and Build Tools 3
     ./Check-AndroidRelease.ps1 -Apk $signedApk -CertificateSha256 $trustedFingerprint
 
 The inspection switch skips signature assurance. The signed check validates manifest fields, allowed permissions, ZIP alignment and the v2 certificate. Neither mode verifies legal rights, device support or APKMirror acceptance.
+
+## Signature regression test
+
+After building the unsigned APK, set JAVA_HOME and ANDROID_HOME and run ./Test-AndroidSignature.ps1 from the repository root. It signs a temporary copy with a disposable certificate, verifies its fingerprint, checks rejection of a different fingerprint and a modified file, then deletes the fixture and key. This test does not sign the release.
