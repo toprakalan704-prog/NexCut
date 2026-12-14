@@ -7,7 +7,7 @@
 **NexCut Mobile**
 Trim a video, add a centered title and loop a music track over the original audio. Preview the edit and save a new MP4 on your Android device.
 
-Choose a local video with the Android document picker, set the start and end points, then render a preview. Save one draft to return to later. Keep the selected files available. Adding music mixes it with the original sound, so listen to the preview before exporting.
+Choose a local video with the Android document picker, scrub to set the start and end points, adjust original and music audio levels, then render a preview. Save one draft to return to later. Keep the selected files available.
 
 NexCut Mobile works without a NexCut account, subscription, advertisements or export watermark. Editing uses local files. A cloud document provider can use its own network connection. Use only media you have permission to edit.
 
@@ -16,8 +16,8 @@ NexCut Mobile works without a NexCut account, subscription, advertisements or ex
 - [Official Android page](https://nexcutstudio.vercel.app/android) and [privacy information](https://nexcutstudio.vercel.app/#privacy)
 - Application ID dev.nexcut.studio · Android 8.0 or newer · target API 36
 - Standalone APK · arm64-v8a, armeabi-v7a, x86 and x86_64
-- Private test version 0.1.0-alpha02 (3). Confirm the final public version after testing.
-- This iteration adds state restoration after activity recreation and rejects export to the exact source video or music URI. Save a draft explicitly before leaving.
+- Private test version 0.1.0-alpha03 (4). Confirm the final public version after testing.
+- This iteration retains active `Transformer` render progress across screen rotation, adds live source scrubbing, supports transient SAF providers and orphan output cleanup, enables OpenGL HDR-to-SDR tone-mapping, adds `0%–100%` video/music gain controls and rejects export to the exact source video or music URI. Save a draft explicitly before closing the app.
 
 ## Owner checklist
 

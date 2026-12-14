@@ -17,3 +17,6 @@ keystore.properties
 google-services.json
 outputs/
 docs/RETIREMENT.md
+windows/bin/
+windows/obj/
+windows/out/

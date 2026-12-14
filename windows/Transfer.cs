@@ -18,16 +18,29 @@ internal sealed class Transfer
     internal Uri? Fixture;
     internal System.Security.Cryptography.X509Certificates.X509Certificate2? Trust;
 #endif
-    static bool Public(IPAddress ip){
+    internal static bool Public(IPAddress ip){
         if(ip.IsIPv4MappedToIPv6)ip=ip.MapToIPv4();
         var b=ip.GetAddressBytes();
-        if(b.Length==16)return (b[0]&224)==32 && !(b[0]==32 && b[1] is 1 or 2);
+        if(b.Length==16){
+            if((b[0]&0xE0)!=0x20)return false;
+            if(b[0]==0x20&&b[1]==0x02)return false;
+            if(b[0]==0x20&&b[1]==0x01&&(b[2]<=0x01||(b[2]==0x0D&&b[3]==0xB8)))return false;
+            return true;
+        }
         return b[0] switch{
             0 or 10 or 127 or >=224=>false,100=>b[1] is <64 or >127,
             169=>b[1]!=254,172=>b[1] is <16 or >31,
             192=>b[1] is not (0 or 88 or 168),198=>b[1] is not (18 or 19 or 51),
             203=>b[1]!=0,_=>true
         };
+    }
+    static bool LoopbackOrPrivate(IPAddress ip){
+        if(ip.IsIPv4MappedToIPv6)ip=ip.MapToIPv4();
+        if(IPAddress.IsLoopback(ip))return true;
+        var b=ip.GetAddressBytes();
+        if(b.Length==16)return b.All(x=>x==0)||(b[0]&0xFE)==0xFC||(b[0]==0xFE&&(b[1]&0xC0)==0x80);
+        return b[0] is 0 or 10 or 127||(b[0]==100&&b[1] is >=64 and <=127)||(b[0]==169&&b[1]==254)||
+               (b[0]==172&&b[1] is >=16 and <=31)||(b[0]==192&&b[1]==168);
     }
     public static string Ext(Uri u)=>Path.GetExtension(u.AbsolutePath).ToLowerInvariant();
     static readonly Dictionary<string,string[]> types=new(){
@@ -63,9 +76,10 @@ internal sealed class Transfer
 #endif
         h.ConnectCallback=async (ctx,ct)=>{
             var ips=await Dns.GetHostAddressesAsync(ctx.DnsEndPoint.Host,ct);
-            if(ips.Length==0||!ips.All(Public))throw new IOException("Non-public destination blocked.");
+            var allowed=ips.Where(Public).ToArray();
+            if(allowed.Length==0||ips.Any(LoopbackOrPrivate))throw new IOException("Non-public destination blocked.");
             var socket=new Socket(SocketType.Stream,ProtocolType.Tcp);
-            try{await socket.ConnectAsync(ips,443,ct);return new NetworkStream(socket,true);}
+            try{await socket.ConnectAsync(allowed,443,ct);return new NetworkStream(socket,true);}
             catch{socket.Dispose();throw;}
         };
         return new(h);

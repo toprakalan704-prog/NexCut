@@ -14,7 +14,7 @@ public partial class Studio:Window
     readonly List<Project> history=[], future=[];
     readonly DispatcherTimer timer=new(){Interval=TimeSpan.FromMilliseconds(125)};
     CancellationTokenSource? job;
-    bool refreshing,playing,updating,light,closing,dirty;
+    bool refreshing,playing,updating,light,closing,dirty,loadingClip;
     int rotation;
     string? preview;
     int Index=>Track.SelectedIndex;
@@ -162,25 +162,63 @@ public partial class Studio:Window
         Mix.IsEnabled=RemoveBed.IsEnabled=model.Bed!=null;
         UndoButton.IsEnabled=history.Count>0;RedoButton.IsEnabled=future.Count>0;
         Recovery.IsEnabled=File.Exists(Local.Recovery);Cancel.IsEnabled=job!=null;
+        ResetPlayer();
         refreshing=false;LoadClip();
     }
     void ResizeTrack(){
         for(int i=0;i<Track.Items.Count;i++)
             ((ListBoxItem)Track.Items[i]).Width=Math.Clamp(80+model.Clips[i].Length*Zoom.Value,148,4000);
     }
-    void Selected(object sender,SelectionChangedEventArgs e){if(!refreshing)LoadClip();}
+    internal bool HasUnappliedInspectorChanges(){
+        if(Current is not Clip c)return false;
+        return StartAt.Text!=Num(c.In)||EndAt.Text!=Num(c.Out)||Rate.Text!=Num(c.Rate)||
+               Gain.Text!=Num(c.Gain*100)||Fade.Text!=Num(c.Fade)||Crop.Text!=c.Crop.ToString()||
+               Caption.Text!=c.Title||(Mono.IsChecked==true)!=c.Mono||(Dip.IsChecked==true)!=c.Dip||
+               Art.SelectedIndex!=c.Art||rotation!=c.Turns;
+    }
+    internal void UpdateInspectorState(){
+        if(loadingClip||ApplyButton==null)return;
+        bool modified=HasUnappliedInspectorChanges();
+        ApplyButton.Content=modified?"Apply *":"Apply";
+    }
+    void InspectorEdited(object s,RoutedEventArgs e)=>UpdateInspectorState();
+    void InspectorKeys(object s,KeyEventArgs e){
+        if(e.Key==Key.Enter&&Keyboard.Modifiers==ModifierKeys.Control){Apply(s,e);e.Handled=true;}
+    }
+    void Selected(object sender,SelectionChangedEventArgs e){
+        if(refreshing)return;
+        bool lostDraft=(string)ApplyButton.Content=="Apply *";
+        LoadClip();
+        if(lostDraft)Note("Switched clip   /   Unapplied inspector edits were not committed (use Apply or Ctrl+Enter)");
+    }
     void LoadClip(){
-        ResetPlayer();
-        Fields.IsEnabled=Current!=null;
-        if(Current is not Clip c){
-            foreach(var box in new[]{StartAt,EndAt,Rate,Gain,Fade,Crop,Caption})box.Clear();
-            Art.SelectedIndex=0;Mono.IsChecked=Dip.IsChecked=false;return;
+        loadingClip=true;
+        try{
+            Fields.IsEnabled=Current!=null;
+            if(preview==null){
+                Seek.Maximum=Current?.Length??0;
+                Position(0);
+                Hint.Text=Current?.Media.Name??"Start with a clip";
+                More.Text=Current==null?"Import media or open a saved project":"Press Play to render a preview of the timeline";
+                Play.IsEnabled=Current!=null;
+            }else if(!playing&&Current!=null){
+                var clipOffset=model.Clips.Take(Index).Sum(x=>x.Length);
+                Player.Position=TimeSpan.FromSeconds(clipOffset);
+                Position(clipOffset);
+            }
+            if(Current is not Clip c){
+                foreach(var box in new[]{StartAt,EndAt,Rate,Gain,Fade,Crop,Caption})box.Clear();
+                Art.SelectedIndex=0;Mono.IsChecked=Dip.IsChecked=false;return;
+            }
+            Track.ScrollIntoView(Track.SelectedItem);
+            StartAt.Text=Num(c.In);EndAt.Text=Num(c.Out);Rate.Text=Num(c.Rate);
+            Gain.Text=Num(c.Gain*100);Fade.Text=Num(c.Fade);Crop.Text=c.Crop.ToString();
+            Caption.Text=c.Title;Mono.IsChecked=c.Mono;Dip.IsChecked=c.Dip;
+            Art.SelectedIndex=c.Art;rotation=c.Turns;Rotate.Content=$"↻ {rotation*90}°";
+        }finally{
+            loadingClip=false;
+            UpdateInspectorState();
         }
-        Track.ScrollIntoView(Track.SelectedItem);
-        StartAt.Text=Num(c.In);EndAt.Text=Num(c.Out);Rate.Text=Num(c.Rate);
-        Gain.Text=Num(c.Gain*100);Fade.Text=Num(c.Fade);Crop.Text=c.Crop.ToString();
-        Caption.Text=c.Title;Mono.IsChecked=c.Mono;Dip.IsChecked=c.Dip;
-        Art.SelectedIndex=c.Art;rotation=c.Turns;Rotate.Content=$"↻ {rotation*90}°";
     }
     bool CanReplace()=>!dirty||MessageBox.Show(this,"Replace the current edit? Save a project copy first if you want to keep it.","NexCut Studio",MessageBoxButton.YesNo)==MessageBoxResult.Yes;
     void Commit(Project next,int index){
@@ -199,7 +237,7 @@ public partial class Studio:Window
     }
     void Undo(object s,RoutedEventArgs e)=>Try(()=>Travel(history,future));
     void Redo(object s,RoutedEventArgs e)=>Try(()=>Travel(future,history));
-    void Turn(object s,RoutedEventArgs e){rotation=(rotation+1)%4;Rotate.Content=$"↻ {rotation*90}°";}
+    void Turn(object s,RoutedEventArgs e){rotation=(rotation+1)%4;Rotate.Content=$"↻ {rotation*90}°";UpdateInspectorState();}
     void Apply(object s,RoutedEventArgs e)=>Try(()=>{
         if(Current is not Clip c)return;
         double Read(TextBox box)=>double.TryParse(box.Text.Replace(',','.'),NumberStyles.Float,CultureInfo.InvariantCulture,out var d)&&double.IsFinite(d)?d:throw new InvalidDataException("Enter a number for "+System.Windows.Automation.AutomationProperties.GetName(box));
@@ -272,7 +310,14 @@ public partial class Studio:Window
     async Task OpenFile(string path){
         if(job!=null||!CanReplace())return;
         await Work("Verifying project sources…",async ct=>{
-            var next=await Local.Open(path,ct);
+            var next=await Local.Open(path,ct,(missing,_)=>Dispatcher.InvokeAsync(()=>{
+                if(closing||!IsActive)return (string?)null;
+                if(MessageBox.Show(this,$"Missing source file: {missing.Name}\n\nLocate the moved media file to relink this project?","Relink Media · NexCut Studio",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)
+                    return null;
+                var ext=Path.GetExtension(missing.Path);
+                var locate=new OpenFileDialog{Title=$"Locate {missing.Name}",FileName=missing.Name,Filter=$"Matching media (*{ext})|*{ext}|All supported media|*.mp4;*.mov;*.m4a;*.wav;*.flac;*.mp3;*.jpg;*.jpeg;*.png"};
+                return locate.ShowDialog(this)==true?locate.FileName:null;
+            }).Task);
             model=next;history.Clear();future.Clear();dirty=path==Local.Recovery;Refresh(0);Note("Opened   /   "+path);
         });
     }
@@ -317,6 +362,10 @@ public partial class Studio:Window
                 case Key.I:Import(s,e);break; case Key.O:Open(s,e);break;case Key.S:Save(s,e);break;
                 case Key.Z:Undo(s,e);break;case Key.Y:Redo(s,e);break;case Key.E:Export(s,e);break;default:return;
             }
+        }else if(Keyboard.Modifiers==ModifierKeys.Alt){
+            if(e.Key==Key.Left)Earlier(s,e);
+            else if(e.Key==Key.Right)Later(s,e);
+            else return;
         }else if(e.Key==Key.Space)Toggle(s,e);
         else if(e.Key==Key.S)Split(s,e);else if(e.Key==Key.Delete)Remove(s,e);else return;
         e.Handled=true;

@@ -4,7 +4,7 @@
  <Grid Margin="18">
   <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
   <DockPanel Grid.Row="0" Margin="0,0,0,10">
-   <Button DockPanel.Dock="Right" Content="Done" Click="Done" VerticalAlignment="Center"/>
+   <Button DockPanel.Dock="Right" Content="Done" AutomationProperties.Name="Close Audio Lab" Click="Done" VerticalAlignment="Center"/>
    <TextBlock Text="Audio Lab" FontSize="24" FontWeight="SemiBold" VerticalAlignment="Center"/>
    <TextBlock Name="Summary" Margin="15,0" VerticalAlignment="Center" Foreground="{DynamicResource Muted}"/>
   </DockPanel>
@@ -16,7 +16,7 @@
      <StackPanel DockPanel.Dock="Bottom">
       <TextBlock Text="Layer from media bin" Style="{DynamicResource Sub}"/>
       <ComboBox Name="Sources" AutomationProperties.Name="Layer source" DisplayMemberPath="Name" Padding="6" Margin="3"/>
-      <UniformGrid Columns="2"><Button Content="＋ Layer" Click="AddLayer"/><Button Name="DeleteLayer" Content="Remove" Click="RemoveLayer"/></UniformGrid>
+      <UniformGrid Columns="2"><Button Content="＋ Layer" AutomationProperties.Name="Add audio layer" Click="AddLayer"/><Button Name="DeleteLayer" Content="Remove" AutomationProperties.Name="Remove selected audio layer" Click="RemoveLayer"/></UniformGrid>
      </StackPanel>
      <ListBox Name="Channels" AutomationProperties.Name="Clips and added layers" SelectionChanged="SelectTrack" ScrollViewer.HorizontalScrollBarVisibility="Disabled"/>
     </DockPanel>
@@ -40,7 +40,7 @@
       <StackPanel><TextBlock Text="High · 7.5 kHz" Style="{DynamicResource Sub}"/><TextBox Name="High" AutomationProperties.Name="High shelf"/></StackPanel>
      </UniformGrid>
      <DockPanel Margin="0,7,0,4">
-      <Button DockPanel.Dock="Right" Content="Apply changes" Click="Apply" Style="{DynamicResource Primary}"/>
+      <Button DockPanel.Dock="Right" Content="Apply changes" AutomationProperties.Name="Apply audio track changes" Click="Apply" Style="{DynamicResource Primary}"/>
       <TextBlock DockPanel.Dock="Left" Text="Mix reverb" VerticalAlignment="Center" Margin="3,0,8,0"/>
       <TextBlock DockPanel.Dock="Right" Text="{Binding ElementName=Room,Path=Value,StringFormat={}{0:0}%}" Width="48" VerticalAlignment="Center" Margin="8,0,0,0"/>
       <Slider Name="Room" AutomationProperties.Name="Master room reverb percent" Maximum="100" IsSnapToTickEnabled="True" VerticalAlignment="Center"/>
@@ -59,18 +59,18 @@
     </Grid>
     <MediaElement Name="Monitor" Height="0" LoadedBehavior="Manual" UnloadedBehavior="Close" MediaEnded="Ended" MediaFailed="Failed"/>
     <DockPanel Margin="0,6,0,0">
-     <Button Content="Render mix" Name="Listen" Click="Audition"/>
-     <Button Content="▶ Play" Name="Play" Click="Toggle"/>
-     <Button Content="Export mix" DockPanel.Dock="Right" Name="MixFile" Click="ExportMix" Style="{DynamicResource Primary}"/>
-     <Button Content="Extract solo" DockPanel.Dock="Right" Name="Solo" Click="Extract" ToolTip="Export only the selected edited sound without master reverb or other tracks"/>
+     <Button Content="Render mix" Name="Listen" AutomationProperties.Name="Render audio mix preview" Click="Audition"/>
+     <Button Content="▶ Play" Name="Play" AutomationProperties.Name="Play or pause audio mix" Click="Toggle"/>
+     <Button Content="Export mix" DockPanel.Dock="Right" Name="MixFile" AutomationProperties.Name="Export audio mix file" Click="ExportMix" Style="{DynamicResource Primary}"/>
+     <Button Content="Extract solo" DockPanel.Dock="Right" Name="Solo" AutomationProperties.Name="Extract solo track audio" Click="Extract" ToolTip="Export only the selected edited sound without master reverb or other tracks"/>
      <TextBlock Name="Position" VerticalAlignment="Center" FontFamily="Consolas" Margin="10,0"/>
     </DockPanel>
    </StackPanel>
   </Border>
   <DockPanel Grid.Row="3">
-   <Button Name="Cancel" Content="Cancel" Click="StopJob" DockPanel.Dock="Right" Padding="12,3"/>
+   <Button Name="Cancel" Content="Cancel" AutomationProperties.Name="Cancel audio render" Click="StopJob" DockPanel.Dock="Right" Padding="12,3"/>
    <ProgressBar Name="Progress" Maximum="1" Height="5" DockPanel.Dock="Right" Width="110"/>
-   <TextBlock Style="{DynamicResource Sub}" Name="Status" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text,RelativeSource={RelativeSource Self}}" VerticalAlignment="Center"/>
+   <TextBlock Style="{DynamicResource Sub}" Name="Status" AutomationProperties.LiveSetting="Polite" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text,RelativeSource={RelativeSource Self}}" VerticalAlignment="Center"/>
   </DockPanel>
  </Grid>
 </Window>

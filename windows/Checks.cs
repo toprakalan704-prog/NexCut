@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Security.Cryptography;
+using System.Text.Json;
 
 namespace NexCut;
 static class Checks
@@ -52,6 +53,26 @@ static class Checks
         var reopened=await Local.Open(FileAt("saved.nexcut"),token);
         Require(reopened.Clips.SequenceEqual(p.Clips)&&reopened.Bed==music,"save, reopen, split and trim");
         Require((await Local.Open(Local.Recovery,token)).Duration==10,"recovery");
+        var relinkDir=Directory.CreateDirectory(FileAt("relocated")).FullName;
+        var movedBed=Path.Combine(relinkDir,"bed-moved.wav");
+        File.Copy(music.Path,movedBed,true);
+        var missingBed=music with{Path=Path.Combine(relinkDir,"absent-bed.wav")};
+        var staleProj=p with{
+            Bin=[video,missingBed,image],
+            Bed=missingBed,
+            Credits=[new Credit(missingBed.Path,"example.org","Artist","CC BY 4.0","Attribution kept")]
+        };
+        var staleJson=JsonSerializer.Serialize(staleProj);
+        var relinkFile=FileAt("relink.nexcut");
+        await File.WriteAllTextAsync(relinkFile,staleJson,token);
+        await Expect<FileNotFoundException>(()=>Local.Open(relinkFile,token),"missing project source rejected without relink");
+        var relinked=await Local.Open(relinkFile,token,(src,_)=>Task.FromResult<string?>(src.Path==missingBed.Path?movedBed:null));
+        Require(relinked.Bed?.Path==movedBed&&relinked.Credits?.Single().Path==movedBed,"relink moved media and update credit path");
+        foreach(var pubAddr in new[]{"93.184.216.34","2001:4860:4860::8888","2001:470::1","2606:4700:4700::1111"})
+            Require(Transfer.Public(System.Net.IPAddress.Parse(pubAddr)),"allow public IP "+pubAddr);
+        foreach(var privAddr in new[]{"127.0.0.1","10.0.0.1","192.168.1.1","169.254.169.254","::1","::ffff:127.0.0.1","fe80::1","fc00::1","fd12::1","64:ff9b::7f00:1","2002:7f00:1::1","2001:0::1","2001:2::1","2001:10::1","2001:20::1","2001:db8::1"})
+            Require(!Transfer.Public(System.Net.IPAddress.Parse(privAddr)),"block special/private IP "+privAddr);
+        Require(File.Exists(Engine.ResolveTitleFont()),"resolve lower-third system font");
         await Expect<IOException>(()=>Engine.Render(p,video.Path,720,false,4,new Progress<double>(),token),"protect input");
         await Expect<IOException>(()=>Task.Run(()=>Engine.Space(100,1000)),"low disk guard");
         await Expect<FileNotFoundException>(()=>Engine.Probe(FileAt("missing.mp4"),token),"missing");

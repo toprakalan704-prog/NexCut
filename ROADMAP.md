@@ -1,10 +1,10 @@
 # Current milestones
 
-**Studio 0.5.0-dev** · Validate keyboard navigation with a screen reader, verify software-only export on a second PC, review worker containment and prepare a signed release process.
+**Studio 0.5.0-dev** · Validate keyboard navigation with a screen reader, verify software-only and non-Intel hardware export on a second Windows 11 PC, review worker containment and prepare a signed release process.
 
-**Mobile 0.1.0-alpha01** · Test on Android hardware using owned media. Cover document grants, trim, audio, rotation, cancellation, low storage, draft recovery, foreground render and MP4 playback. Keep production signing and public APK distribution pending explicit approval.
+**Mobile 0.1.0-alpha03** · Test on physical Android hardware using owned media (`docs/TESTS.md`). Cover transient and persisted document grants, live scrub, trim, original/music audio levels, HDR-to-SDR tone-mapping, rotation during active render, cancellation, low storage, draft recovery and MP4 playback. Keep production signing and public APK distribution pending explicit approval.
 
-**Website** · Finalize the domain, distribution license and hosting decision before publication. Keep release links absent until signed binaries and checksums are available.
+**Website** · Static status and documentation pages are live at `https://nexcutstudio.vercel.app/` with strict CSP (`style-src 'self'`) and no binary downloads. Finalize custom domain, distribution license and signed checksum verification before publishing any release links.
 
 # Milestones
 

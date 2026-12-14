@@ -1,11 +1,18 @@
 # 0.5.0-dev · Unreleased
 
-- Added the F1 shortcut guide with focus restoration and protected editing while it is open.
-- Aligned Windows development version handling across the executable, installer, SBOM and packaging checks.
-- Established NexCut Mobile 0.1.0-alpha01 as the Android APK project with its existing application ID.
-- Prepared the two-product website and preserved the Windows 0.4.3 user guide.
+- Added the F1 shortcut guide with focus restoration and protected editing while it is open, plus `Ctrl+Enter` inspector apply, dirty `Apply *` indicator, `Alt+Left`/`Alt+Right` clip reordering and screen-reader `AutomationProperties` across Studio, Audio Lab and Media Hub.
+- Preserved rendered 360p previews across timeline clip selection and added interactive missing-media relinking when reopening `.nexcut` projects whose source files moved.
+- Hardened Media Hub HTTPS IPv6/IPv4 filtering (`2001::/16` public global unicast vs IANA special-purpose ranges, plus socket-level DNS rebinding rejection of mixed private/loopback answers).
+- Updated Windows hardware H.264 encoding to probe `h264_qsv` (ICQ `-global_quality 21/23`), `h264_nvenc` (`-cq 21/23`) and `h264_amf` (`-rc cqp`) at runtime with automatic `libx264` fallback, and added lower-third Windows font fallback resolution.
+- Aligned Windows `0.5.0-dev` (`0.5.0.0` in `app.manifest`) across the executable, installer, SBOM and packaging checks.
+- Advanced NexCut Mobile to `0.1.0-alpha03` (`versionCode 4`): `AndroidViewModel`-backed render survival across rotation, live `ExoPlayer` source scrubbing, transient SAF URI compatibility, unused URI grant pruning, orphan SAF output cleanup on failed export, OpenGL HDR-to-SDR tone-mapping, original/music gain sliders (`0%–100%`) with v2 backward-compatible drafts, and replace-edit confirmation.
+- Hardened the static website (`style-src 'self'` across all pages including `/guide`) and synchronized `0.5.0-dev` / `0.1.0-alpha03` documentation.
 
 # Change log
+
+## 0.4.3 · 14 December 2026
+- Fixed the pending media worker startup failure. Added low-integrity processing on a separate desktop, restricted pipe inheritance, bounded diagnostics, exclusive NTFS staging and restored output labels.
+- Tests exercise denied writes, finished export playback and process measurements. The editor model and project schema are unchanged.
 
 ## 0.4.2 · Import review and credit records
 - Choose the output format in Studio, confirm usage rights and select a new filename in the Windows Save dialog. An occupied name returns an inline warning.
@@ -40,7 +47,3 @@
 
 ## 0.1-dev · Android archive
 See docs/android/STATUS.md and commit 062ca1a. No mobile build in this phase.
-
-## 0.4.3 · 14 December 2026
-
-Fixed the pending media worker startup failure. Added low-integrity processing on a separate desktop, restricted pipe inheritance, bounded diagnostics, exclusive NTFS staging and restored output labels. Tests now exercise denied writes, finished export playback and process measurements. The editor model and project schema are unchanged.

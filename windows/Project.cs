@@ -129,7 +129,7 @@ static class Local
             File.Move(tmp,path,true);
         } finally { File.Delete(tmp); }
     }
-    public static async Task<Project> Open(string path,CancellationToken token)
+    public static async Task<Project> Open(string path,CancellationToken token,Func<Source,CancellationToken,Task<string?>>? relink=null)
     {
         DirectoryFor(path);
         if(!path.EndsWith(".nexcut",StringComparison.OrdinalIgnoreCase)||new FileInfo(path).Length>2_000_000)
@@ -140,6 +140,31 @@ static class Local
             throw new InvalidDataException("Unknown project version. Open with the matching NexCut version.");
         var p=JsonSerializer.Deserialize<Project>(bytes) ?? throw new InvalidDataException();
         if(p.Version==1)p=p with{Version=2,Layers=null,Room=0,Clips=p.Clips.Select(c=>c with{Sound=null,Art=0}).ToArray()};
+        if(relink!=null){
+            var remapped=new Dictionary<Source,Source>();
+            var pathMap=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
+            foreach(var s in p.Bin){
+                if(File.Exists(s.Path))continue;
+                var replacement=await relink(s,token);
+                if(string.IsNullOrWhiteSpace(replacement))continue;
+                Media(replacement);
+                var probed=await Engine.Probe(replacement,token);
+                if(probed.Kind!=s.Kind||probed.Audio!=s.Audio||Math.Abs(probed.Seconds-s.Seconds)>.25)
+                    throw new IOException($"Replacement for {s.Name} does not match original media type, audio tracks, or duration.");
+                remapped[s]=probed;
+                pathMap[s.Path]=probed.Path;
+            }
+            if(remapped.Count>0){
+                Source Map(Source item)=>remapped.TryGetValue(item,out var updated)?updated:item;
+                p=p with{
+                    Bin=p.Bin.Select(Map).Distinct().ToArray(),
+                    Clips=p.Clips.Select(c=>c with{Media=Map(c.Media)}).ToArray(),
+                    Bed=p.Bed is {} bed?Map(bed):null,
+                    Layers=p.Layers?.Select(l=>l with{Audio=l.Audio with{Media=Map(l.Audio.Media)}}).ToArray(),
+                    Credits=p.Credits?.Select(cr=>pathMap.TryGetValue(cr.Path,out var np)?cr with{Path=np}:cr).ToArray()
+                };
+            }
+        }
         p.Check();
         foreach(var s in p.Bin) {
             var real=await Engine.Probe(s.Path,token);

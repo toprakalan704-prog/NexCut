@@ -5,14 +5,14 @@ NexCut Studio for Windows and NexCut Mobile for Android are developed together. 
 | Project | Current development version | Start here |
 |---|---|---|
 | NexCut Studio | 0.5.0-dev · Windows 11 x64 | [Build and test](HANDOFF.md) |
-| NexCut Mobile | 0.1.0-alpha02 · Android 8+ | [APK project](docs/android/README.md) |
+| NexCut Mobile | 0.1.0-alpha03 · Android 8+ | [APK project](docs/android/README.md) |
 | Website | Public website | [NexCut](https://nexcutstudio.vercel.app/) |
 
 Private development only. Windows builds are unsigned. Android APKs are debug signed. There is no public application release. Keep build outputs, personal media, credentials and signing keys out of Git.
 
 ## Windows quick start
 
-Run NexCut.exe with the adjacent tools and notices. Press F1 to see shortcuts. Press Escape to return to editing. For the previous tested version, see the [0.4.3 guide](site/guide.html).
+Run NexCut.exe with the adjacent tools and notices. Press F1 to see shortcuts. Press Escape to return to editing. See the [Windows guide](site/guide.html) for an overview of the workflow.
 ## Media Hub
 
 Press **Ctrl+D** to search public pages or open a direct HTTPS link. Choose **Send to Studio**, select an output format and optionally record creator, license and permitted uses. Confirm usage rights, click **Choose destination** and select a new local filename. To edit notes for any bin item, select it and press **Ctrl+K**. Credits stay in the project. Add any required attribution to the finished work yourself. The optional reader requires the installed Microsoft Edge WebView2 Runtime. Scripts, login workflows, embedded streams and automatic downloads are unavailable. See [Media Hub](docs/BROWSER.md) for the supported formats, privacy controls and limitations.
@@ -24,12 +24,12 @@ Press **Ctrl+L** after adding media. Mix up to eight additional timed layers, au
 ## Make a cut
 
 1. Drop an owned MP4, MOV, WAV, FLAC, MP3, M4A, JPEG or PNG into the media bin, or press Ctrl+I. The first item starts the timeline. Double-click more items to append them. Formats are codec-dependent.
-2. Select a clip. Enter source in/out seconds and press **Apply**. The inspector also supports 0.5–2× tempo, volume up to 200%, linear audio fades at both ends, centered crop up to 40%, quarter turns, a lower third, monochrome and dip to black. Apply before switching clips, playing, saving or exporting. Still images default to five seconds. Audio-only clips render on a dark canvas.
-3. Drag the scrubber to an edit point and press S. Before preview it addresses the selected clip. During preview it addresses the entire timeline. Use Earlier, Later, Delete, Ctrl+Z or Ctrl+Y to arrange clips. The timeline shows elapsed labels and zoomable widths with a minimum for readability.
+2. Select a clip. Enter source in/out seconds and press **Apply** (or **Ctrl+Enter**). Unapplied edits mark the button as `Apply *`. The inspector also supports 0.5–2× tempo, volume up to 200%, linear audio fades at both ends, centered crop up to 40%, quarter turns, a lower third, monochrome and dip to black. Apply before switching clips, playing, saving or exporting. Still images default to five seconds. Audio-only clips render on a dark canvas.
+3. Drag the scrubber to an edit point and press S. Before preview it addresses the selected clip. During preview it addresses the entire timeline. Use Earlier (`Alt+Left`), Later (`Alt+Right`), Delete, Ctrl+Z or Ctrl+Y to arrange clips. The timeline shows elapsed labels and zoomable widths with a minimum for readability.
 4. Choose an audio-bearing asset and **Use as soundtrack**. Adjust the mix under the timeline. The bed starts at zero, plays once, and is cut at the timeline end.
-5. Space builds a 360p proxy and plays it from the selected position. Subsequent presses pause and resume. Preview is rendered, not real-time compositing. Selecting a different clip invalidates the proxy. Use Stop to rewind. Escape cancels a job.
-6. Ctrl+S saves a .nexcut project. Ctrl+O reopens one. **Recover** reads the latest local autosave. Keep media in place. Project files contain references, not copies. Save a separate project before replacing an edit.
-7. Ctrl+E exports H.264/AAC, 30 fps, 16:9 MP4 to a new filename. Select 1080p or uncheck for 720p. Intel Quick Sync is optional. Disable it for software rendering. Keep sufficient free space. No watermark is added.
+5. Space builds a 360p proxy and plays it from the selected position. Subsequent presses pause and resume. Preview is rendered, not real-time compositing. Selecting a different clip preserves the rendered proxy (and seeks to that clip when paused); applying or committing an edit invalidates the proxy. Use Stop to rewind. Escape cancels a job.
+6. Ctrl+S saves a .nexcut project. Ctrl+O reopens one; if a referenced source file moved, Studio offers to relink a compatible replacement file. **Recover** reads the latest local autosave. Project files contain references, not copies. Save a separate project before replacing an edit.
+7. Ctrl+E exports H.264/AAC, 30 fps, 16:9 MP4 to a new filename. Select 1080p or uncheck for 720p. Hardware encoding probes Intel Quick Sync, NVIDIA NVENC or AMD AMF H.264 and falls back automatically to CPU `libx264` if unavailable. Disable it for software-only rendering. Keep sufficient free space. No watermark is added.
 
 [Build and handoff](HANDOFF.md) · [Test evidence](TESTING.md) · [Limits](STATUS.md) · [Roadmap](ROADMAP.md) · [Privacy](PRIVACY.md) · [Security](SECURITY.md)
 

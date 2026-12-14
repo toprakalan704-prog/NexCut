@@ -59,6 +59,55 @@ static partial class Engine
         return new Source(path,still?"Still":video==""?"Audio":"Video",duration,w,h,sound!="",string.Join(" / ",new[]{video,sound}.Where(x=>x!="")));
     }
 
+    static string? cachedHwEncoder;
+    static bool hwProbed;
+    static readonly SemaphoreSlim hwGate=new(1,1);
+    internal static string ResolveTitleFont()
+    {
+        var dirs=new[]{
+            Environment.GetFolderPath(Environment.SpecialFolder.Fonts),
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Microsoft","Windows","Fonts")
+        };
+        foreach(var file in new[]{"segoeuib.ttf","segoeui.ttf","arialbd.ttf","arial.ttf","calibri.ttf"})
+            foreach(var dir in dirs.Where(d=>!string.IsNullOrEmpty(d))){
+                var candidate=Path.Combine(dir,file);
+                if(File.Exists(candidate))return candidate;
+            }
+        throw new IOException("No supported Windows UI font (Segoe UI or Arial) found for lower-third titles.");
+    }
+    static string[] EncoderOptions(string codec,int height)
+    {
+        var q=height==1080?"21":"23";
+        return codec switch{
+            "libx264"=>["-preset","veryfast","-crf",height==360?"26":"19"],
+            "h264_qsv"=>["-global_quality",q],
+            "h264_nvenc"=>["-preset","p4","-cq",q],
+            "h264_amf"=>["-rc","cqp","-qp_i",q,"-qp_p",q],
+            _=>["-b:v",height==1080?"8M":"5M"]
+        };
+    }
+    static async Task<string?> SelectHardwareEncoder(CancellationToken ct)
+    {
+#if STUDIO_TESTS
+        if(SimulateUnavailableEncoder)return "h264_qsv";
+#endif
+        if(hwProbed)return cachedHwEncoder;
+        await hwGate.WaitAsync(ct);
+        try{
+            if(hwProbed)return cachedHwEncoder;
+            Directory.CreateDirectory(Local.Root);
+            foreach(var candidate in new[]{"h264_qsv","h264_nvenc","h264_amf"}){
+                try{
+                    await Run("ffmpeg",["-nostdin","-v","error","-f","lavfi","-i","color=black:s=256x256:r=30:d=0.05",
+                        "-frames:v","1","-pix_fmt","yuv420p","-c:v",candidate,..EncoderOptions(candidate,720),"-f","null","-"],Local.Root,ct,10);
+                    cachedHwEncoder=candidate;
+                    break;
+                }catch(Exception) when(!ct.IsCancellationRequested){}
+            }
+            hwProbed=true;
+            return cachedHwEncoder;
+        }finally{hwGate.Release();}
+    }
     public static void Space(long free,long estimate)
     {
         if(free<estimate+64L*1024*1024) throw new IOException("Insufficient disk space. Choose another drive or shorten the edit.");
@@ -114,7 +163,7 @@ static partial class Engine
                 }
                 if(c.Title.Length>0){
                     var font=Path.Combine(work,"title.ttf");
-                    if(!File.Exists(font))File.Copy(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Fonts),"segoeuib.ttf"),font);
+                    if(!File.Exists(font))File.Copy(ResolveTitleFont(),font);
                     await File.WriteAllTextAsync(Path.Combine(work,$"t{i}.txt"),c.Title,token);
                     v+=$",drawtext=fontfile=title.ttf:textfile=t{i}.txt:expansion=none:fontcolor=white:fontsize={height/18}:box=1:boxcolor=black@0.68:boxborderw={height/65}:x=(w-tw)/2:y=h*0.8-th/2";
                 }
@@ -158,9 +207,9 @@ static partial class Engine
             args.AddRange(["-map","[outv]","-map","[outa]","-r","30","-pix_fmt","yuv420p"]);
             async Task Encode(string codec){
 #if STUDIO_TESTS
-                if(codec=="h264_qsv" && SimulateUnavailableEncoder) codec="unavailable_encoder_for_test";
+                if(codec!="libx264" && SimulateUnavailableEncoder) codec="unavailable_encoder_for_test";
 #endif
-                string[] opts=codec=="libx264"?["-preset","veryfast","-crf",height==360?"26":"19"]:["-b:v",height==1080?"8M":"5M"];
+                string[] opts=EncoderOptions(codec,height);
                 await Run("ffmpeg",[..args,"-c:v",codec,..opts,"-threads",threads.ToString(),"-c:a","aac","-b:a","192k","-movflags","+faststart","-n",temp],
                     work,token,(int)(120+p.Duration*8),line=>{
                         if(line.StartsWith("out_time_us=")&&long.TryParse(line[12..],out var us))
@@ -173,9 +222,10 @@ static partial class Engine
                 if(output.Width!=width||output.Height!=height||output.Codec!="h264 / aac"||Math.Abs(output.Seconds-p.Duration)>.15+count/30d)
                     throw new IOException("Output failed duration, size or codec verification.");
             }
-            var encoder=hardware?"h264_qsv":"libx264";
-            try {await EncodeAndVerify(encoder);}
-            catch(Exception failure) when(hardware && failure is IOException or InvalidDataException or TimeoutException){
+            string? probedHw=hardware?await SelectHardwareEncoder(token):null;
+            var encoder=hardware?(probedHw??"libx264 (fallback)"):"libx264";
+            try {await EncodeAndVerify(probedHw??"libx264");}
+            catch(Exception failure) when(hardware && probedHw!=null && failure is IOException or InvalidDataException or TimeoutException){
                 token.ThrowIfCancellationRequested();
                 DiscardStage();
                 Space(new DriveInfo(target[..3]).AvailableFreeSpace,(long)(p.Duration*(height==360?300000:1800000)));

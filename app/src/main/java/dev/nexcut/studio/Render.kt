@@ -6,9 +6,22 @@ import android.text.SpannableString
 import android.text.style.ForegroundColorSpan
 import android.graphics.Color
 import androidx.media3.common.*
+import androidx.media3.common.audio.AudioProcessor
+import androidx.media3.common.audio.ChannelMixingAudioProcessor
+import androidx.media3.common.audio.ChannelMixingMatrix
 import androidx.media3.effect.*
 import androidx.media3.transformer.*
 import java.io.File
+
+private fun gainProcessor(percent: Int): AudioProcessor {
+    val scale = percent.coerceIn(0, 100) / 100f
+    return ChannelMixingAudioProcessor().apply {
+        for (ch in 1..8) {
+            val diag = FloatArray(ch * ch) { idx -> if (idx % (ch + 1) == 0) scale else 0f }
+            putChannelMixingMatrix(ChannelMixingMatrix(ch, ch, diag))
+        }
+    }
+}
 
 fun Edit.composition(): Composition {
     val range = MediaItem.ClippingConfiguration.Builder()
@@ -20,13 +33,20 @@ fun Edit.composition(): Composition {
         caption.setSpan(ForegroundColorSpan(Color.WHITE),0,title.length,33)
         effects.add(OverlayEffect(listOf(TextOverlay.createStaticTextOverlay(caption))))
     }
-    val clip = EditedMediaItem.Builder(video).setEffects(Effects(emptyList(),effects)).build()
+    val clipAudio = if (videoGain == 100) emptyList() else listOf(gainProcessor(videoGain))
+    val clip = EditedMediaItem.Builder(video).setEffects(Effects(clipAudio,effects)).build()
     val tracks = mutableListOf(EditedMediaItemSequence.Builder(clip).build())
     audio?.let {
-        val music = EditedMediaItem.Builder(MediaItem.fromUri(it)).setRemoveVideo(true).build()
+        val musicAudio = if (audioGain == 100) emptyList() else listOf(gainProcessor(audioGain))
+        val music = EditedMediaItem.Builder(MediaItem.fromUri(it))
+            .setRemoveVideo(true)
+            .setEffects(Effects(musicAudio, emptyList()))
+            .build()
         tracks.add(EditedMediaItemSequence.Builder(music).setIsLooping(true).build())
     }
-    return Composition.Builder(tracks).build()
+    return Composition.Builder(tracks)
+        .setHdrMode(Composition.HDR_MODE_TONE_MAP_HDR_TO_SDR_USING_OPEN_GL)
+        .build()
 }
 
 class Render(context: Context, val output: File, done: (String?) -> Unit) {

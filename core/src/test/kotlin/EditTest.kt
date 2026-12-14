@@ -38,4 +38,14 @@ class EditTest {
         for (raw in listOf("",clip.encode().replaceFirst("1","2"),clip.encode()+"\n"))
             assertTrue(runCatching { Edit.decode(raw) }.isFailure)
     }
+    @Test fun audioGainRoundTripAndBounds() {
+        val mixed = clip.copy(audio="content://music", videoGain=80, audioGain=25)
+        assertTrue(mixed.encode().startsWith("2\n"))
+        assertEquals(mixed, Edit.decode(mixed.encode()))
+        val muted = clip.copy(videoGain=0, audioGain=100)
+        assertEquals(muted, Edit.decode(muted.encode()))
+        for ((vg, ag) in listOf(-1 to 35, 101 to 35, 100 to -1, 100 to 101))
+            assertTrue(runCatching { clip.copy(videoGain=vg, audioGain=ag) }.isFailure)
+        assertTrue(runCatching { Edit.decode(mixed.encode() + "\n") }.isFailure)
+    }
 }

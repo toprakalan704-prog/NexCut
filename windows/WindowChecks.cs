@@ -178,6 +178,14 @@ public partial class Studio
             Snapshot("shortcuts.png");
             win.CloseShortcuts.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
             Require(!win.ShortcutPanel.IsVisible&&win.Workspace.IsEnabled,"shortcut guide restores editor");
+            var activeProxy=win.preview;
+            win.Track.SelectedIndex=1;
+            Require(win.preview==activeProxy&&File.Exists(activeProxy!),"selecting another clip preserves rendered 360p preview");
+            win.Caption.Text="Draft title before apply";
+            win.UpdateInspectorState();
+            Require(win.HasUnappliedInspectorChanges()&&(string)win.ApplyButton.Content=="Apply *","dirty inspector indicator before Apply");
+            win.Track.SelectedIndex=0;
+            Require(!win.HasUnappliedInspectorChanges()&&(string)win.ApplyButton.Content=="Apply","switching clip resets inspector indicator");
             await win.Work("Test export",ct=>win.Render(At("window-export.mp4"),720,true,ct));
             Require(File.Exists(At("window-export.mp4")),"window export");
             var player=new System.Windows.Media.MediaPlayer{IsMuted=true};

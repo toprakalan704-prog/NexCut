@@ -2,7 +2,7 @@
 $ErrorActionPreference = 'Stop'
 $localWork = Join-Path $PSScriptRoot '..\..\work'
 $jdk = Join-Path $localWork 'jdk17.0.21_1'
-if (Test-Path "$jdk\bin\java.exe") {
+if (!$env:JAVA_HOME -and (Test-Path "$jdk\bin\java.exe")) {
     $env:JAVA_HOME = (Resolve-Path $jdk).Path
     $env:GRADLE_USER_HOME = Join-Path $localWork 'gradlehome'
     $env:ANDROID_USER_HOME = Join-Path $localWork 'androiduser'
@@ -15,7 +15,7 @@ if (!(Test-Path "$env:ANDROID_HOME\platforms\android-36\android.jar")) {
 }
 Push-Location $PSScriptRoot
 try {
-    & .\gradlew.bat --offline --no-daemon :core:test :app:assembleDebug :app:lintDebug :app:assembleRelease :app:lintRelease :app:bundleRelease
+    & .\gradlew.bat --offline --no-daemon clean :core:test :app:assembleDebug :app:lintDebug :app:assembleRelease :app:lintRelease :app:bundleRelease
     if ($LASTEXITCODE) { throw "Gradle failed ($LASTEXITCODE)" }
     $apk = 'app\build\outputs\apk\debug\app-debug.apk'
     $bundle = 'app\build\outputs\bundle\release\app-release.aab'
