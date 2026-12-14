@@ -1,0 +1,110 @@
+using System.Diagnostics;
+using System.Security.Cryptography;
+
+namespace NexCut;
+static class Checks
+{
+    public static async Task Run(string root)
+    {
+        Local.Root=Path.Combine(root,"state");
+        Directory.CreateDirectory(Local.Root);
+        Engine.Tools=Path.Combine(AppContext.BaseDirectory,"tools");
+        await Engine.Verify();
+        string FileAt(string name)=>Path.Combine(root,name);
+        void Log(string s)=>File.AppendAllText(FileAt("check.log"),s+Environment.NewLine);
+        void Require(bool ok,string name){if(!ok)throw new Exception(name);Log("PASS "+name);}
+        var token=CancellationToken.None;
+        async Task Expect<T>(Func<Task> f,string name) where T:Exception {
+            try{await f();}catch(T){Log("PASS "+name);return;}
+            throw new Exception(name+" unexpectedly succeeded");
+        }
+        var sentinel=FileAt("ordinary.wav");
+        File.WriteAllText(sentinel,"preserve");
+        var ffmpeg=Path.Combine(Engine.Tools,"ffmpeg.exe");
+        async Task AttemptWrite(string path){
+            try{
+                await MediaWorker.Run(ffmpeg,["-v","error","-nostdin","-protocol_whitelist","file","-i",FileAt("bed.wav"),"-t","0.1","-y",path],root,token,10,null,null);
+            }catch(IOException e) when(e.Message.Contains("Permission denied")){return;}
+            throw new Exception("Expected low-integrity write denial");
+        }
+        await AttemptWrite(sentinel);
+        Require(File.ReadAllText(sentinel)=="preserve","worker denied ordinary file overwrite");
+        await AttemptWrite(FileAt("unexpected.wav"));
+        Require(!File.Exists(FileAt("unexpected.wav")),"worker denied ordinary file creation");
+        var occupied=FileAt(".nexcut-existing.wav");
+        File.WriteAllText(occupied,"keep");
+        await Expect<IOException>(()=>MediaWorker.Run(ffmpeg,["-n",occupied],root,token,10,null,occupied),"exclusive staging");
+        Require(File.ReadAllText(occupied)=="keep","existing stage preserved");
+        File.Delete(occupied);
+        using(var flood=new MemoryStream(new byte[150000]))
+            Require(MediaWorker.Drain(flood,null).Length==65536&&flood.Position==flood.Length,"bounded diagnostic drain");
+        var video=await Engine.Probe(FileAt("test.mp4"),token);
+        var music=await Engine.Probe(FileAt("bed.wav"),token);
+        var image=await Engine.Probe(FileAt("card.png"),token);
+        var hash=SHA256.HashData(File.ReadAllBytes(video.Path));
+        Log(video.Info+" "+music.Info+" "+image.Info);
+        var p=new Project([video,music,image],[new Clip(video,1,11,Fade:.2)],music);
+        p=p.Split(0,5);
+        p.Clips[0]=p.Clips[0] with {Title="NexCut • 50% 'test' : [local]"};
+        p.Clips[1]=p.Clips[1] with {Turns=1,Crop=10,Mono=true,Dip=true};
+        Local.Save(p,Local.Recovery);
+        Local.Save(p,FileAt("saved.nexcut"));
+        var reopened=await Local.Open(FileAt("saved.nexcut"),token);
+        Require(reopened.Clips.SequenceEqual(p.Clips)&&reopened.Bed==music,"save, reopen, split and trim");
+        Require((await Local.Open(Local.Recovery,token)).Duration==10,"recovery");
+        await Expect<IOException>(()=>Engine.Render(p,video.Path,720,false,4,new Progress<double>(),token),"protect input");
+        await Expect<IOException>(()=>Task.Run(()=>Engine.Space(100,1000)),"low disk guard");
+        await Expect<FileNotFoundException>(()=>Engine.Probe(FileAt("missing.mp4"),token),"missing");
+        await File.WriteAllTextAsync(FileAt("bad.mp4"),"invalid");
+        await Expect<IOException>(()=>Engine.Probe(FileAt("bad.mp4"),token),"corrupt");
+        await Expect<InvalidDataException>(()=>Engine.Probe(FileAt("unsupported.mov"),token),"unsupported raw codec");
+        await Expect<InvalidDataException>(()=>Task.Run(()=>Local.DirectoryFor("https://invalid.example/a")),"network path");
+        using var cancel=new CancellationTokenSource(250);
+        await Expect<OperationCanceledException>(()=>Engine.Render(reopened,FileAt("cancel.mp4"),1080,false,4,new Progress<double>(),cancel.Token),"cancel");
+        Require(!File.Exists(FileAt("cancel.mp4"))&&!Directory.EnumerateFiles(root,".nexcut-*",SearchOption.AllDirectories).Any(),"cancel cleanup");
+        Engine.SimulateUnavailableEncoder=true;
+        try {
+            var result=await Engine.Render(reopened,FileAt("fallback.mp4"),720,true,4,new Progress<double>(),token);
+            Require(result=="libx264 (fallback)","failed hardware request retried with libx264");
+        } finally {Engine.SimulateUnavailableEncoder=false;}
+        foreach(var (name,height,hw,project) in new[]{
+            ("cpu",720,false,reopened),("intel",720,true,reopened),("full",1080,true,reopened),
+            ("proxy",360,false,p with {Clips=[new Clip(image,0,2),new Clip(music,0,2,Rate:2),new Clip(video,0,2,Rate:.5)]})}){
+            var sw=Stopwatch.StartNew();
+            var enc=await Engine.Render(project,FileAt(name+".mp4"),height,hw,4,new Progress<double>(),token);
+            Log($"PASS {name} {enc} {sw.ElapsedMilliseconds}ms {new FileInfo(FileAt(name+".mp4")).Length} bytes");
+        }
+        var audioProject=new Project([music,video],[new Clip(music,0,6,Rate:1.5,Gain:0)],Layers:[
+            new Layer(new Clip(music,0,2,Rate:2,Gain:1.5,Fade:.08,Sound:new Tone(12,3,-2,2)),.5),
+            new Layer(new Clip(music,0,1,Gain:.5),2.5)],Room:.4);
+        Local.Save(audioProject,FileAt("mix.nexcut"));
+        var mix=await Local.Open(FileAt("mix.nexcut"),token);
+        Require(mix.Tracks.SequenceEqual(audioProject.Tracks)&&mix.Room==.4,"layer settings round trip");
+        foreach(var ext in new[]{"wav","mp3","mp4"}){
+            var file=FileAt("mix."+ext);
+            var codec=await Engine.Render(mix,file,ext=="mp4"?720:0,false,4,new Progress<double>(),token);
+            Log("PASS mix export "+codec);
+        }
+        var finished=FileAt("mix.wav");
+        var prior=SHA256.HashData(File.ReadAllBytes(finished));
+        await AttemptWrite(finished);
+        Require(prior.SequenceEqual(SHA256.HashData(File.ReadAllBytes(finished))),"finished export protected from worker writes");
+        var peaks=Engine.Peaks(FileAt("mix.wav"),400,token);
+        Require(peaks.Take(40).Max()<.002 && peaks.Skip(70).Take(50).Max()>.02 && peaks.Skip(260).Take(50).Max()>.02 && peaks.Max()<1,"waveform, offsets and level");
+        await Engine.Render(reopened with{Bed=null},FileAt("extract.wav"),0,false,4,new Progress<double>(),token);
+        Require(Engine.Peaks(FileAt("extract.wav"),1000,token).Max()>.01,"extract audio from trimmed video");
+        var hot=new Clip(music,0,1,Gain:2);
+        var loud=new Project([music],[hot],Layers:Enumerable.Repeat(new Layer(hot,0),8).ToArray());
+        await Engine.Render(loud,FileAt("limited.wav"),0,false,4,new Progress<double>(),token);
+        var limited=Engine.Peaks(FileAt("limited.wav"),100,token).Max();
+        Require(limited is >.85 and <.95,"nine aligned hot channels limited to "+limited.ToString("0.000"));
+        await Expect<IOException>(()=>Engine.Render(loud,music.Path,0,false,4,new Progress<double>(),token),"audio source overwrite rejected");
+        await Expect<InvalidDataException>(()=>Engine.Render(new Project([image],[new Clip(image,0,1)]),FileAt("silent.wav"),0,false,4,new Progress<double>(),token),"image-only mix rejected");
+        await Expect<InvalidDataException>(()=>Task.Run(()=>(mix with{Room=double.NaN}).Check()),"invalid audio control rejected");
+        await MixChecks.Check(reopened,root,Require);
+        var comic=mix with{Bin=[..mix.Bin,image],Clips=[new Clip(image,0,2,Art:1), new Clip(image,0,2,Art:2)]};
+        await Engine.Render(comic,FileAt("comic.mp4"),720,false,4,new Progress<double>(),token);
+        Log("PASS comic overlay render with layered audio");
+        Require(hash.SequenceEqual(SHA256.HashData(File.ReadAllBytes(video.Path))),"source hash");
+    }
+}

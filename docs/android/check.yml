@@ -1,0 +1,14 @@
+name: Verify
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          bash gradlew --no-daemon :core:test :app:assembleDebug :app:lintDebug

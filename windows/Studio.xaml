@@ -1,0 +1,166 @@
+<Window x:Class="NexCut.Studio" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ Title="NexCut Studio" Width="1360" Height="868" MinWidth="990" MinHeight="685" WindowStartupLocation="CenterScreen"
+ Background="{DynamicResource Ground}" Foreground="{DynamicResource Ink}" FontFamily="Segoe UI" FontSize="14"
+ AllowDrop="True" Drop="OnDrop" PreviewKeyDown="Keys" Closing="Leaving">
+ <Window.Resources>
+  <SolidColorBrush x:Key="Ground" Color="#0D1015"/>
+  <SolidColorBrush x:Key="Panel" Color="#171C24"/>
+  <SolidColorBrush x:Key="Field" Color="#242C38"/>
+  <SolidColorBrush x:Key="Ink" Color="#F1F5FA"/>
+  <SolidColorBrush x:Key="Muted" Color="#A4B3C6"/>
+  <SolidColorBrush x:Key="Mint" Color="#75E5CA"/>
+  <Style TargetType="Button">
+   <Setter Property="Foreground" Value="{DynamicResource Ink}"/><Setter Property="Background" Value="{DynamicResource Field}"/>
+   <Setter Property="Padding" Value="12,7"/><Setter Property="Margin" Value="3"/><Setter Property="Cursor" Value="Hand"/>
+   <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+    <Border x:Name="Edge" BorderThickness="1" BorderBrush="Transparent" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}" CornerRadius="6">
+     <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" RecognizesAccessKey="True"/>
+    </Border>
+    <ControlTemplate.Triggers>
+     <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Edge" Property="BorderBrush" Value="#63B9A9"/></Trigger>
+     <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Edge" Property="BorderBrush" Value="#388DEC"/></Trigger>
+     <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value=".45"/></Trigger>
+    </ControlTemplate.Triggers>
+   </ControlTemplate></Setter.Value></Setter>
+  </Style>
+  <Style x:Key="Primary" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+   <Setter Property="Background" Value="{StaticResource Mint}"/><Setter Property="Foreground" Value="#082E2B"/><Setter Property="FontWeight" Value="SemiBold"/>
+  </Style>
+  <Style TargetType="TextBox"><Setter Property="Background" Value="{DynamicResource Field}"/><Setter Property="Foreground" Value="{DynamicResource Ink}"/><Setter Property="Padding" Value="7,5"/><Setter Property="BorderThickness" Value="1"/><Setter Property="BorderBrush" Value="{DynamicResource Muted}"/><Setter Property="Margin" Value="2,3,2,8"/></Style>
+  <Style TargetType="CheckBox"><Setter Property="Foreground" Value="{DynamicResource Ink}"/><Setter Property="Margin" Value="4,6"/></Style>
+  <Style x:Key="Sub" TargetType="TextBlock"><Setter Property="Foreground" Value="{DynamicResource Muted}"/><Setter Property="FontSize" Value="12"/><Setter Property="Margin" Value="3,4"/></Style>
+  <Style x:Key="Head" TargetType="TextBlock"><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="FontSize" Value="16"/><Setter Property="Margin" Value="3,6,3,10"/></Style>
+  <Style TargetType="ListBox"><Setter Property="Background" Value="Transparent"/><Setter Property="BorderThickness" Value="0"/><Setter Property="Foreground" Value="{DynamicResource Ink}"/></Style>
+  <Style TargetType="ListBoxItem">
+   <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem"><Border Name="B" Padding="8" Margin="2" Background="{DynamicResource Field}" BorderBrush="Transparent" BorderThickness="2" CornerRadius="6"><ContentPresenter/></Border>
+    <ControlTemplate.Triggers>
+     <Trigger Property="IsSelected" Value="True"><Setter TargetName="B" Property="BorderBrush" Value="#35B99C"/></Trigger>
+     <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="B" Property="BorderBrush" Value="#7BA3DF"/></Trigger>
+    </ControlTemplate.Triggers>
+   </ControlTemplate></Setter.Value></Setter>
+  </Style>
+ </Window.Resources>
+ <Grid>
+ <Grid Name="Workspace" Margin="12,6">
+  <Grid.RowDefinitions><RowDefinition Height="54"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="32"/></Grid.RowDefinitions>
+  <DockPanel LastChildFill="False">
+   <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="4,0,24,0">
+    <Path Data="M0,23 L0,1 6,1 12,9 8,14 5,10 5,23Z M25,1 L25,23 19,23 13,15 17,10 20,14 20,1Z" Fill="#36C5A8" VerticalAlignment="Center"/>
+    <TextBlock Text="NexCut" FontSize="21" FontWeight="Bold" Margin="9,0,3,0"/><TextBlock Text="Studio" FontSize="21" Foreground="{DynamicResource Muted}"/>
+   </StackPanel>
+   <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+    <Button Content="New" Click="NewProject"/><Button Content="Open" Click="Open" ToolTip="Ctrl+O"/>
+    <Button Content="Save as" Click="Save" ToolTip="Ctrl+S"/><Button Content="Recover" Click="Recover" Name="Recovery"/>
+    <Button Name="UndoButton" Content="↶ Undo" Click="Undo" ToolTip="Ctrl+Z"/><Button Name="RedoButton" Content="↷ Redo" Click="Redo" ToolTip="Ctrl+Y"/>
+   </StackPanel>
+   <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+    <Button Name="ShortcutButton" Content="F1" AutomationProperties.Name="Keyboard shortcuts" Click="ShowShortcuts" ToolTip="Keyboard shortcuts · F1"/>
+    <Button Content="Theme" Click="Theme"/><Button Content="Export MP4  ↗" Style="{StaticResource Primary}" Click="Export" ToolTip="Ctrl+E"/>
+   </StackPanel>
+  </DockPanel>
+  <Grid Grid.Row="1">
+   <Grid.ColumnDefinitions><ColumnDefinition Width="1.1*" MinWidth="215"/><ColumnDefinition Width="2.9*" MinWidth="385"/><ColumnDefinition Width="1.2*" MinWidth="267"/></Grid.ColumnDefinitions>
+   <Border Background="{DynamicResource Panel}" CornerRadius="10" Margin="3" Padding="11">
+    <DockPanel>
+     <StackPanel DockPanel.Dock="Top"><TextBlock Style="{StaticResource Head}" Text="Media bin"/><Button Content="＋  Import media" Click="Import" ToolTip="Ctrl+I or drop files"/><Button Content="Media Hub  ↗" Click="Browse" ToolTip="Ctrl+D · Find authorized media"/></StackPanel>
+     <StackPanel DockPanel.Dock="Bottom"><Button Content="Project credits" Click="EditCredit" ToolTip="Edit attribution for the selected asset · Ctrl+K"/><Button Content="Add to timeline" Click="Add"/><Button Content="Use as soundtrack" Click="Soundtrack"/><Button Name="RemoveBed" Click="ClearBed" Content="Remove soundtrack"/></StackPanel>
+     <Grid><ListBox Name="Bin" AutomationProperties.Name="Media bin" MouseDoubleClick="Add" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+      <ListBox.ItemTemplate><DataTemplate><StackPanel><TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/><TextBlock Text="{Binding Info}" Style="{StaticResource Sub}" TextWrapping="Wrap"/></StackPanel></DataTemplate></ListBox.ItemTemplate>
+     </ListBox><TextBlock Name="DropHint" Text="Drop files here&#10;&#10;MP4 · MOV · WAV · MP3&#10;M4A · FLAC · PNG · JPEG" TextAlignment="Center" VerticalAlignment="Center" Style="{StaticResource Sub}"/></Grid>
+    </DockPanel>
+   </Border>
+   <Border Grid.Column="1" Margin="3" CornerRadius="10" Background="{DynamicResource Panel}" Padding="12">
+    <DockPanel>
+     <DockPanel DockPanel.Dock="Top"><Button DockPanel.Dock="Right" Content="Preview edit" Click="PreviewEdit" ToolTip="Render a 360p timeline preview"/><TextBlock Name="Viewer" Style="{StaticResource Head}" Text="Monitor" TextTrimming="CharacterEllipsis"/></DockPanel>
+     <StackPanel DockPanel.Dock="Bottom">
+      <Slider Name="Seek" AutomationProperties.Name="Position" Margin="0,13,0,3" ValueChanged="Scrub" IsMoveToPointEnabled="True"/>
+      <DockPanel LastChildFill="False">
+       <Button Name="Play" Content="▶  Play" Click="Toggle" ToolTip="Space"/><Button Content="Stop" Click="Stop"/>
+       <TextBlock DockPanel.Dock="Right" Name="Clock" FontFamily="Consolas" VerticalAlignment="Center" FontSize="14" Margin="4"/>
+      </DockPanel>
+     </StackPanel>
+     <Border Background="#090B10" Margin="0,8,0,0" CornerRadius="6">
+      <Grid><MediaElement Name="Player" LoadedBehavior="Manual" UnloadedBehavior="Close" Stretch="Uniform" MediaOpened="Opened" MediaEnded="Ended" MediaFailed="Failed"/>
+       <StackPanel Name="Welcome" VerticalAlignment="Center" HorizontalAlignment="Center">
+        <Path Data="M0,39 L0,1 10,1 20,15 14,23 9,17 9,39Z M42,1 L42,39 32,39 22,25 28,17 33,23 33,1Z" Fill="#75E5CA" HorizontalAlignment="Center"/>
+        <TextBlock Name="Hint" Text="Start with a clip" Foreground="White" FontSize="21" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="6,14,6,6"/>
+        <TextBlock Name="More" Text="Import media or open a saved project" TextWrapping="Wrap" TextAlignment="Center" Foreground="#ACBACC" Margin="10,0"/>
+       </StackPanel>
+      </Grid>
+     </Border>
+    </DockPanel>
+   </Border>
+   <Border Grid.Column="2" Background="{DynamicResource Panel}" Margin="3" CornerRadius="10" Padding="12">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+     <StackPanel Margin="0,0,8,0">
+      <TextBlock Style="{StaticResource Head}" Text="Clip inspector"/>
+      <StackPanel Name="Fields">
+       <UniformGrid Columns="2">
+        <StackPanel><TextBlock Text="In · seconds" Style="{StaticResource Sub}"/><TextBox Name="StartAt" AutomationProperties.Name="In seconds"/></StackPanel>
+        <StackPanel><TextBlock Text="Out · seconds" Style="{StaticResource Sub}"/><TextBox Name="EndAt" AutomationProperties.Name="Out seconds"/></StackPanel>
+        <StackPanel><TextBlock Text="Speed · 0.5–2×" Style="{StaticResource Sub}"/><TextBox Name="Rate" AutomationProperties.Name="Speed"/></StackPanel>
+        <StackPanel><TextBlock Text="Volume · %" Style="{StaticResource Sub}"/><TextBox Name="Gain" AutomationProperties.Name="Volume percent"/></StackPanel>
+        <StackPanel><TextBlock Text="Audio fades · s" Style="{StaticResource Sub}"/><TextBox Name="Fade" AutomationProperties.Name="Fade duration"/></StackPanel>
+        <StackPanel><TextBlock Text="Center crop · %" Style="{StaticResource Sub}"/><TextBox Name="Crop" AutomationProperties.Name="Crop percent" ToolTip="Remove 0–40% across each dimension"/></StackPanel>
+       </UniformGrid>
+       <TextBlock Text="Lower third" Style="{StaticResource Sub}"/>
+       <TextBox Name="Caption" MaxLength="120" AutomationProperties.Name="Title"/>
+       <CheckBox Name="Mono" Content="Black and white"/><CheckBox Name="Dip" Content="Dip to black at both ends"/>
+       <ComboBox Name="Art" AutomationProperties.Name="Comic overlay" Padding="6" Margin="3,4,3,8" SelectedIndex="0">
+        <ComboBoxItem Content="No comic overlay"/><ComboBoxItem Content="Speed lines"/><ComboBoxItem Content="Impact · first 0.3 s"/>
+       </ComboBox>
+       <UniformGrid Columns="2"><Button Name="Rotate" Click="Turn" Content="↻ 0°"/><Button Click="Apply" Content="Apply" Style="{StaticResource Primary}"/></UniformGrid>
+      </StackPanel>
+      <Separator Margin="2,12"/>
+      <TextBlock Style="{StaticResource Head}" Text="Output"/>
+      <CheckBox Name="HD" Content="1080p  /  off for 720p" IsChecked="True"/>
+      <CheckBox Name="Accel" Content="Intel Quick Sync if available" IsChecked="True"/>
+      <TextBlock Text="Encoder threads · 1–8" Style="{StaticResource Sub}"/>
+      <Slider Name="Threads" Minimum="1" Maximum="8" Value="4" TickFrequency="1" IsSnapToTickEnabled="True" TickPlacement="BottomRight" AutoToolTipPlacement="TopLeft" AutomationProperties.Name="Encoder threads"/>
+     </StackPanel>
+    </ScrollViewer>
+   </Border>
+  </Grid>
+  <Border Grid.Row="2" Background="{DynamicResource Panel}" Margin="3" CornerRadius="10" Padding="10,6">
+   <StackPanel>
+    <DockPanel LastChildFill="False">
+     <TextBlock Name="Total" Style="{StaticResource Head}" Margin="5,7,20,6"/>
+     <Button Content="Audio Lab" Click="OpenAudio" ToolTip="Mix, inspect and export audio · Ctrl+L"/>
+     <Button Content="Split" Click="Split" ToolTip="Split at the playhead · S"/>
+     <Button Content="← Earlier" Click="Earlier"/><Button Content="Later →" Click="Later"/>
+     <Button Content="Remove" Click="Remove"/>
+     <Slider DockPanel.Dock="Right" Name="Zoom" Width="130" Minimum="5" Maximum="75" Value="18" VerticalAlignment="Center" AutomationProperties.Name="Timeline zoom"/>
+     <TextBlock DockPanel.Dock="Right" Style="{StaticResource Sub}" Text="Zoom" VerticalAlignment="Center"/>
+    </DockPanel>
+    <Grid>
+     <ListBox Name="Track" Height="93" SelectionChanged="Selected" ScrollViewer.VerticalScrollBarVisibility="Disabled" ScrollViewer.HorizontalScrollBarVisibility="Auto" AutomationProperties.Name="Timeline">
+      <ListBox.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ListBox.ItemsPanel>
+     </ListBox>
+     <TextBlock Name="EmptyTrack" VerticalAlignment="Center" HorizontalAlignment="Center" Style="{StaticResource Sub}" Text="Double-click media to add another clip"/>
+    </Grid>
+    <DockPanel><Slider DockPanel.Dock="Right" Name="Mix" Width="130" Maximum="100" Value="25" AutoToolTipPlacement="TopLeft" AutomationProperties.Name="Soundtrack volume"/><TextBlock Name="Bed" Style="{StaticResource Sub}" TextTrimming="CharacterEllipsis"/></DockPanel>
+   </StackPanel>
+  </Border>
+  <DockPanel Grid.Row="3">
+   <Button Name="Cancel" Content="Cancel" Click="Abort" DockPanel.Dock="Right" Padding="10,1"/>
+   <Button Name="Suspend" Content="Pause" Click="PauseTransfer" Visibility="Collapsed" DockPanel.Dock="Right" Padding="10,1"/>
+   <ProgressBar Name="Progress" DockPanel.Dock="Right" Width="155" Height="5" Maximum="1" Foreground="#47C4A7"/>
+   <TextBlock Name="Status" Style="{StaticResource Sub}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text,RelativeSource={RelativeSource Self}}"/>
+  </DockPanel>
+ </Grid>
+ <Border Name="ShortcutPanel" Visibility="Collapsed" Background="#A5000000" KeyboardNavigation.TabNavigation="Cycle">
+  <Border Background="{DynamicResource Panel}" CornerRadius="14" Padding="30" Width="510" HorizontalAlignment="Center" VerticalAlignment="Center">
+   <StackPanel>
+    <TextBlock FontSize="24" FontWeight="SemiBold" Text="Keyboard shortcuts"/>
+    <TextBlock Margin="0,8,0,20" Text="Apply inspector changes before switching clips." TextWrapping="Wrap"/>
+    <Grid>
+     <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+     <TextBlock LineHeight="28" Text="Import media&#10;Open project&#10;Save project as&#10;Undo / Redo&#10;Play or pause&#10;Split at playhead&#10;Remove selected clip&#10;Audio Lab&#10;Media Hub&#10;Project credits&#10;Export MP4&#10;Cancel an active job"/>
+     <TextBlock Grid.Column="1" FontWeight="SemiBold" LineHeight="28" TextAlignment="Right" Text="Ctrl + I&#10;Ctrl + O&#10;Ctrl + S&#10;Ctrl + Z / Ctrl + Y&#10;Space&#10;S&#10;Delete&#10;Ctrl + L&#10;Ctrl + D&#10;Ctrl + K&#10;Ctrl + E&#10;Esc"/>
+    </Grid>
+    <Button Name="CloseShortcuts" Content="Close   ·   Esc" HorizontalAlignment="Right" Style="{StaticResource Primary}" Margin="0,18,0,0" Click="HideShortcuts"/>
+   </StackPanel>
+  </Border>
+ </Border>
+ </Grid>
+</Window>

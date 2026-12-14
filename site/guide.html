@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>NexCut Studio · Windows preview guide</title>
+<style>
+*{box-sizing:border-box}html{color-scheme:dark;background:#0d1015;color:#eef4fa;font:17px/1.65 "Segoe UI",system-ui,sans-serif}
+body{margin:auto;width:min(1160px,91%)}header,nav,footer{display:flex;align-items:center;gap:1.5rem;flex-wrap:wrap}header,footer{justify-content:space-between;padding:1.3rem 0;border-bottom:1px solid #2a3440}
+header strong{font-size:1.35rem}strong span,a,small{color:#75e5ca}a{text-underline-offset:.3em}nav a{text-decoration:none}a:hover{text-decoration:underline}
+main>section{padding:3.2rem 0;border-bottom:1px solid #303945}.intro{display:grid;grid-template-columns:4fr 6fr;align-items:center;gap:4%}img{width:100%;display:block;border-radius:10px;border:1px solid #35404d}
+h1,h2,h3{line-height:1.12;letter-spacing:-.035em;margin:.6em 0}h1{font-size:clamp(2.6rem,5vw,4.6rem)}h2{font-size:2rem}h3{font-size:1.3rem}p,li,footer{color:#bfccda}p{max-width:72ch}small{font-weight:600;letter-spacing:.1em}kbd,code{font: .88em Consolas,monospace;background:#212b36;border-radius:4px;padding:.18rem .35rem;color:white;overflow-wrap:anywhere}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:2rem}details{background:#171e28;padding:1rem 1.3rem;border-radius:8px;margin:.7rem 0}summary{cursor:pointer;font-weight:600}
+@media(max-width:830px){.intro,.steps{display:block}img{margin-top:2rem}header,nav{gap:1rem}main>section{padding:2rem 0}}
+</style>
+</head>
+<body id="top">
+<header><a href="index.html"><strong>← NexCut</strong></a><nav aria-label="Guide"><a href="#edit">First edit</a><a href="#hub">Media Hub</a><a href="#privacy">Privacy</a><a href="#release">Release</a></nav></header>
+<main>
+<section class="intro">
+<div><small>WINDOWS 11 x64 · 0.4.3 GUIDE</small>
+<h1>Your first cut in NexCut Studio</h1>
+<p>Trim clips, mix a soundtrack and export a watermark-free MP4. Editing works offline and needs no account.</p>
+<a href="#edit">Start with a local file ↓</a></div>
+<a href="editor.png"><img src="editor.png" width="1346" style="height:auto" alt="NexCut displaying a two-clip test sequence with a lower third and an audio bed. Open full-size screenshot."></a>
+</section>
+<section id="edit"><small>01 / WORKSPACE</small><h2>From import to export</h2>
+<div class="steps">
+<article><h3>Build the timeline</h3><p>Press <kbd>Ctrl+I</kbd> to import a video, image or audio file. The first item starts the timeline. Double-click another bin item to append it.</p></article>
+<article><h3>Shape the cut</h3><p>Select a clip, adjust its in and out points and click Apply. Press <kbd>S</kbd> at the scrubber to split. Open Audio Lab with <kbd>Ctrl+L</kbd> to mix additional tracks.</p></article>
+<article><h3>Check and save</h3><p>Press Space to render a 360p preview. Save with <kbd>Ctrl+S</kbd> and keep sources in place. Press <kbd>Ctrl+E</kbd> to export 720p or 1080p at 30 fps.</p></article>
+</div></section>
+<section id="hub"><small>02 / MEDIA HUB</small><h2>Bring authorized files into the bin</h2>
+<p>Open Media Hub with <kbd>Ctrl+D</kbd>. Search or paste a public HTTPS address. Select a direct file link and choose Send to Studio. Select the original or a conversion, confirm usage rights and choose a new filename. The reader requires Microsoft Edge WebView2.</p>
+<details><summary>How do I keep track of credits?</summary><p>Enter the creator, license and allowed uses in Review import. Select any bin item and press <kbd>Ctrl+K</kbd> to edit these notes. Your project and local recovery draft store the notes and the source domain for downloads. Add required credits to your finished work separately.</p></details>
+<details><summary>Which files work?</summary><p>MP4, MOV, WAV, M4A, FLAC, MP3, PNG and JPEG up to 256 MiB with a known size. Use trusted sources. Keep a copy of the license evidence. Use official exports for platform content. A save option alone does not grant reuse rights.</p></details>
+<details><summary>Why is a page missing content?</summary><p>The reader shows static text and links. It blocks scripts, popups and embedded requests. Logins, interactive pages and streaming services may be unavailable. A public direct link can work when the page does not.</p></details>
+<details><summary>What if a transfer stops?</summary><p>Press Escape to cancel. Pause appears for eligible servers. A changed file cannot resume. Retry starts over. Existing files are protected.</p></details></section>
+<section id="privacy"><small>03 / DATA</small><h2>What stays on this computer?</h2>
+<p>Projects contain local source paths and edit settings. Applied changes update one recovery draft in <code>%LOCALAPPDATA%\NexCut\Studio</code>. The installer leaves projects and drafts in place. A crash can leave temporary files.</p>
+<p>Media Hub sends searches to DuckDuckGo and requests to selected sites and redirect destinations. They see your IP address. Avoid sensitive queries and private links. Site cookie exceptions last for the session. Clear session resets the reader. No media upload is required.</p></section>
+<section id="release"><small>04 / BUILD RECORD</small><h2>Local preview 0.4.3</h2>
+<p>This preview is unsigned and has no public download. Keep Windows security protections enabled. The portable executable requires its adjacent tools and notices. Use only trusted files. Media workers run at low integrity and can still read local files. Export to a local NTFS drive.</p>
+<details><summary>Verify SHA-256 checksums</summary>
+<p>NexCut.exe<br><code>316864CF4F3487FA2FC4C219EFB737CAFD63280AD516A99DCC9DB35D7416B0FA</code></p>
+<p>NexCut-Setup-0.4.3-x64.exe<br><code>F0BF4D17C3F6B03307A5987C902E16EE7A9423B7A83A3FBDF3544C4FF2161830</code></p></details>
+<p>Tested on one Windows 11 laptop with Intel Quick Sync and software encoding. An earlier live search returned ten distinct results. Search depends on the provider. Testing on other hardware and a public release review remain open.</p></section>
+</main><footer>NexCut Studio · Windows preview guide <a href="#top">Back to top ↑</a></footer>
+</body></html>

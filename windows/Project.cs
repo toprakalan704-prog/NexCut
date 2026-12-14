@@ -1,0 +1,150 @@
+global using System.IO;
+global using System.Globalization;
+using System.Text.Json;
+
+namespace NexCut;
+
+public record Source(string Path, string Kind, double Seconds, int Width, int Height, bool Audio, string Codec)
+{
+    public string Name => System.IO.Path.GetFileName(Path);
+    public string Info => Kind switch {
+        "Still"=>$"Still   {Width}×{Height}   {Codec}",
+        "Audio"=>$"Audio   {Seconds:0.00}s   {Codec}",
+        _=>$"{Width}×{Height}   {Seconds:0.00}s   {Codec}"};
+}
+
+public record Clip(Source Media, double In, double Out, double Rate=1, double Gain=1,
+    double Fade=0, int Crop=0, int Turns=0, string Title="", bool Mono=false, bool Dip=false,
+    Tone? Sound=null, int Art=0)
+{
+    public double Length => (Out-In)/Rate;
+    public static Clip From(Source source) => new(source,0,source.Kind=="Still"?5:source.Seconds);
+    public void Check()
+    {
+        Sound?.Check();
+        if(Art is <0 or >2)throw new InvalidDataException("Unknown overlay.");
+        if (!(In>=0 && Out<=Media.Seconds+.001 && Out-In>=.10 && Rate>=.5 && Rate<=2 &&
+              Gain>=0 && Gain<=2 && Fade>=0 && Fade<=Length/2 && Crop is >=0 and <=40 &&
+              Turns is >=0 and <4 && Title is {Length: <=120} && !Title.Any(char.IsControl)))
+            throw new InvalidDataException("Check trim points, gain, speed, crop and fades. Minimum trim is 0.1 s.");
+    }
+}
+
+public record Tone(double Pitch=0,double Bass=0,double Mid=0,double Treble=0)
+{
+    public void Check(){
+        if(!new[]{Pitch,Bass,Mid,Treble}.All(value=>value is >=-12 and <=12))
+            throw new InvalidDataException("Pitch and equalizer values must be between −12 and +12.");
+    }
+}
+
+public record Layer(Clip Audio,double Offset)
+{
+    public string Label => $"+{Offset:0.##} s   {Audio.Media.Name}";
+}
+
+public record Project(Source[] Bin, Clip[] Clips, Source? Bed=null, double Mix=.25, int Version=2,
+    Layer[]? Layers=null,double Room=0,Credit[]? Credits=null)
+{
+    [System.Text.Json.Serialization.JsonIgnore]
+    public Layer[] Tracks => Layers??[];
+    public static Project Empty => new([],[]);
+    public double Duration => Clips.Sum(c=>c.Length);
+    public void Check()
+    {
+        if(Version!=2 || Bin.Length>100 || Clips.Length>48 || Duration>7200 || !(Mix>=0 && Mix<=1))
+            throw new InvalidDataException("Expected version 2, up to 100 assets, 48 clips and two hours.");
+        if(Tracks.Length>8 || !(Room>=0 && Room<=1))throw new InvalidDataException("Use up to eight layers and 0–100% room.");
+        if(Credits!=null){
+            var paths=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach(var note in Credits){
+                if(note==null||!paths.Add(note.Path)||!Bin.Any(item=>item.Path==note.Path))
+                    throw new InvalidDataException("Each credit must refer to a unique project asset.");
+                note.Validate();
+            }
+        }
+        foreach(var layer in Tracks){
+            if(!Bin.Contains(layer.Audio.Media)||!layer.Audio.Media.Audio||!(layer.Offset>=0 && layer.Offset<7200))
+                throw new InvalidDataException("Choose a sound source and a valid timeline offset.");
+            layer.Audio.Check();
+        }
+        foreach(var item in Bin) Local.Media(item.Path);
+        if(Bed!=null && (!Bin.Contains(Bed)||!Bed.Audio)) throw new InvalidDataException("Invalid soundtrack.");
+        foreach(var c in Clips) {
+            if(!Bin.Contains(c.Media)) throw new InvalidDataException("Unknown media reference.");
+            c.Check();
+        }
+    }
+    public Project Split(int i,double position)
+    {
+        var c=Clips[i];
+        double point=c.In+position*c.Rate;
+        var a=c with {Out=point,Fade=Math.Min(c.Fade,position/2)};
+        var b=c with {In=point,Fade=Math.Min(c.Fade,(c.Length-position)/2)};
+        a.Check(); b.Check();
+        return this with {Clips=[..Clips.Take(i),a,b,..Clips.Skip(i+1)]};
+    }
+}
+
+static class Local
+{
+    public static string Root=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"NexCut","Studio");
+    public static string Recovery => Path.Combine(Root,"recovery.nexcut");
+    public static string DirectoryFor(string path)
+    {
+        if(!Path.IsPathFullyQualified(path)||path.Length<4||!char.IsAsciiLetter(path[0])||path[1]!=':'||
+           path[2]!='\\'||path[2..].Contains(':')||path.Any(char.IsControl)||
+           new DriveInfo(path[..3]).DriveType is not (DriveType.Fixed or DriveType.Removable))
+            throw new InvalidDataException("Choose an absolute path on a local disk.");
+        var dir=new DirectoryInfo(Path.GetDirectoryName(Path.GetFullPath(path))!);
+        for(var d=dir;d!=null;d=d.Parent)
+            if(!d.Exists || d.Attributes.HasFlag(FileAttributes.ReparsePoint)) throw new IOException("Use a local folder without links.");
+        if(File.Exists(path) && File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint)) throw new IOException("Linked file blocked.");
+        return dir.FullName;
+    }
+    public static string Media(string path)
+    {
+        DirectoryFor(path);
+        var f=new FileInfo(path);
+        if(!f.Exists) throw new FileNotFoundException($"Missing {f.Name}. Restore the source to its original folder.");
+        if(f.Length is <=0 or > 107374182400) throw new InvalidDataException("Empty file or over 100 GiB.");
+        return f.Extension.ToLowerInvariant() switch {
+            ".mp4" or ".mov" or ".m4a" => "mov",
+            ".mp3"=>"mp3", ".wav"=>"wav", ".flac"=>"flac",
+            ".jpg" or ".jpeg"=>"jpeg_pipe", ".png"=>"png_pipe",
+            _=>throw new InvalidDataException("Choose MP4, MOV, MP3, M4A, WAV, FLAC, PNG or JPEG.")
+        };
+    }
+    public static void Save(Project p,string path)
+    {
+        p.Check();
+        if(!path.EndsWith(".nexcut",StringComparison.OrdinalIgnoreCase)) throw new IOException("Use .nexcut for projects.");
+        var tmp=Path.Combine(DirectoryFor(path),$".{Guid.NewGuid():N}.tmp");
+        try {
+            using(var stream=new FileStream(tmp,FileMode.CreateNew,FileAccess.Write)){
+                JsonSerializer.Serialize(stream,p);
+                if(stream.Length>2_000_000)throw new InvalidDataException("This project exceeds 2 MB. Shorten notes or reduce the number of assets.");
+                stream.Flush(true);
+            }
+            File.Move(tmp,path,true);
+        } finally { File.Delete(tmp); }
+    }
+    public static async Task<Project> Open(string path,CancellationToken token)
+    {
+        DirectoryFor(path);
+        if(!path.EndsWith(".nexcut",StringComparison.OrdinalIgnoreCase)||new FileInfo(path).Length>2_000_000)
+            throw new InvalidDataException("Select a valid NexCut project under 2 MB.");
+        var bytes=await File.ReadAllBytesAsync(path,token);
+        using var doc=JsonDocument.Parse(bytes);
+        if(!doc.RootElement.TryGetProperty("Version",out var version)||version.GetInt32() is not (1 or 2))
+            throw new InvalidDataException("Unknown project version. Open with the matching NexCut version.");
+        var p=JsonSerializer.Deserialize<Project>(bytes) ?? throw new InvalidDataException();
+        if(p.Version==1)p=p with{Version=2,Layers=null,Room=0,Clips=p.Clips.Select(c=>c with{Sound=null,Art=0}).ToArray()};
+        p.Check();
+        foreach(var s in p.Bin) {
+            var real=await Engine.Probe(s.Path,token);
+            if(real!=s) throw new IOException($"Source changed: {s.Name}. Restore the original media.");
+        }
+        return p;
+    }
+}

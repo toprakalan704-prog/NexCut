@@ -1,0 +1,8 @@
+[versions]
+kotlin = "2.2.21"
+media = "1.8.0"
+[plugins]
+android = { id = "com.android.application", version = "8.13.2" }
+compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
+kandroid = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
+jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }

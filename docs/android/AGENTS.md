@@ -1,0 +1,1 @@
+Keep the editor local and free. No tracking, AI models, credentials, paid services, old project dependencies or public releases. Keep codecs behind Render and pure edit decisions in core. Run core tests, Android debug build and lint. Report untested device behavior explicitly.

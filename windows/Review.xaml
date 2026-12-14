@@ -1,0 +1,32 @@
+<Window x:Class="NexCut.Review" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ Title="Review import" Width="570" Height="600" MinWidth="440" MinHeight="380" WindowStartupLocation="CenterOwner"
+ FontFamily="Segoe UI" FontSize="14" Background="{DynamicResource Ground}" Foreground="{DynamicResource Ink}" ShowInTaskbar="False">
+ <DockPanel Margin="24,20">
+  <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0" LastChildFill="False">
+   <Button Name="Accept" Content="Choose destination…" DockPanel.Dock="Right" Click="Proceed" IsEnabled="False" MinWidth="145"/>
+   <Button Name="Dismiss" Content="Cancel" DockPanel.Dock="Right" IsCancel="True" MinWidth="84"/>
+  </DockPanel>
+  <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+   <StackPanel Margin="0,0,8,0">
+    <TextBlock Name="Heading" Text="Review import" FontWeight="SemiBold" FontSize="24"/>
+    <TextBlock Name="Origin" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Muted}" Margin="0,3,0,16"/>
+    <StackPanel Name="Conversion">
+     <TextBlock Text="Output format" FontWeight="SemiBold"/>
+     <ComboBox Name="Format" AutomationProperties.Name="Output format" Padding="8" Margin="0,6,0,16"/>
+    </StackPanel>
+    <TextBlock Text="Project credits" FontWeight="SemiBold"/>
+    <TextBlock Text="Optional notes stay in your project and recovery draft. Keep license evidence separately. Exports do not include these notes." TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,4,0,12"/>
+    <TextBlock Text="Creator or attribution"/>
+    <TextBox Name="Creator" AutomationProperties.Name="Creator or attribution" MaxLength="180"/>
+    <TextBlock Text="License or permission"/>
+    <TextBox Name="License" AutomationProperties.Name="License or permission" MaxLength="180"/>
+    <TextBlock Text="Permitted uses and restrictions"/>
+    <TextBox Name="Uses" AutomationProperties.Name="Permitted uses and restrictions" MaxLength="360"/>
+    <CheckBox Name="Rights" Foreground="{DynamicResource Ink}" Checked="Consent" Unchecked="Consent" Margin="2,8,0,0">
+     <TextBlock Text="I own this file or have permission to download and reuse it in this project." TextWrapping="Wrap" Margin="4,0,0,0"/>
+    </CheckBox>
+    <TextBlock Name="Warning" TextWrapping="Wrap" Margin="2,8,0,0" FontWeight="SemiBold" AutomationProperties.LiveSetting="Assertive"/>
+   </StackPanel>
+  </ScrollViewer>
+ </DockPanel>
+</Window>

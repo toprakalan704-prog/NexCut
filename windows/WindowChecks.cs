@@ -1,0 +1,195 @@
+using System.Windows;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Diagnostics;
+
+namespace NexCut;
+public partial class Studio
+{
+    public static async Task TestWindow(string mode,string root){
+        string At(string f)=>Path.Combine(root,f);
+        void Log(string msg)=>File.AppendAllText(At("window.log"),msg+"\n");
+        Local.Root=At(mode switch {"--window-hub"=>"hub-state","--window-frames"=>"frame-state","--window-audio"=>"audio-state",_=>"ui-state"});
+        Directory.CreateDirectory(Local.Root);
+        App.ClearCache();
+        await Engine.Verify();
+        var win=new Studio(){ShowActivated=false};
+        win.Show();
+        await Task.Delay(350);
+        if(mode=="--window-owner"){
+            win.Browse(win,new());
+            for(int i=0;i<150;i++){
+                await Task.Delay(100);
+                if(win.reader==null||win.reader.HasExited)throw new Exception("Reader quit before editor");
+                win.reader.Refresh();
+                if(!win.reader.MainWindowTitle.StartsWith("Media Hub"))continue;
+                File.WriteAllText(At("reader.pid"),win.reader.Id.ToString());
+                await Task.Delay(30000);win.Close();return;
+            }
+            throw new Exception("No reader window");
+        }
+        if(mode=="--window-hub"){await win.CheckHub(root,Log);win.Close();return;}
+        if(mode=="--window-audio"){
+            await win.OpenFile(At("window.nexcut"));
+            var lab=new AudioLab(win,win.model,0,4,next=>win.Commit(next,0)){ShowActivated=false};
+            lab.Show();
+            lab.Sources.SelectedIndex=1;
+            lab.AddLayer(lab,new());
+            lab.Offset.Text="2.75";lab.Finish.Text="4";lab.Tempo.Text="1.25";lab.Volume.Text="38";
+            lab.Pitch.Text="5";lab.Middle.Text="-3";lab.Bass.Text="4";lab.High.Text="2";lab.Fades.Text="0.25";lab.Room.Value=18;
+            lab.Apply(lab,new());
+            if(win.model.Tracks.Length!=1||win.model.Tracks[0].Audio.Sound?.Pitch!=5||win.model.Room!=.18)throw new Exception("Lab commit failed");
+            await lab.WriteAudio(win.model,Path.Combine(Local.Root,"proxy-"+Guid.NewGuid().ToString("N")+".wav"),true);
+            if(lab.Wave.Data==null)throw new Exception(lab.Status.Text);
+            lab.Monitor.IsMuted=true;lab.Toggle(lab,new());
+            for(int n=0;n<100&&lab.Monitor.Position.TotalSeconds<.65;n++)await Task.Delay(50);
+            if(lab.Monitor.Position.TotalSeconds<.6)throw new Exception("No audio playback "+lab.Status.Text);
+            Log("PASS Audio Lab transport "+lab.Monitor.Position);
+            lab.Toggle(lab,new());
+            lab.UpdateLayout();
+            var bitmap=new RenderTargetBitmap((int)lab.ActualWidth,(int)lab.ActualHeight,96,96,PixelFormats.Pbgra32);
+            bitmap.Render(lab);
+            var png=new PngBitmapEncoder();
+            png.Frames.Add(BitmapFrame.Create(bitmap));
+            using(var output=File.Create(At("audio.png")))png.Save(output);
+            lab.Close();
+            if(Directory.EnumerateFiles(Local.Root,"*.wav").Any())throw new Exception("Audio preview leaked");
+            win.Travel(win.history,win.future);
+            if(win.model.Tracks.Length!=1||win.model.Room!=0)throw new Exception("Audio undo failed");
+            win.Travel(win.future,win.history);
+            if(win.model.Room!=.18)throw new Exception("Audio redo failed");
+            Log("PASS Audio Lab apply, waveform, preview cleanup, undo and redo");
+            win.Close();return;
+        }
+        if(mode=="--window-frames"){
+            await win.LoadFiles([At("counter.mp4")]);
+            win.Player.IsMuted=true;
+            win.PreviewEdit(win,new());
+            for(int n=0;n<600&&!win.playing;n++)await Task.Delay(20);
+            if(!win.playing)throw new Exception("Counter preview did not start");
+            var ids=new HashSet<int>();
+            int samples=0;
+            var clock=Stopwatch.StartNew();
+            var brush=new VisualBrush(win.Player){Stretch=Stretch.Fill};
+            var visual=new DrawingVisual();
+            byte[] pixels=new byte[(int)win.Player.ActualWidth*4];
+            int width=pixels.Length/4;
+            var row=new RenderTargetBitmap(width,2,96,96,PixelFormats.Pbgra32);
+            while(win.playing && clock.Elapsed.TotalSeconds<10){
+                using(var dc=visual.RenderOpen())dc.DrawRectangle(brush,null,new Rect(0,1-win.Player.ActualHeight/2,width,win.Player.ActualHeight));
+                row.Render(visual);
+                row.CopyPixels(new Int32Rect(0,1,width,1),pixels,pixels.Length,0);
+                int number=0;
+                for(int bit=0;bit<8;bit++)if(pixels[4*((2*bit+1)*width/16)]>128)number|=1<<bit;
+                if(number>=1&&number<=180)ids.Add(number);
+                samples++;
+                await Task.Delay(5);
+            }
+            var missing=Enumerable.Range(1,180).Except(ids).ToArray();
+            Log($"Preview sample: {ids.Count}/180 distinct frame markers in {samples} reads over {clock.ElapsedMilliseconds}ms. Unobserved: {string.Join(",",missing)}");
+            win.Close();
+            if(ids.Count<2)throw new Exception("Frame markers unreadable");
+            return;
+        }
+        if(mode=="--window-profile"){
+            var process=Process.GetCurrentProcess();
+            async Task Measure(string label,int ms){
+                process.Refresh();
+                var cpu=process.TotalProcessorTime;
+                var sw=Stopwatch.StartNew();
+                long peak=0;
+                double last=0,delay=0;
+                while(sw.ElapsedMilliseconds<ms){
+                    await Task.Delay(50);
+                    process.Refresh();
+                    peak=Math.Max(peak,process.WorkingSet64);
+                    delay=Math.Max(delay,sw.Elapsed.TotalMilliseconds-last);
+                    last=sw.Elapsed.TotalMilliseconds;
+                }
+                Log($"{label} elapsed={sw.ElapsedMilliseconds} cpuMs={(process.TotalProcessorTime-cpu).TotalMilliseconds} peakWS={peak} maxHeartbeatMs={delay:F1} position={win.Player.Position}");
+            }
+            await Measure("idle",4000);
+            await win.OpenFile(At("window.nexcut"));
+            win.PreviewEdit(win,new());
+            for(int i=0;i<150&&!win.playing;i++)await Task.Delay(100);
+            if(!win.playing)throw new Exception("No preview");
+            Log("cache bytes "+new FileInfo(win.preview!).Length);
+            await Measure("preview",6500);
+            win.Pause();
+            var task=win.Work("Measuring",ct=>win.Render(At("profile.mp4"),1080,false,ct));
+            await Measure("export",3500);
+            await task;
+            win.Close();
+            return;
+        }
+        void Require(bool pass,string name){
+            if(!pass)throw new Exception(name);
+            Log("PASS "+name);
+        }
+        void Snapshot(string file){
+            win.UpdateLayout();
+            var bitmap=new RenderTargetBitmap((int)win.ActualWidth,(int)win.ActualHeight,96,96,PixelFormats.Pbgra32);
+            bitmap.Render(win);
+            var png=new PngBitmapEncoder();
+            png.Frames.Add(BitmapFrame.Create(bitmap));
+            using var output=File.Create(At(file));
+            png.Save(output);
+        }
+        if(mode=="--window-edit"){
+            await win.LoadFiles([At("test.mp4"),At("card.png"),At("bed.wav")]);
+            win.StartAt.Text="1";win.EndAt.Text="11";win.Fade.Text="0.15";win.Caption.Text="NexCut   /   Field test";
+            win.Apply(win,new());
+            win.Seek.Value=5;win.Split(win,new());
+            win.Bin.SelectedIndex=2;win.Soundtrack(win,new());
+            win.Earlier(win,new());win.Undo(win,new());win.Redo(win,new());win.Later(win,new());
+            Require(win.model.Clips.Length==2&&win.model.Bed!=null&&win.model.Duration==10,"window edit, history and soundtrack");
+            Local.Save(win.model,At("window.nexcut"));
+            var export=win.Work("Rendering before interruption",ct=>win.Render(At("interrupted.mp4"),1080,false,ct));
+            for(int n=0;n<500&&!export.IsCompleted;n++){
+                if(Directory.EnumerateFiles(Local.Root,".nexcut-*.mp4").Any(path=>new FileInfo(path).Length>0)){
+                    Log("READY for forced exit during active export");
+                    break;
+                }
+                await Task.Delay(10);
+            }
+            await export;
+            throw new Exception("Forced exit did not interrupt the export");
+        }else{
+            Require(!File.Exists(At("interrupted.mp4")) &&
+                !Directory.EnumerateFiles(Local.Root,".nexcut-*.mp4").Any()&&
+                !Directory.EnumerateDirectories(Local.Root,"job-*").Any(),"interrupted export cleanup");
+            await win.OpenFile(At("window.nexcut"));
+            Require(win.model.Clips.Length==2,"window restart");
+            await win.OpenFile(Local.Recovery);
+            Require(win.model.Duration==10&&win.model.Bed!=null,"recover after forced exit");
+            win.Track.SelectedIndex=0;
+            win.PreviewEdit(win,new());
+            var wait=Stopwatch.StartNew();
+            while((!win.playing||win.Player.Position.TotalSeconds<1)&&wait.Elapsed.TotalSeconds<15)await Task.Delay(100);
+            Require(win.playing&&win.Player.NaturalVideoWidth==640,"WPF preview "+win.Player.Position);
+            win.Pause();
+            Snapshot("desktop.png");
+            win.Theme(win,new());win.Width=1000;win.Height=700;
+            await Task.Delay(200);
+            Snapshot("compact.png");
+            win.ShortcutButton.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
+            await Task.Delay(100);
+            Require(win.ShortcutPanel.IsVisible&&!win.Workspace.IsEnabled,"shortcut guide opens and blocks edit commands");
+            Snapshot("shortcuts.png");
+            win.CloseShortcuts.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
+            Require(!win.ShortcutPanel.IsVisible&&win.Workspace.IsEnabled,"shortcut guide restores editor");
+            await win.Work("Test export",ct=>win.Render(At("window-export.mp4"),720,true,ct));
+            Require(File.Exists(At("window-export.mp4")),"window export");
+            var player=new System.Windows.Media.MediaPlayer{IsMuted=true};
+            try{
+                player.Open(new Uri(At("window-export.mp4")));
+                player.Play();
+                wait.Restart();
+                while(player.Position.TotalSeconds<1&&wait.Elapsed.TotalSeconds<12)await Task.Delay(50);
+                Require(player.Position.TotalSeconds>=1&&player.NaturalVideoWidth==1280&&player.HasAudio,
+                    "export playback with Windows MediaPlayer "+player.Position);
+            }finally{player.Close();}
+        }
+        win.Close();
+    }
+}
