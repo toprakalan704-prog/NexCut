@@ -20,6 +20,20 @@ class EditTest {
     @Test fun invalidSource() {
         assertTrue(runCatching { clip.copy(audio="https://example.org") }.isFailure)
     }
+    @Test fun outputMustBeSeparate() {
+        val edit = clip.copy(audio="content://music")
+        assertFalse(edit.permitsOutput(edit.source))
+        assertFalse(edit.permitsOutput(edit.audio!!))
+        assertFalse(edit.permitsOutput("file:///tmp/export.mp4"))
+        assertFalse(edit.permitsOutput("content://"))
+        assertTrue(edit.permitsOutput("content://exports/new.mp4"))
+    }
+    @Test fun boundsAndDraftRecovery() {
+        val edit = clip.copy(start=29999, title="x".repeat(120))
+        assertEquals(edit, Edit.decode(edit.encode()))
+        assertEquals(1L, edit.length)
+        assertTrue(runCatching { edit.copy(title="x".repeat(121)) }.isFailure)
+    }
     @Test fun badDraft() {
         for (raw in listOf("",clip.encode().replaceFirst("1","2"),clip.encode()+"\n"))
             assertTrue(runCatching { Edit.decode(raw) }.isFailure)

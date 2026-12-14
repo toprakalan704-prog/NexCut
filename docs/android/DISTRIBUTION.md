@@ -9,7 +9,7 @@
 
 ## When the owner approves public distribution
 
-1. Publish only the reviewed site and signed APK to a public HTTPS location. Keep source, test logs and keys outside the web root. Put the release details, changelog and file hash next to the download on mobile.html. Update the homepage build status and remove stale preview copy.
+1. The website is live. Publish only the reviewed signed APK to a public HTTPS location. Keep source, test logs and keys outside the web root. Put the release details, changelog and file hash next to the download on site/android.html. Update the homepage build status and remove stale preview copy.
 2. Test the link while signed out on Android. Hash the downloaded copy and compare it with the original. Confirm the certificate and install it on a test device.
 3. Read the [APKMirror FAQ](https://www.apkmirror.com/faq/) and use the [official submission form](https://www.apkmirror.com/apk-upload/). Provide the same signed APK, a clear app description, official release URL and developer contact for verification. Approval is discretionary.
 4. If listed, verify the exact version, package, file hash and certificate from APKMirror before linking to its release page. Keep the direct download available if review is delayed or declined. Repeat these checks for updates. Remove links immediately if any file differs.

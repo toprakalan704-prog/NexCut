@@ -15,7 +15,7 @@ if (!(Test-Path "$env:ANDROID_HOME\platforms\android-36\android.jar")) {
 }
 Push-Location $PSScriptRoot
 try {
-    & .\gradlew.bat --offline --no-daemon :core:test :app:assembleDebug :app:lintDebug :app:bundleRelease
+    & .\gradlew.bat --offline --no-daemon :core:test :app:assembleDebug :app:lintDebug :app:assembleRelease :app:lintRelease :app:bundleRelease
     if ($LASTEXITCODE) { throw "Gradle failed ($LASTEXITCODE)" }
     $apk = 'app\build\outputs\apk\debug\app-debug.apk'
     $bundle = 'app\build\outputs\bundle\release\app-release.aab'
@@ -23,6 +23,7 @@ try {
     if ($LASTEXITCODE) { throw 'APK signature verification failed' }
     & "$env:ANDROID_HOME\build-tools\35.0.0\zipalign.exe" -c -P 16 4 $apk
     if ($LASTEXITCODE) { throw 'APK alignment check failed' }
+    & "$PSScriptRoot/Check-AndroidRelease.ps1" -Apk "app/build/outputs/apk/release/app-release-unsigned.apk" -InspectUnsigned
     $permissions = & "$env:ANDROID_HOME\build-tools\35.0.0\aapt.exe" dump permissions $apk
     if ($LASTEXITCODE -or ($permissions -match 'android\.permission\.(INTERNET|ACCESS_NETWORK_STATE)')) {
         throw 'Cannot verify offline manifest'

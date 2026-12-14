@@ -14,6 +14,7 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -65,7 +66,9 @@ class Studio : ComponentActivity() {
     @Composable
     private fun Editor() {
         val scope = rememberCoroutineScope()
-        var edit by remember { mutableStateOf<Edit?>(null) }
+        // Save edit decisions only. Recreate players and render jobs after rotation.
+        var session by rememberSaveable { mutableStateOf<String?>(null) }
+        var edit by remember { mutableStateOf(session?.let { runCatching { Edit.decode(it) }.getOrNull() }) }
         var message by remember { mutableStateOf("Opening draft…") }
         var busy by remember { mutableStateOf(true) }
         var job by remember { mutableStateOf<Render?>(null) }
@@ -82,6 +85,7 @@ class Studio : ComponentActivity() {
         fun change(value: Edit) {
             reset()
             edit = value
+            session = value.encode()
             message = "Unsaved changes"
         }
         LaunchedEffect(Unit) {
@@ -89,7 +93,7 @@ class Studio : ComponentActivity() {
                 withContext(Dispatchers.IO) {
                     cacheDir.listFiles()?.filter { it.name.startsWith("render-") }?.forEach { it.delete() }
                     try {
-                        Edit.decode(draft.readFully().decodeToString())
+                        edit ?: Edit.decode(draft.readFully().decodeToString())
                     } catch (missing: java.io.FileNotFoundException) {
                         if (draft.baseFile.exists()) throw missing
                         null
@@ -97,7 +101,7 @@ class Studio : ComponentActivity() {
                 }
             }.onSuccess {
                 edit = it
-                message = if (it == null) "Choose a video you have permission to edit." else "Draft opened"
+                message = if (it == null) "Choose a video you have permission to edit." else if (session != null) "Edits restored. Save your draft to keep them." else "Draft opened"
             }.onFailure { message = "Draft unreadable. Saving a new draft will replace it." }
             busy = false
         }
@@ -134,6 +138,10 @@ class Studio : ComponentActivity() {
         val music = rememberLauncherForActivityResult(OpenDocument()) { pick(it,false) }
         val export = rememberLauncherForActivityResult(CreateDocument("video/mp4")) { uri ->
             val file = preview
+            if (uri != null && edit?.permitsOutput(uri.toString()) != true) {
+                message = "Choose a new local file, separate from the video and music."
+                return@rememberLauncherForActivityResult
+            }
             if (uri != null && file != null) {
                 busy = true
                 scope.launch {
@@ -179,6 +187,7 @@ class Studio : ComponentActivity() {
                     scope.launch {
                         message=try {
                             withContext(Dispatchers.IO) { save(e) }
+                            session = null
                             "Draft saved on this device"
                         } catch (_: Exception) { "Draft save failed. Check storage." }
                         busy=false

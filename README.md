@@ -5,10 +5,10 @@ NexCut Studio for Windows and NexCut Mobile for Android are developed together. 
 | Project | Current development version | Start here |
 |---|---|---|
 | NexCut Studio | 0.5.0-dev · Windows 11 x64 | [Build and test](HANDOFF.md) |
-| NexCut Mobile | 0.1.0-alpha01 · Android 8+ | [APK project](docs/android/README.md) |
-| Website | Unpublished static pages | Open site/index.html |
+| NexCut Mobile | 0.1.0-alpha02 · Android 8+ | [APK project](docs/android/README.md) |
+| Website | Public website | [NexCut](https://nexcutstudio.vercel.app/) |
 
-Private development only. Windows builds are unsigned. Android APKs are debug signed. There is no public release. Keep build outputs, personal media, credentials and signing keys out of Git.
+Private development only. Windows builds are unsigned. Android APKs are debug signed. There is no public application release. Keep build outputs, personal media, credentials and signing keys out of Git.
 
 ## Windows quick start
 

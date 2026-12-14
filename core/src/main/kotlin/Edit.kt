@@ -10,6 +10,9 @@ data class Edit(
         require(title.length <= 120)
     }
     val length get() = end - start
+    fun permitsOutput(uri: String) =
+        uri.startsWith("content://") && uri.length > 10 && uri != source && uri != audio
+
     fun encode() = buildList {
         add("1")
         addAll(listOf(source, duration.toString(), start.toString(), end.toString(), title, audio.orEmpty()))
