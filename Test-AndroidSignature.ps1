@@ -31,6 +31,16 @@ try {
         if($_.Exception.Message -ne 'Production certificate mismatch'){throw}
         'PASS rejected wrong certificate'
     }
+    $copyCheck=(& $check -Apk $sample -CertificateSha256 $pin -ExpectedFileSha256 $result.sha256) | ConvertFrom-Json
+    if(!$copyCheck.fileHashCompared){throw 'File checksum not checked'}
+    'PASS matching file checksum'
+    try {
+        $null=& $check -Apk $sample -CertificateSha256 $pin -ExpectedFileSha256 ('0'*64)
+        throw 'Wrong file checksum accepted'
+    } catch {
+        if($_.Exception.Message -ne 'APK file checksum mismatch'){throw}
+        'PASS rejected wrong file checksum with correct certificate'
+    }
     $bytes=[IO.File]::ReadAllBytes($sample)
     $offset=[int]($bytes.Length/2)
     $bytes[$offset]=$bytes[$offset] -bxor 1

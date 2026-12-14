@@ -40,3 +40,12 @@ The inspection switch skips signature assurance. The signed check validates mani
 ## Signature regression test
 
 After building the unsigned APK, set JAVA_HOME and ANDROID_HOME and run ./Test-AndroidSignature.ps1 from the repository root. It signs a temporary copy with a disposable certificate, verifies its fingerprint, checks rejection of a different fingerprint and a modified file, then deletes the fixture and key. This test does not sign the release.
+
+## Verify the downloaded copy
+
+Keep the signed original offline. Use the same independently recorded certificate fingerprint for both checks. The standalone APK must include all four listed architectures. Compare a fresh download against the SHA-256 of the signed original before linking the listing.
+
+    $original = ./Check-AndroidRelease.ps1 -Apk $signedApk -CertificateSha256 $trustedFingerprint | ConvertFrom-Json
+    ./Check-AndroidRelease.ps1 -Apk $downloadedApk -CertificateSha256 $trustedFingerprint -ExpectedFileSha256 $original.sha256
+
+Stop if either command fails. Confirm that fileHashCompared is true on the second report. A matching certificate alone cannot distinguish two different files signed with the same key.

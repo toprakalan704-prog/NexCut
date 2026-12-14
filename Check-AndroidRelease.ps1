@@ -4,6 +4,8 @@ param(
     [Parameter(Mandatory)][string]$Apk,
     [Parameter(Mandatory,ParameterSetName='Signed')]
     [ValidatePattern('^[a-fA-F0-9]{64}$')][string]$CertificateSha256,
+    [Parameter(ParameterSetName='Signed')]
+    [ValidatePattern('^[a-fA-F0-9]{64}$')][string]$ExpectedFileSha256,
     [Parameter(Mandatory,ParameterSetName='Inspect')][switch]$InspectUnsigned
 )
 $ErrorActionPreference='Stop'
@@ -23,6 +25,15 @@ if(!$gradle.Contains("versionName '$version'") -or $gradle -notmatch "(?m)^\s*ve
 foreach($field in "sdkVersion:'26'","targetSdkVersion:'36'","application-label:'NexCut Mobile'"){
     if($field -notin $meta){throw "Unexpected manifest field. Expected $field"}
 }
+$abiLine=@($meta | Where-Object {$_ -like 'native-code:*'})
+$expectedAbis=@('arm64-v8a','armeabi-v7a','x86','x86_64')
+if($abiLine.Count -ne 1){throw 'Missing or ambiguous native architecture list'}
+$abis=@([regex]::Matches($abiLine[0],"'([^']+)'") | ForEach-Object {$_.Groups[1].Value})
+if($abis.Count -ne $expectedAbis.Count -or (Compare-Object $abis $expectedAbis -CaseSensitive)){
+    throw 'Unexpected native architectures for the standalone APK'
+}
+$fileHash=(Get-FileHash -LiteralPath $apkPath -Algorithm SHA256).Hash
+if($ExpectedFileSha256 -and $fileHash -ne $ExpectedFileSha256){throw 'APK file checksum mismatch'}
 $permissions= & "$tools/aapt.exe" dump permissions $apkPath
 if($LASTEXITCODE){throw 'Cannot inspect permissions'}
 foreach($line in $permissions){
@@ -43,7 +54,7 @@ if($PSCmdlet.ParameterSetName -eq 'Signed'){
 [ordered]@{
     status=$state; applicationId='dev.nexcut.studio'; version=$version; versionCode=$code
     minimumApi=26; targetApi=36; bytes=(Get-Item -LiteralPath $apkPath).Length
-    sha256=(Get-FileHash -LiteralPath $apkPath -Algorithm SHA256).Hash
+    sha256=$fileHash; fileHashCompared=[bool]$ExpectedFileSha256
     certificateSha256=$CertificateSha256; permissions=@($permissions)
-    nativeCode=@($meta | Where-Object {$_ -like 'native-code:*'})
+    nativeCode=$abiLine
 } | ConvertTo-Json -Depth 4
