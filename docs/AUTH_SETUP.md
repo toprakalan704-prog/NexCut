@@ -165,7 +165,7 @@ nexcut.googleWebClientId=1234567890-abc.apps.googleusercontent.com
 
 **Windows**: copy `windows/account.local.props.example` to `windows/account.local.props` (gitignored) and fill in the URL and publishable key.
 
-**Website** (Job 2): set `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` as Vercel environment variables.
+**Website:** set `NEXCUT_SUPABASE_URL` and `NEXCUT_SUPABASE_PUBLISHABLE_KEY` as Vercel environment variables. See [WEBSITE.md](WEBSITE.md).
 
 Rebuild. Account should now show **Sign in with Google**.
 

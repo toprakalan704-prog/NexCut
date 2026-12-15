@@ -44,4 +44,11 @@ Deleting the account (A6, W5 or the website) removes the user row, their identit
 
 ## Website
 
-See the website repo / `site/` and its privacy page. Downloads link to GitHub Releases. No analytics.
+Static pages from `site/` (see [WEBSITE.md](WEBSITE.md)), shown at `/privacy`. No analytics, cookies, fonts or scripts from other sites.
+
+| When | Request | Notes |
+|---|---|---|
+| Every visit | Vercel serves the pages | Vercel processes IP address and request details |
+| User clicks a download button | `github.com/<owner>/nexcut-releases/releases/latest/download/<file>` | GitHub sees the IP address |
+| `/delete-account` only | Browser goes to `https://<ref>.supabase.co/auth/v1/authorize` → Google → back; then `POST /auth/v1/token?grant_type=pkce` and `POST /functions/v1/delete-account` (or `/auth/v1/logout` on cancel) | PKCE verifier in `sessionStorage` until the redirect returns; tokens in memory only |
+| Build time (Vercel build, not visitors) | `GET https://api.github.com/repos/<owner>/nexcut-releases/releases/latest` | Version, notes, sizes and SHA-256 digests baked into the pages |

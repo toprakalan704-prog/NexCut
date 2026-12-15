@@ -1,49 +1,67 @@
-<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="Check NexCut Mobile availability and learn how to install the official Android APK and verify your download.">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
-<title>NexCut Mobile — Android APK and installation guide</title>
-<link rel="icon" href="mark.svg">
-<link rel="stylesheet" href="main.css">
-<link rel="stylesheet" href="mobile.css">
-</head>
-<body id="top">
-<a class="skip" href="#main">Skip to content</a>
-<header><a href="/" class="brand"><img src="mark.svg" width="31" height="30" alt="">NexCut</a>
-<nav aria-label="Main"><a href="/windows">Windows</a><a href="/android" aria-current="page">Android</a><a href="#install">Install</a><a href="#help">Help</a></nav></header>
+<!--page title="NexCut Mobile — Download the Android APK and install it" description="Download NexCut Mobile for Android, check the SHA-256 checksum and install the official APK from your browser." path="/android" nav="android"-->
+{{> head}}
+<body>
+{{> header}}
 <main id="main">
-<section class="hero" id="release">
-<div><small>ANDROID &nbsp; / &nbsp; PRIVATE ALPHA</small>
-<h1>NexCut <em>Mobile</em></h1>
-<p>Trim a clip with live frame scrubbing, add a title, adjust original and music audio levels, and preview the result on your phone before saving an MP4.</p>
-<a class="button" href="#install">Read the install guide &nbsp; ↓</a></div>
-<aside aria-labelledby="availability">
-<div class="cover" aria-hidden="true"><img src="mark.svg" alt=""><div></div></div>
-<h2 id="availability">No public APK yet</h2>
-<p>We’re testing the Android app privately. We haven’t submitted a build to APKMirror. Treat any download claiming to be this release as unverified.</p>
-<dl><div><dt>Alpha build</dt><dd>0.1.0-alpha03</dd></div><div><dt>Minimum OS</dt><dd>Android 8.0</dd></div><div><dt>Package ID</dt><dd>dev.nexcut.studio</dd></div></dl>
-</aside></section>
-<section class="how" id="install">
-<div><small>INSTALLATION &nbsp; / &nbsp; SINGLE APK</small>
-<h2>Once a release<br> is available</h2>
-<p>These steps are for a single <code>.apk</code> file. Installing from outside Google Play carries risks. Keep Google Play Protect on.</p>
-<a class="link" href="https://support.google.com/pixelphone/answer/7391672?hl=en" rel="noreferrer">Google’s installation guidance ↗</a></div>
-<ol>
-<li><div><h3>Start on this page</h3><p>Use the official download link when it appears above. If APKMirror accepts the app, we’ll also link directly to its release page. Check the version, package ID and Android requirements before downloading.</p></div></li>
-<li><div><h3>Choose the APK</h3><p>On APKMirror, select the matching version marked <strong>APK</strong> and tap <strong>Download APK</strong>. Skip ads and unrelated download prompts. If you see only an APKM bundle, stop and return here.</p></div></li>
-<li><div><h3>Check the file</h3><p>Compare the downloaded file’s SHA-256 with the value on this page using a trusted checksum tool. If the values differ or the official checksum is missing, don’t install the file.</p></div></li>
-<li><div><h3>Open Downloads and install</h3><p>Tap the file. If Android asks, open <strong>Settings</strong> and enable <strong>Allow from this source</strong> only for the browser or file manager you used. Return to the installer, check the app name and tap <strong>Install</strong>. Stop if a security warning appears.</p></div></li>
-<li><div><h3>Turn the permission off</h3><p>In Settings, search for <strong>Install unknown apps</strong>. Choose the same browser or file manager and switch off <strong>Allow from this source</strong>. Then open NexCut Mobile and choose a local clip.</p></div></li>
-</ol></section>
-<section id="help"><small>ANDROID &nbsp; / &nbsp; HELP</small><h2>Before you install</h2>
-<details><summary>Do I need APKMirror Installer?</summary><p>A standalone APK uses Android’s installer. An <code>.apkm</code> file is a bundle and requires a different process. See the <a class="link" href="https://www.apkmirror.com/faq/" rel="noreferrer">APKMirror FAQ ↗</a>.</p></details>
-<details><summary>What if my phone blocks installation?</summary><p>Check your Android version and available space. Security protections, developer verification rules or a managed device policy can block installation. Keep those protections enabled. If the phone is managed, contact its administrator.</p></details>
-<details><summary>How do I keep my edits?</summary><p>Save your draft before leaving the editor. Keep the original clip and music in place so the draft can reopen them. Export a separate MP4 to keep a finished copy.</p></details>
-<details><summary>Can I update the private alpha?</summary><p>The test APK uses a debug signature. A production build with a different signing key may fail to install over it. Export any work you want to keep before switching builds. Removing the app can erase your draft.</p></details>
-<details><summary>Does editing require an account?</summary><p>No. The alpha edits local media and saves one draft on your device. It has no Internet permission. A cloud file picker may still use its own network connection. <a class="link" href="/#privacy">Read about privacy →</a></p></details>
-</section></main>
-<footer><a href="/">← NexCut home</a><a href="#top">Back to top ↑</a></footer>
-</body></html>
+<section class="hero">
+<div>
+<p class="eyebrow">Android 8.0+ · Alpha</p>
+<h1>NexCut <span class="grad-text">Mobile</span></h1>
+<p class="lede">Trim a clip with live frame scrubbing, add a styled title, balance original sound and music, then preview and save a clean MP4. Free, with no watermark and no ads.</p>
+{{#if android.available}}<a class="button big" href="{{android.url}}">Download APK</a>{{else}}<span class="button big" aria-disabled="true">Download coming soon</span>{{/if}}
+<dl class="facts">
+{{#if android.version}}<dt>Version</dt><dd>{{android.version}}</dd>{{/if}}
+{{#if android.size}}<dt>Size</dt><dd>{{android.size}}</dd>{{/if}}
+<dt>Package</dt><dd>dev.nexcut.studio</dd>
+{{#if android.sha256}}<dt>SHA-256</dt><dd><code>{{android.sha256}}</code></dd>{{/if}}
+</dl>
+{{#if release.status}}<p class="status" role="status">{{release.status}}</p>{{/if}}
+</div>
+<div class="phone"><img src="/mobile-editor.jpg" width="600" height="1066" alt="NexCut Mobile editor with a titled video preview, layers and a timeline"></div>
+</section>
+
+<section id="install">
+<header>
+<p class="eyebrow">Installing</p>
+<h2>Install from your browser</h2>
+<p class="lede">NexCut Mobile is installed from an APK file, so Android asks you to allow the install once.</p>
+<p class="status">This website and NexCut’s <a href="{{release.page}}" rel="noreferrer">GitHub releases page</a> are the only official sources. A copy from anywhere else may be changed. Don’t install it.</p>
+</header>
+<ol class="steps">
+<li class="glass"><h3>Download the APK</h3><p>Tap <strong>Download APK</strong> above on your phone. If your browser warns that the file may be harmful, check the address bar shows this website and continue.</p></li>
+<li class="glass"><h3>Open the file</h3><p>When the download finishes, tap <strong>Open</strong>, or find <code>{{android.file}}</code> in your Downloads.</p></li>
+<li class="glass"><h3>Allow this one source</h3><p>If Android says installs from this source aren’t allowed, tap <strong>Settings</strong>, switch on <strong>Allow from this source</strong> for your browser, then go back.</p></li>
+<li class="glass"><h3>Install</h3><p>Check the name says NexCut and tap <strong>Install</strong>. Keep Google Play Protect on. If it shows a warning, stop and download again from this page.</p></li>
+<li class="glass"><h3>Switch the permission off again</h3><p>In Settings, search for <strong>Install unknown apps</strong>, choose your browser and switch <strong>Allow from this source</strong> off.</p></li>
+</ol>
+</section>
+
+<section id="verify">
+<div class="split">
+<header>
+<p class="eyebrow">Optional</p>
+<h2>Check the file</h2>
+<p class="muted">The SHA-256 checksum proves the file is exactly the one we published. Compare it on a computer before copying the APK to your phone:</p>
+</header>
+<div class="glass panel">
+<p><strong>Windows (PowerShell)</strong><br><code>Get-FileHash .\{{android.file}} -Algorithm SHA256</code></p>
+<p><strong>macOS / Linux</strong><br><code>shasum -a 256 {{android.file}}</code></p>
+{{#if android.sha256}}<p class="muted">It should print <code>{{android.sha256}}</code>. Letter case doesn’t matter.</p>{{else}}<p class="muted">The checksum appears here and on the GitHub release once a release is published.</p>{{/if}}
+</div>
+</div>
+</section>
+
+<section id="help">
+<header><h2>Questions</h2></header>
+<div class="prose">
+<details><summary>I installed an earlier test build. Can I update?</summary><p>Early test builds were signed with a different key, so Android won’t install this release over them. Export any video you want to keep, uninstall the old build, then install this one. Uninstalling removes saved drafts.</p></details>
+<details><summary>Does NexCut need an account?</summary><p>No. Editing works without one. You can sign in with Google in Settings if you want to, and delete the account there or on <a href="/delete-account">this website</a>.</p></details>
+<details><summary>Why does it ask for Internet access?</summary><p>Only for optional Google sign-in and a once-a-day update check you can switch off in Settings. Your videos and audio are never uploaded. <a href="/privacy">See every network call</a>.</p></details>
+<details><summary>My phone blocks the install</summary><p>Check you have Android 8.0 or later and enough free space. Work phones can block installs through a device policy; ask the administrator. Don’t switch off security protections to get around a warning.</p></details>
+<details><summary>How do I keep my edits?</summary><p>Save your project before leaving the editor, and keep the original clip and music where they are so the project can reopen them. Export an MP4 to keep a finished copy.</p></details>
+</div>
+</section>
+</main>
+{{> footer}}
+</body>
+</html>

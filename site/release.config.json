@@ -1,0 +1,9 @@
+{
+  "owner": "toprakalan704-prog",
+  "repo": "nexcut-releases",
+  "android": { "asset": "NexCut-Mobile.apk", "product": "NexCut Mobile" },
+  "windows": { "asset": "NexCut-Studio-Setup.exe", "product": "NexCut Studio" },
+  "site": "https://nexcutstudio.vercel.app",
+  "contactEmail": "nexcut.contact@example.com",
+  "policiesUpdated": "2026-12-15"
+}

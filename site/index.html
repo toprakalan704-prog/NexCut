@@ -1,49 +1,94 @@
-<!doctype html>
-<html lang="en"><head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="NexCut Studio for Windows and NexCut Mobile for Android. Edit local video and audio without an account, a subscription or an export watermark.">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'">
-<title>NexCut — Video editing for Windows and Android</title>
-<link rel="icon" href="mark.svg"><link rel="stylesheet" href="main.css"></head>
-<body id="top">
-<a class="skip" href="#main">Skip to content</a>
-<header><a class="brand" href="#top"><img src="mark.svg" width="31" height="30" alt="">NexCut</a>
-<nav aria-label="Main"><a href="/windows">Windows</a><a href="/android">Android</a><a href="#privacy">Privacy</a><a href="/guide">Guide ↗</a></nav></header>
+<!--page title="NexCut — Free video editor for Android and Windows" description="Free video editing with no watermark, no ads and no subscription. Trim, add titles, mix sound and export clean MP4s on Android and Windows." path="/" nav="home"-->
+{{> head}}
+<body>
+{{> header}}
 <main id="main">
 <section class="hero">
-<div><small>WINDOWS + ANDROID &nbsp; / &nbsp; DEVELOPER PREVIEW</small>
-<h1>Make the cut.<br><em>Keep the original.</em></h1></div>
-<div class="lede"><p>Trim video, mix sound and export a clean MP4. With local files, editing stays on your device, and your source files stay intact.</p>
-<a class="button" href="/windows">Explore Windows &nbsp; →</a></div>
+<div>
+<h1><span class="grad-text">NexCut —</span> Free video editor for everyone</h1>
+<p class="lede">No watermark. No ads. No subscription. Trim clips, add titles, mix your sound and export a clean MP4 on your Android phone or Windows PC.</p>
+<div class="perks">
+<div class="perk glass"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg><div><strong>No watermark</strong><span>Every export size is free</span></div></div>
+<div class="perk glass"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M4 4l16 16"/></svg><div><strong>No ads</strong><span>No trackers either</span></div></div>
+<div class="perk glass"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4.5-6 8-6s7 2 8 6"/></svg><div><strong>No account needed</strong><span>Sign-in is optional</span></div></div>
+</div>
+<a class="button big" href="#download">Download NexCut for free <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+<p class="meta"><span>Android 8.0+</span><span>Windows 11 x64</span><span>Free forever</span></p>
+</div>
+<div class="phone"><img src="/mobile-editor.jpg" width="600" height="1066" alt="NexCut Mobile editor: a video preview with a title, layers for video, text and music, and a timeline with thumbnails and a waveform" fetchpriority="high"></div>
 </section>
-<div class="timeline" aria-hidden="true">
-<div class="ticks"><span>00:00</span><span>00:05</span><span>00:10</span><span>00:15</span><span>00:20</span></div>
-<div class="tracks"><b>01 &nbsp; / &nbsp; INTRO</b><b>02 &nbsp; / &nbsp; MAIN TAKE</b><b>03 &nbsp; / &nbsp; OUTRO</b></div>
-<div class="sound"></div><div class="needle"></div></div>
-<div class="strip"><span>No subscriptions</span><span>No ads</span><span>No watermarks</span><span>No account required</span></div>
-<section id="studio" class="pair">
-<article><small>01 &nbsp; / &nbsp; WINDOWS 11 · X64</small><h2>NexCut Studio</h2>
-<p>Split and reorder clips on a timeline. Layer a soundtrack, adjust fades and save a project you can reopen later.</p>
-<p>Export in 720p or 1080p. Use hardware encoding where available or render in software.</p>
-<a class="link" href="/windows">Explore Studio for Windows →</a></article>
-<figure><a href="editor.png"><img src="editor.png" alt="Open full-size view of Studio with two clips, a title and a soundtrack"></a><figcaption>Studio 0.5.0-dev &nbsp; / &nbsp; Windows test project</figcaption></figure>
+
+<section id="features">
+<header>
+<p class="eyebrow"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M10 3l1.8 5.2L17 10l-5.2 1.8L10 17l-1.8-5.2L3 10l5.2-1.8zM18 3l.8 2.2L21 6l-2.2.8L18 9l-.8-2.2L15 6l2.2-.8zM18 15l.8 2.2L21 18l-2.2.8L18 21l-.8-2.2L15 18l2.2-.8z"/></svg>Features</p>
+<h2>Modern. Simple. Yours.</h2>
+<p class="lede">Everything you need to cut, title and export a clip, without handing your videos to anyone.</p>
+</header>
+<div class="cards">
+<article class="card glass"><div class="orb"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="4" cy="12" r="2"/><circle cx="20" cy="12" r="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 12h3.5M14.5 12H18M12 6v3.5M12 14.5V18"/></svg></div>
+<h3>Timeline</h3><p>Trim with live frame scrubbing on a timeline with thumbnails and a waveform. On Windows, split, reorder and layer clips.</p><p class="tag">Android · Windows</p></article>
+<article class="card glass"><div class="orb"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3 10v4M7 7v10M11 4v16M15 8v8M19 10v4"/></svg></div>
+<h3>Audio</h3><p>Balance the original sound against your music, fade in and out, and let Auto Level even out the mix.</p><p class="tag">Android · Windows (Audio Lab)</p></article>
+<article class="card glass"><div class="orb"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M8 8h8M12 8v9"/></svg></div>
+<h3>Text</h3><p>Titles with style presets, colors, nine positions and simple animations. What you see in the preview is what you export.</p><p class="tag">Android · Windows lower thirds</p></article>
+<article class="card glass"><div class="orb"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3M7 8l5-5 5 5M4 14v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/></svg></div>
+<h3>Export</h3><p>MP4 in H.264 or HEVC, from 480p up to 4K and up to 120 fps where your device supports it. Never a watermark.</p><p class="tag">Android · Windows</p></article>
+</div>
 </section>
-<section id="mobile" class="pair">
-<article><small>02 &nbsp; / &nbsp; ANDROID · API 26+</small><h2>NexCut Mobile</h2>
-<p>Choose one clip, set the start and end points, add a title or music, then render a preview before saving your MP4.</p>
-<p>The Android alpha has one local draft. Save it before leaving the editor. Windows projects and mobile drafts use separate formats.</p>
-<a class="link" href="/android">Android APK &amp; install guide →</a></article>
-<div class="steps"><small>THE MOBILE WORKFLOW</small><ol><li>Choose a local clip</li><li>Trim and title</li><li>Preview and save</li></ol></div>
+
+<section id="privacy">
+<div class="split">
+<header>
+<p class="eyebrow">Private by design</p>
+<h2>Your videos stay on your device</h2>
+<p class="lede">NexCut edits local files. Videos, audio, projects and drafts are never uploaded. There’s no analytics, no crash reporter and no advertising code in the apps or on this site.</p>
+<a href="/privacy">Read the privacy policy →</a>
+</header>
+<ul class="cards two plain" role="list">
+<li class="card glass"><h3>Optional sign-in</h3><p>Sign in with Google only if you want an account. Editing never needs one, and you can delete it any time.</p></li>
+<li class="card glass"><h3>Few network calls</h3><p>Sign-in when you ask for it, and a daily update check on Android you can switch off. That’s it.</p></li>
+</ul>
+</div>
 </section>
-<section id="builds"><small>03 &nbsp; / &nbsp; AVAILABILITY</small><h2>Build status</h2>
-<p>Both projects are in private development. Public downloads are closed.</p>
-<div class="row"><strong><a href="/windows">Studio ↗</a></strong><code>0.5.0-dev</code><span>Windows development build · unsigned</span></div>
-<div class="row"><strong><a href="/android">Android ↗</a></strong><code>0.1.0-alpha03</code><span>Private alpha · device tests pending</span></div>
+
+<section id="download">
+<header>
+<p class="eyebrow pill">Cut smarter. Create freely.</p>
+<h2>Download NexCut<br><span class="grad-text">Always free. No watermark.</span></h2>
+<p class="lede">No account. No catch. Pick your device.</p>
+</header>
+<div class="cards two">
+<article class="download glass" aria-labelledby="dl-android">
+<header><img src="/mark.svg" width="52" height="52" alt=""><div><h3 id="dl-android">NexCut Mobile</h3><span>Android 8.0 or later · APK</span></div></header>
+{{#if android.available}}<a class="button" href="{{android.url}}">Download for Android <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v12M6 11l6 6 6-6M5 20h14"/></svg></a>{{else}}<span class="button" aria-disabled="true">Android download coming soon</span>{{/if}}
+<dl class="facts">
+{{#if android.version}}<dt>Version</dt><dd>{{android.version}}</dd>{{/if}}
+{{#if android.size}}<dt>Size</dt><dd>{{android.size}}</dd>{{/if}}
+{{#if android.sha256}}<dt>SHA-256</dt><dd><code>{{android.sha256}}</code></dd>{{/if}}
+<dt>File</dt><dd>{{android.file}}</dd>
+</dl>
+<a href="/android#install">How to install on Android →</a>
+</article>
+<article class="download glass" aria-labelledby="dl-windows">
+<header><img src="/mark.svg" width="52" height="52" alt=""><div><h3 id="dl-windows">NexCut Studio</h3><span>Windows 11 x64 · Installer</span></div></header>
+{{#if windows.available}}<a class="button" href="{{windows.url}}">Download for Windows <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v12M6 11l6 6 6-6M5 20h14"/></svg></a>{{else}}<span class="button" aria-disabled="true">Windows download coming soon</span>{{/if}}
+<dl class="facts">
+{{#if windows.version}}<dt>Version</dt><dd>{{windows.version}}</dd>{{/if}}
+{{#if windows.size}}<dt>Size</dt><dd>{{windows.size}}</dd>{{/if}}
+{{#if windows.sha256}}<dt>SHA-256</dt><dd><code>{{windows.sha256}}</code></dd>{{/if}}
+<dt>File</dt><dd>{{windows.file}}</dd>
+</dl>
+<a href="/windows#install">How to install on Windows →</a>
+</article>
+</div>
+{{#if release.status}}<p class="status" role="status">{{release.status}}</p>{{/if}}
+{{#if release.has-notes}}<details class="notes glass"><summary>What’s new in {{release.title}}</summary>
+{{{release.notes}}}
+<p><a href="{{release.page}}" rel="noreferrer">See the full release on GitHub →</a></p>
+</details>{{/if}}
+<p class="note">Downloads come from NexCut’s official <a href="{{release.page}}" rel="noreferrer">GitHub releases page</a>. Only download NexCut from this website or that page.</p>
 </section>
-<section id="privacy"><small>04 &nbsp; / &nbsp; PRIVACY</small><h2>What leaves your device?</h2>
-<details open><summary>Editing and drafts</summary><p>Editing local files requires no upload. Studio saves file paths and edit settings. Mobile retains references to selected documents. A cloud storage provider can transfer files when you use its picker.</p></details>
-<details><summary>Media Hub on Windows</summary><p>Searching sends your query to DuckDuckGo. Sites you open or download from receive your network address. Only import files you have permission to use.</p></details>
-<details><summary>This website</summary><p>These pages use local images and fonts, with no analytics, cookies or advertising scripts. Vercel hosts this site and may log requests.</p></details>
-</section></main>
-<footer><strong>NexCut</strong><a href="/guide">Windows guide</a><a href="#top">Back to top ↑</a></footer></body></html>
+</main>
+{{> footer}}
+</body>
+</html>

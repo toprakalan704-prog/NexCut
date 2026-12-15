@@ -1,41 +1,46 @@
-<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="Step-by-step guide to trimming clips, mixing audio, using Media Hub and exporting watermark-free MP4 video in NexCut Studio for Windows 11.">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'">
-<title>NexCut Studio · Windows preview guide</title>
-<link rel="icon" href="mark.svg"><link rel="stylesheet" href="guide.css">
-</head>
-<body id="top">
-<a class="skip" href="#main">Skip to content</a>
-<header><a href="/"><strong>← NexCut</strong></a><nav aria-label="Guide"><a href="#edit">First edit</a><a href="#hub">Media Hub</a><a href="#privacy">Privacy</a><a href="#release">Build status</a></nav></header>
+<!--page title="NexCut Studio guide — Your first edit on Windows" description="Step-by-step guide to trimming clips, mixing audio, using Media Hub and exporting watermark-free MP4 video in NexCut Studio for Windows 11." path="/guide" nav="guide"-->
+{{> head}}
+<body>
+{{> header}}
 <main id="main">
-<section class="intro">
-<div><small>WINDOWS 11 x64 · 0.5.0-dev GUIDE</small>
+<section class="hero">
+<div>
+<p class="eyebrow">Windows guide</p>
 <h1>Your first cut in NexCut Studio</h1>
-<p>Trim clips, mix a soundtrack and export a watermark-free MP4. Editing works offline and needs no account.</p>
-<a href="#edit">Start with a local file ↓</a></div>
-<a href="editor.png"><img src="editor.png" width="1360" height="868" alt="NexCut Studio 0.5.0-dev displaying a two-clip sequence with a lower third, F1 shortcut button and soundtrack. Open full-size screenshot."></a>
+<p class="lede">Trim clips, mix a soundtrack and export a watermark-free MP4. Editing works offline and needs no account.</p>
+<a class="button" href="#edit">Start with a local file ↓</a>
+</div>
+<figure class="shot glass"><a href="/editor.png"><img src="/editor.png" width="1360" height="868" alt="NexCut Studio with a two-clip sequence, a lower third and a soundtrack. Opens the full-size screenshot."></a></figure>
 </section>
-<section id="edit"><small>01 / WORKSPACE</small><h2>From import to export</h2>
-<div class="steps">
-<article><h3>Build the timeline</h3><p>Press <kbd>Ctrl+I</kbd> to import a video, image or audio file. The first item starts the timeline. Double-click another bin item to append it, or press <kbd>F1</kbd> anytime to open the keyboard shortcut guide.</p></article>
-<article><h3>Shape the cut</h3><p>Select a clip, adjust its in and out points and click Apply (or press <kbd>Ctrl+Enter</kbd>). Press <kbd>S</kbd> at the scrubber to split, <kbd>Alt+Left</kbd> / <kbd>Alt+Right</kbd> to reorder, or <kbd>Ctrl+L</kbd> to open Audio Lab.</p></article>
-<article><h3>Check and save</h3><p>Press <kbd>Space</kbd> to render a 360p preview; switching clips preserves the preview until you commit a new edit. Save with <kbd>Ctrl+S</kbd> (moved source files can be relinked on reopen) and export 720p or 1080p MP4 with <kbd>Ctrl+E</kbd>.</p></article>
-</div></section>
-<section id="hub"><small>02 / MEDIA HUB</small><h2>Bring authorized files into the bin</h2>
-<p>Open Media Hub with <kbd>Ctrl+D</kbd>. Search or paste a public HTTPS address. Select a direct file link and choose Send to Studio. Select the original or a conversion, confirm usage rights and choose a new filename. The reader requires Microsoft Edge WebView2.</p>
-<details><summary>How do I keep track of credits?</summary><p>Enter the creator, license and allowed uses in Review import. Select any bin item and press <kbd>Ctrl+K</kbd> to edit these notes. Your project and local recovery draft store the notes and the source domain for downloads. Add required credits to your finished work separately.</p></details>
-<details><summary>Which files work?</summary><p>MP4, MOV, WAV, M4A, FLAC, MP3, PNG and JPEG up to 256 MiB with a known size. Use trusted sources. Keep a copy of the license evidence. Use official exports for platform content. A save option alone does not grant reuse rights.</p></details>
-<details><summary>Why is a page missing content?</summary><p>The reader shows static text and links. It blocks scripts, popups and embedded requests. Logins, interactive pages and streaming services may be unavailable. A public direct link can work when the page does not.</p></details>
-<details><summary>What if a transfer stops?</summary><p>Press Escape to cancel. Pause appears for eligible servers. A changed file cannot resume. Retry starts over. Existing files are protected.</p></details></section>
-<section id="privacy"><small>03 / DATA</small><h2>What stays on this computer?</h2>
-<p>Projects contain local source paths and edit settings. Applied changes update one recovery draft in <code>%LOCALAPPDATA%\NexCut\Studio</code>. The installer leaves projects and drafts in place. A crash can leave temporary files that are cleaned on the next launch.</p>
-<p>Media Hub sends searches to DuckDuckGo and requests to selected public HTTPS sites and redirect destinations. They see your IP address. Private, loopback and special-purpose addresses are blocked. Site cookie exceptions last for the session, and Clear session resets the reader.</p></section>
-<section id="release"><small>04 / AVAILABILITY</small><h2>Private development build 0.5.0-dev</h2>
-<p>Studio 0.5.0-dev is unsigned and has no public download yet. Keep Windows security protections enabled and treat any third-party download claiming to be NexCut Studio as unverified. When a signed public build is approved, official SHA-256 checksums will appear alongside the release link.</p>
-<p>The local build requires its adjacent tools and notices and exports to a local NTFS drive. Hardware encoding probes Intel Quick Sync, NVIDIA NVENC or AMD AMF H.264 when supported and falls back automatically to CPU software encoding. Testing on additional Windows 11 hardware and a public release review remain open.</p></section>
-</main><footer><a href="/windows">← Windows</a> · Preview guide <a href="#top">Back to top ↑</a></footer>
-</body></html>
+
+<section id="edit">
+<header><p class="eyebrow">01 · Workspace</p><h2>From import to export</h2></header>
+<ol class="steps">
+<li class="glass"><h3>Build the timeline</h3><p>Press <kbd>Ctrl+I</kbd> to import a video, image or audio file. The first item starts the timeline. Double-click another bin item to append it, or press <kbd>F1</kbd> any time for the keyboard shortcut guide.</p></li>
+<li class="glass"><h3>Shape the cut</h3><p>Select a clip, adjust its in and out points and click Apply (or press <kbd>Ctrl+Enter</kbd>). Press <kbd>S</kbd> at the scrubber to split, <kbd>Alt+Left</kbd> / <kbd>Alt+Right</kbd> to reorder, or <kbd>Ctrl+L</kbd> to open Audio Lab.</p></li>
+<li class="glass"><h3>Check and save</h3><p>Press <kbd>Space</kbd> to render a 360p preview. Save with <kbd>Ctrl+S</kbd>; moved source files can be relinked when you reopen the project. Export an MP4 with <kbd>Ctrl+E</kbd>.</p></li>
+</ol>
+</section>
+
+<section id="hub">
+<header><p class="eyebrow">02 · Media Hub</p><h2>Bring files you’re allowed to use into the bin</h2>
+<p class="muted">Open Media Hub with <kbd>Ctrl+D</kbd>. Search or paste a public HTTPS address. Select a direct file link and choose Send to Studio. Pick the original or a conversion, confirm you have the rights to use it and choose a filename. The reader uses Microsoft Edge WebView2.</p></header>
+<div class="prose">
+<details><summary>How do I keep track of credits?</summary><p>Enter the creator, license and allowed uses in Review import. Select any bin item and press <kbd>Ctrl+K</kbd> to edit these notes. Your project and local recovery draft store the notes and the source domain for downloads. Add required credits to your finished work yourself.</p></details>
+<details><summary>Which files work?</summary><p>MP4, MOV, WAV, M4A, FLAC, MP3, PNG and JPEG up to 256 MiB with a known size. Use trusted sources and keep a copy of the license. A save button on a website doesn’t grant reuse rights.</p></details>
+<details><summary>Why is a page missing content?</summary><p>The reader shows static text and links. It blocks scripts, pop-ups and embedded requests, so logins, interactive pages and streaming services may not work. A public direct link can work when the page doesn’t.</p></details>
+<details><summary>What if a transfer stops?</summary><p>Press Escape to cancel. Pause appears for servers that support it. A changed file can’t resume; Retry starts over. Existing files are never overwritten.</p></details>
+</div>
+</section>
+
+<section id="privacy">
+<header><p class="eyebrow">03 · Data</p><h2>What stays on this computer?</h2></header>
+<div class="prose">
+<p>Projects contain local source paths and edit settings. Applied changes update one recovery draft in <code>%LOCALAPPDATA%\NexCut\Studio</code>. Uninstalling leaves projects and drafts in place. A crash can leave temporary files, which are cleaned up on the next launch.</p>
+<p>Media Hub sends searches to DuckDuckGo and requests to the public HTTPS sites you choose, which see your IP address. Private and local network addresses are blocked. Site cookie exceptions last for the session, and Clear session resets the reader. <a href="/privacy">Read the full privacy policy</a>.</p>
+</div>
+</section>
+</main>
+{{> footer}}
+</body>
+</html>
