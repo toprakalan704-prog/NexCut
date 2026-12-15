@@ -2,27 +2,53 @@
 package dev.nexcut.studio
 
 import android.content.Context
+import android.os.SystemClock
+import android.view.Choreographer
+import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.SeekParameters
 import java.io.File
 
 internal class LivePreview(context: Context, private val report: (String?) -> Unit) {
-    val video = ExoPlayer.Builder(context).build()
+    private val mediaAttributes = AudioAttributes.Builder()
+        .setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build()
+    // Only the video player handles audio focus; the music player follows it.
+    val video = ExoPlayer.Builder(context).build().apply {
+        setAudioAttributes(mediaAttributes, true)
+    }
     private val song = ExoPlayer.Builder(context).build().apply {
+        setAudioAttributes(mediaAttributes, false)
         repeatMode = Player.REPEAT_MODE_ONE
         trackSelectionParameters = trackSelectionParameters.buildUpon()
             .setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, true).build()
     }
     private var current: PreviewMix? = null
+    // Music of the edit even when the monitor shows the rendered file (whose audio already has the mix).
+    private var music: String? = null
+    private var musicVolume = 0f
+    private var rendered = false
+    var scrubbing = false
+        private set
+    private var lastRealignAt = 0L
+    private val scrubSeeks = LatestSeek()
+    private val choreographer = Choreographer.getInstance()
+    private val scrubFrame = Choreographer.FrameCallback {
+        scrubSeeks.take()?.let { video.seekTo(it) }
+    }
 
     init {
         video.addListener(object : Player.Listener {
+            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) = sync(true)
             override fun onIsPlayingChanged(isPlaying: Boolean) = sync(true)
             override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo,
-                newPosition: Player.PositionInfo, reason: Int) = sync(true)
+                newPosition: Player.PositionInfo, reason: Int) {
+                // Scrub seeks are followed by the throttled tick instead of one music seek per event.
+                if (!scrubbing) sync(true)
+            }
             override fun onPlayerError(error: PlaybackException) {
                 song.pause()
                 report("Can't play this video. Check access or choose it again.")
@@ -39,10 +65,15 @@ internal class LivePreview(context: Context, private val report: (String?) -> Un
     }
 
     fun bind(edit: Edit?, rendered: File?) {
+        val live = edit?.previewMix(null)
         val next = edit?.previewMix(rendered?.toURI()?.toString())
         val old = current
-        if (old == next) return
+        if (old == next && music == live?.music && musicVolume == (live?.musicVolume ?: 0f)) return
         current = next
+        val changedMusic = music != live?.music
+        music = live?.music
+        musicVolume = live?.musicVolume ?: 0f
+        this.rendered = rendered != null
         if (next == null) {
             pause()
             video.clearMediaItems()
@@ -51,18 +82,17 @@ internal class LivePreview(context: Context, private val report: (String?) -> Un
             return
         }
         val changedVideo = old?.uri != next.uri || old.start != next.start || old.end != next.end
-        val changedMusic = old?.music != next.music
         if (changedMusic || old?.uri != next.uri) report(null)
         if (changedMusic) {
             song.pause()
             song.clearMediaItems()
-            next.music?.let {
+            music?.let {
                 song.setMediaItem(MediaItem.fromUri(it))
                 song.prepare()
             }
         }
         video.volume = next.originalVolume
-        song.volume = next.musicVolume
+        song.volume = if (this.rendered && !scrubbing) 0f else musicVolume
         if (changedVideo) {
             pause()
             val item = MediaItem.Builder().setUri(next.uri)
@@ -76,23 +106,98 @@ internal class LivePreview(context: Context, private val report: (String?) -> Un
         if (changedVideo || changedMusic) sync(true)
     }
 
+    private fun songHasMusic() = song.mediaItemCount > 0
+
+    /** Called periodically by the editor: follows playback drift and the finger while scrubbing. */
+    fun tick() = sync(false)
+
     fun sync(force: Boolean) {
-        val mix = current ?: return
-        if (mix.music == null || song.playerError != null) return
-        if (!video.isPlaying) {
-            song.pause()
-            return
+        current ?: return
+        if (music == null || song.playerError != null || !songHasMusic()) return
+        val videoPosition = video.currentPosition
+        val duration = song.duration
+        val target = PreviewSync.musicTarget(videoPosition, duration)
+        val now = SystemClock.uptimeMillis()
+        val drift = if (target == null) 0L else PreviewSync.loopDistance(target, song.currentPosition, duration)
+        val action = PreviewSync.decide(
+            hasMusic = true, videoPlaying = video.isPlaying, videoWantsPlay = video.playWhenReady,
+            scrubbing = scrubbing, rendered = rendered, force = force, driftMs = drift,
+            sinceRealignMs = now - lastRealignAt
+        )
+        if (action != MusicAction.PAUSE) {
+            if (song.playbackParameters != video.playbackParameters)
+                song.playbackParameters = video.playbackParameters
+            song.volume = musicVolume
         }
-        if (song.playbackParameters != video.playbackParameters)
-            song.playbackParameters = video.playbackParameters
-        if (!force && song.playbackState == Player.STATE_BUFFERING) return
-        mix.correction(video.currentPosition, song.currentPosition, song.duration, force)
-            ?.let { song.seekTo(it) }
-        if (!song.playWhenReady) song.play()
+        when (action) {
+            MusicAction.NONE -> Unit
+            MusicAction.PAUSE -> {
+                song.pause()
+                // Keep paused music lined up so Play starts in sync.
+                if (!scrubbing && target != null && (force || drift > PreviewSync.DRIFT_TOLERANCE_MS)) {
+                    song.seekTo(target)
+                }
+                if (rendered) song.volume = 0f
+            }
+            MusicAction.REALIGN -> {
+                if (target != null) {
+                    song.seekTo(target)
+                    lastRealignAt = now
+                }
+                if (!song.playWhenReady) song.play()
+            }
+            MusicAction.PLAY -> if (!song.playWhenReady) song.play()
+        }
     }
 
-    fun pause() { video.pause(); song.pause() }
+    fun play() {
+        if (video.playbackState == Player.STATE_ENDED) video.seekTo(0)
+        video.play()
+        sync(true)
+    }
+
+    fun pause() {
+        video.pause()
+        song.pause()
+    }
+
+    /** Exact seek for taps, accessibility and the ±5 s buttons; music is lined up once. */
+    fun seekTo(position: Long) {
+        if (scrubbing) {
+            endScrub(position)
+            return
+        }
+        video.seekTo(position)
+        sync(true)
+    }
+
+    fun beginScrub() {
+        if (scrubbing) return
+        scrubbing = true
+        video.setScrubbingModeEnabled(true)
+        video.setSeekParameters(SeekParameters.CLOSEST_SYNC)
+        sync(true)
+    }
+
+    /** Queues the newest drag position; at most one video seek is issued per display frame. */
+    fun scrubTo(position: Long) {
+        if (!scrubbing) beginScrub()
+        if (scrubSeeks.offer(position)) choreographer.postFrameCallback(scrubFrame)
+    }
+
+    fun endScrub(position: Long) {
+        choreographer.removeFrameCallback(scrubFrame)
+        scrubSeeks.clear()
+        scrubbing = false
+        video.setSeekParameters(SeekParameters.EXACT)
+        video.setScrubbingModeEnabled(false)
+        video.seekTo(position)
+        if (rendered && !video.playWhenReady) song.volume = 0f
+        sync(true)
+    }
+
     fun release() {
+        choreographer.removeFrameCallback(scrubFrame)
         current = null
         song.release()
         video.release()

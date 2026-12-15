@@ -35,11 +35,16 @@ internal data class Wave(val peaks: FloatArray, val length: Long)
 
 @Composable
 internal fun Timeline(edit: Edit, position: () -> Long, seek: (Long) -> Unit,
-                      frames: List<Bitmap>, wave: Wave?) {
+                      frames: List<Bitmap>, wave: Wave?,
+                      scrubStart: () -> Unit = {}, scrub: (Long) -> Unit = seek,
+                      scrubEnd: (Long) -> Unit = seek) {
     var zoom by rememberSaveable { mutableFloatStateOf(1f) }
     val length = edit.length
     val density = LocalDensity.current
     val go by rememberUpdatedState(seek)
+    val dragStart by rememberUpdatedState(scrubStart)
+    val drag by rememberUpdatedState(scrub)
+    val dragEnd by rememberUpdatedState(scrubEnd)
     val shape = RoundedCornerShape(5.dp)
     HorizontalDivider(color = Outline)
     BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 13.dp)) {
@@ -58,9 +63,15 @@ internal fun Timeline(edit: Edit, position: () -> Long, seek: (Long) -> Unit,
                 detectTapGestures { go(timelinePosition(it.x + shift, pixels * zoom, length)) }
             }.pointerInput(length, zoom) {
                 var start = 0f
-                detectHorizontalDragGestures(onDragStart = { start = shift.toFloat() }) { change, _ ->
+                var last = 0L
+                detectHorizontalDragGestures(
+                    onDragStart = { start = shift.toFloat(); last = position(); dragStart() },
+                    onDragEnd = { dragEnd(last) },
+                    onDragCancel = { dragEnd(last) }
+                ) { change, _ ->
                     change.consume()
-                    go(timelinePosition(change.position.x + start, pixels * zoom, length))
+                    last = timelinePosition(change.position.x + start, pixels * zoom, length)
+                    drag(last)
                 }
             }) {
             Column(Modifier.wrapContentWidth(Alignment.Start, unbounded = true).width(width)

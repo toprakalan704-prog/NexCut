@@ -58,8 +58,8 @@ internal fun EditorScreen(activity: ComponentActivity) {
         val enabled = !state.busy && state.job == null
         LaunchedEffect(live) {
             while (isActive) {
-                delay(400)
-                if (player.isPlaying) live.sync(false)
+                delay(if (live.scrubbing) 60 else 400)
+                live.tick()
             }
         }
 
@@ -350,12 +350,12 @@ internal fun EditorScreen(activity: ComponentActivity) {
             add = { if (e == null) video.launch(arrayOf("video/*")) else confirmReplace = true },
             play = {
                 if (player.playWhenReady && player.playbackState != Player.STATE_ENDED) live.pause()
-                else {
-                    if (player.playbackState == Player.STATE_ENDED) player.seekTo(0)
-                    player.play()
-                }
+                else live.play()
             },
-            seek = { player.seekTo(it); clock.longValue = it },
+            seek = { live.seekTo(it); clock.longValue = it },
+            scrubStart = { live.beginScrub() },
+            scrub = { live.scrubTo(it); clock.longValue = it },
+            scrubEnd = { live.endScrub(it); clock.longValue = it },
             speed = { showTool(Glyph.Speed) }, fit = { fill = !fill },
             layer = { icon ->
                 if (enabled) {

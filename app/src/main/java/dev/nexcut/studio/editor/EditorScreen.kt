@@ -30,7 +30,9 @@ internal data class EditorActions(
     val export: () -> Unit, val add: () -> Unit, val play: () -> Unit,
     val seek: (Long) -> Unit, val speed: () -> Unit, val fit: () -> Unit,
     val layer: (Glyph) -> Unit, val tool: (Glyph) -> Unit,
-    val settings: () -> Unit = {}
+    val settings: () -> Unit = {},
+    val scrubStart: () -> Unit = {}, val scrub: (Long) -> Unit = seek,
+    val scrubEnd: (Long) -> Unit = seek,
 )
 
 @Composable
@@ -95,7 +97,8 @@ internal fun EditorScreen(
                     if (panel != null) panel()
                     else {
                         LayersList(edit, hidden, actions.layer, actions.tool)
-                        Timeline(edit, position, actions.seek, frames, wave)
+                        Timeline(edit, position, actions.seek, frames, wave,
+                            actions.scrubStart, actions.scrub, actions.scrubEnd)
                         Box(Modifier.padding(horizontal = 13.dp).fillMaxWidth().heightIn(min = 44.dp)
                             .clip(RoundedCornerShape(8.dp)).background(Color(0xFF25232D))
                             .border(1.dp, Outline, RoundedCornerShape(8.dp)).clickable(enabled = enabled, onClick = actions.add)
