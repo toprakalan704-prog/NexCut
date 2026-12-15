@@ -42,13 +42,43 @@ static class Checks
         var video=await Engine.Probe(FileAt("test.mp4"),token);
         var music=await Engine.Probe(FileAt("bed.wav"),token);
         var image=await Engine.Probe(FileAt("card.png"),token);
+        var portrait=ExportSettings.Create(480,new(30000,1001),9,16,false,1);
+        Require(portrait.Width==480&&portrait.Height==854&&portrait.MB(60)>23,"portrait and AAC estimate");
+        Require(ExportSettings.Create(1440,new(120,1),16,9,false,2).Width==2560,"1440p120");
+        await Expect<InvalidDataException>(()=>Task.FromResult(ExportSettings.Create(2160,new(120,1),16,9,false,1)),"4K120 blocked");
+        var sample=new Project([video],[new Clip(video,0,1)]);
+        Require((await Engine.Analyze(sample,token)).ProjectRate.Value==30,"source cadence");
+        foreach(var spec in new[]{portrait,ExportSettings.Create(480,new(24000,1001),1,1,true,0),ExportSettings.Create(720,new(60000,1001),16,9,false,0)}){
+            await Engine.Render(sample,FileAt("çalışma-"+spec.Rate.Num+".mp4"),spec.Size,false,4,new Progress<double>(),token,spec);
+            Log($"PASS {spec.Width}x{spec.Height} {spec.Rate} {spec.Codec} decode");
+        }
+        var bench=await Engine.Benchmark(ExportSettings.Create(1080,new(30,1),16,9,false,1),true,token);
+        Require(bench.Speed>0&&bench.Frames==60,"synthetic 1080p30 "+bench);
+        var baseline=ExportSettings.Create(1080,new(30,1),16,9,false,1);
+        BenchmarkCache.Store(baseline,true,bench);
+        Require(BenchmarkCache.Read(portrait,true)==null,"cache rejects changed settings");
+        Log("Device cache round trip: "+(BenchmarkCache.Read(baseline,true)==bench));
+        BenchmarkCache.Reset();
+        Require(BenchmarkCache.Read(baseline,true)==null,"reset");
+        var variable=await Engine.Probe(FileAt("variable.mp4"),token);
+        var mixed=new Project([video,variable],[new Clip(video,0,1),new Clip(variable,0,1)]);
+        var analysis=await Engine.Analyze(mixed,token);
+        Require(analysis.Variable&&analysis.ProjectRate.Value==30&&analysis.Peak>40,"mixed VFR analysis");
+        foreach(var (size,rate) in new[]{(1440,120),(2160,60)}){
+            var spec=ExportSettings.Create(size,new(rate,1),16,9,false,1);
+            var actual=await Engine.Render(mixed,FileAt($"mixed-{size}.mp4"),size,true,4,new Progress<double>(),token,spec);
+            Log($"PASS mixed {size}p{rate} {actual}");
+        }
         var hash=SHA256.HashData(File.ReadAllBytes(video.Path));
         Log(video.Info+" "+music.Info+" "+image.Info);
         var p=new Project([video,music,image],[new Clip(video,1,11,Fade:.2)],music);
         p=p.Split(0,5);
         p.Clips[0]=p.Clips[0] with {Title="NexCut • 50% 'test' : [local]"};
         p.Clips[1]=p.Clips[1] with {Turns=1,Crop=10,Mono=true,Dip=true};
-        Local.Save(p,Local.Recovery);
+        for(int rev=0;rev<10;rev++)Local.Save(p,Local.Recovery);
+        Require(Local.Revisions().Count()==8,"bounded revisions");
+        File.AppendAllText(Local.Revisions().Last()," ");
+        await Expect<InvalidDataException>(()=>Local.Open(Local.Revisions().Last(),token),"reject corrupt revision");
         Local.Save(p,FileAt("saved.nexcut"));
         var reopened=await Local.Open(FileAt("saved.nexcut"),token);
         Require(reopened.Clips.SequenceEqual(p.Clips)&&reopened.Bed==music,"save, reopen, split and trim");

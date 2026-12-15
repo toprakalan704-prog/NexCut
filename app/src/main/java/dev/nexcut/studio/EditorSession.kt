@@ -1,0 +1,521 @@
+@file:Suppress("UnsafeOptInUsageError")
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+package dev.nexcut.studio
+
+import android.net.Uri
+import androidx.core.net.toUri
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts.*
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.ViewModelProvider
+import androidx.media3.ui.PlayerView
+import androidx.media3.ui.AspectRatioFrameLayout
+import androidx.media3.common.Player
+import dev.nexcut.studio.account.*
+import dev.nexcut.studio.editor.*
+import dev.nexcut.studio.ui.theme.*
+import kotlinx.coroutines.*
+import java.util.UUID
+import java.io.File
+
+private fun Edit.forMonitor(hidden: Set<Glyph>) =
+    if (Glyph.Audio in hidden) copy(audioGain = 0) else this
+
+@Composable
+internal fun EditorScreen(activity: ComponentActivity) {
+    val state = remember(activity) { ViewModelProvider(activity)[StudioState::class.java] }
+    val files = remember(activity) { EditorFiles(activity) }
+    with(files) {
+        val scope = rememberCoroutineScope()
+        // Export choices survive rotation. fpsPick 0 = keep the source frame rate.
+        var size by rememberSaveable { mutableIntStateOf(1080) }
+        var quality by rememberSaveable { mutableIntStateOf(60) }
+        var hevc by rememberSaveable { mutableStateOf(false) }
+        var fpsPick by rememberSaveable { mutableIntStateOf(0) }
+        var picked by rememberSaveable { mutableStateOf(false) }
+        var session by rememberSaveable { mutableStateOf<String?>(null) }
+        var projectId by rememberSaveable { mutableStateOf(UUID.randomUUID().toString()) }
+        var library by remember { mutableStateOf<List<Revision>?>(null) }
+        var deleting by remember { mutableStateOf<String?>(null) }
+        var confirmReplace by rememberSaveable { mutableStateOf(false) }
+        var playbackError by remember { mutableStateOf<String?>(null) }
+        var showSettings by rememberSaveable { mutableStateOf(false) }
+        val account = remember { Account() }
+        val updates = remember(activity) { UpdateCheck(activity) }
+        var update by remember { mutableStateOf<Update?>(null) }
+        LaunchedEffect(updates) { update = updates.check() }
+        val live = remember { LivePreview(activity) { playbackError = it } }
+        val player = live.video
+        val enabled = !state.busy && state.job == null
+        LaunchedEffect(live) {
+            while (isActive) {
+                delay(400)
+                if (player.isPlaying) live.sync(false)
+            }
+        }
+
+        var selected by rememberSaveable { mutableStateOf<Glyph?>(null) }
+        var info by rememberSaveable { mutableStateOf(false) }
+        var exporting by rememberSaveable { mutableStateOf(false) }
+        var fill by rememberSaveable { mutableStateOf(false) }
+        var speed by rememberSaveable { mutableFloatStateOf(1f) }
+        var hidden by remember(projectId) { mutableStateOf(emptySet<Glyph>()) }
+        val history = state.history
+        var canUndo by remember { mutableStateOf(history.available) }
+        var savedAt by rememberSaveable { mutableLongStateOf(0L) }
+        var dirty by rememberSaveable { mutableStateOf(false) }
+        fun resetHistory() {
+            history.clear()
+            canUndo = false
+            hidden = emptySet()
+            selected = null
+            savedAt = 0L
+            dirty = false
+        }
+        fun change(value: Edit, record: Boolean = true) {
+            if (record) state.edit?.let { history.push(it, value) }
+            if (value.audio == null) hidden = hidden - Glyph.Audio
+            if (value.title.isBlank()) hidden = hidden - Glyph.Text
+            canUndo = history.available
+            dirty = true
+            state.clearPreview()
+            state.edit = value
+            session = value.encode()
+            state.message = if (state.transientUri) "Unsaved session edit (temporary file grant)" else "Unsaved changes"
+            live.bind(value.forMonitor(hidden), null)
+        }
+
+        LaunchedEffect(Unit) {
+            if (!state.initialized) {
+                state.initialized = true
+                val restored = session?.let { runCatching { Edit.decode(it) }.getOrNull() }
+                runCatching {
+                    withContext(Dispatchers.IO) {
+                        cacheDir.listFiles()?.filter { it.name.startsWith("render-") }?.forEach { it.delete() }
+                        // Keep the v1 file until its independently verified replacement is durable.
+                        if (draft.baseFile.exists() || File(filesDir,"edit.v1.bak").exists()) {
+                            val legacy = readSavedDraft()
+                            if (legacy != null) {
+                                val id = UUID.nameUUIDFromBytes("legacy.v1".toByteArray()).toString()
+                                if (projects.all().none { it.id == id }) projects.save(id, legacy)
+                                if (projects.all().any { it.id == id && it.edit == legacy }) draft.delete()
+                            }
+                        }
+                        val latest = projects.all().firstOrNull { it.edit != null }
+                        if (restored == null && latest != null) projectId = latest.id
+                        restored ?: latest?.edit
+                    }
+                }.onSuccess {
+                    state.edit = it
+                    state.message = if (it == null) "Choose a video you have permission to edit."
+                    else if (session != null) "Edits restored. Save your draft to keep them."
+                    else "Draft opened"
+                }.onFailure { state.message = "Draft unreadable. Open Projects to check earlier revisions." }
+                state.busy = false
+            }
+            live.bind(state.edit?.forMonitor(hidden), state.preview)
+        }
+
+        LaunchedEffect(session, projectId, state.transientUri) {
+            val snapshot = session ?: return@LaunchedEffect
+            val id = projectId
+            if (state.transientUri) return@LaunchedEffect
+            delay(1200)
+            try {
+                withContext(Dispatchers.IO) { projects.save(id, Edit.decode(snapshot)) }
+                if (session == snapshot && id == projectId) {
+                    dirty = false
+                    savedAt = System.currentTimeMillis()
+                    if (!state.busy && state.job == null) state.message = "Autosaved locally"
+                }
+            } catch (e: CancellationException) { throw e }
+            catch (_: Exception) { state.message = "Autosave failed. Check storage and save again." }
+        }
+
+        LaunchedEffect(state.preview, state.edit, hidden) {
+            live.bind(state.edit?.forMonitor(hidden), state.preview)
+        }
+
+        DisposableEffect(Unit) {
+            val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+                if (event == androidx.lifecycle.Lifecycle.Event.ON_STOP) live.pause()
+            }
+            activity.lifecycle.addObserver(observer)
+            onDispose {
+                activity.lifecycle.removeObserver(observer)
+                live.release()
+            }
+        }
+
+        fun pick(uri: Uri?, video: Boolean) {
+            if (uri == null) return
+            state.busy = true
+            scope.launch {
+                try {
+                    val (length, persisted) = withContext(Dispatchers.IO) { inspect(uri,video) }
+                    val copied = !video && !persisted
+                    val pickedUri = if (copied) withContext(Dispatchers.IO) { keepMusic(uri) } else uri
+                    val next = if (video) Edit(uri.toString(),length) else requireNotNull(state.edit).copy(audio=pickedUri.toString())
+                    val previous = state.edit
+                    val previousId = projectId
+                    withContext(Dispatchers.IO) {
+                        if (video && previous != null && session != null) projects.save(previousId, previous)
+                        if (video) pruneGrants(next)
+                    }
+                    state.transientUri = if (video) !persisted else contentResolver.persistedUriPermissions.none {
+                        it.isReadPermission && it.uri.toString() == next.source
+                    }
+                    if (video) {
+                        projectId = UUID.randomUUID().toString()
+                        resetHistory()
+                    } else hidden = hidden - Glyph.Audio
+                    change(next, record = !video)
+                    if (copied) state.message = "Music copied to this device for your project."
+                    else if (!persisted) state.message = "File opened for this session only (provider did not grant persistent draft access)."
+                } catch (cancelled: CancellationException) { throw cancelled }
+                catch (_: Exception) { state.message = "Cannot open or copy this file. Check access and storage space." }
+                finally { state.busy = false }
+            }
+        }
+        val video = rememberLauncherForActivityResult(OpenDocument()) { pick(it,true) }
+        val music = rememberLauncherForActivityResult(OpenDocument()) { pick(it,false) }
+        val export = rememberLauncherForActivityResult(CreateDocument("video/mp4")) { uri ->
+            if (uri == null) return@rememberLauncherForActivityResult
+            if (state.edit?.permitsOutput(uri.toString()) != true) {
+                state.message = "Choose a new local file, separate from the video and music."
+                return@rememberLauncherForActivityResult
+            }
+            val file = state.preview
+            if (file != null && file.exists()) {
+                state.busy = true
+                scope.launch {
+                    var writing = false
+                    state.message = try {
+                        val ok = withContext(Dispatchers.IO) {
+                            if (projects.all().any { it.edit?.permitsOutput(uri.toString()) == false })
+                                return@withContext false
+                            writing = true
+                            requireNotNull(contentResolver.openOutputStream(uri,"w")).use { out ->
+                                file.inputStream().use { input -> check(input.copyTo(out) == file.length()) }
+                            }
+                            true
+                        }
+                        if (ok) "MP4 saved" else "Choose a separate output file."
+                    } catch (_: Exception) {
+                        if (writing) withContext(Dispatchers.IO) { discardSafOutput(uri) }
+                        "Save failed. Check the destination and free space."
+                    }
+                    state.busy = false
+                }
+            } else {
+                scope.launch(Dispatchers.IO) { discardSafOutput(uri) }
+                state.message = "Preview expired. Empty file removed; render again."
+            }
+        }
+
+        fun libraryAction(action: () -> Unit) {
+            state.busy = true
+            scope.launch {
+                try {
+                    library = withContext(Dispatchers.IO) { action(); projects.all() }
+                } catch (_: Exception) { state.message = "Cannot update local projects. Check free space." }
+                finally { state.busy = false }
+            }
+        }
+        library?.let { entries ->
+            AlertDialog(onDismissRequest = { library = null },
+                title = { Text("Local projects") },
+                text = {
+                    Column(Modifier.verticalScroll(rememberScrollState())) {
+                        if (entries.isEmpty()) Text("No saved projects yet.")
+                        entries.groupBy { it.id }.forEach { (id, versions) ->
+                            val latest = versions.firstNotNullOfOrNull { it.edit }
+                            Text(latest?.projectName?.ifBlank { "Untitled" } ?: "Damaged project",
+                                style = MaterialTheme.typography.titleMedium)
+                            Text("Project " + id.take(8))
+                            versions.forEachIndexed { index, revision ->
+                                val edit = revision.edit
+                                TextButton(enabled = enabled && edit != null, onClick = {
+                                    if (edit != null) {
+                                        projectId = id
+                                        state.transientUri = false
+                                        resetHistory()
+                                        change(edit, record = false)
+                                        dirty = false
+                                        session = null
+                                        state.message = "Opened saved revision"
+                                        library = null
+                                    }
+                                }) {
+                                    val stamp = java.text.DateFormat.getDateTimeInstance(3, 2).format(java.util.Date(revision.file.lastModified()))
+                                    Text((if (edit == null) "Damaged" else if (index == 0) "Open" else "Recover") + " · " + stamp)
+                                }
+                            }
+                            Row {
+                                TextButton(enabled = enabled && latest != null, onClick = {
+                                    libraryAction { projects.save(UUID.randomUUID().toString(), requireNotNull(latest)) }
+                                }) { Text("Duplicate") }
+                                TextButton(enabled = enabled, onClick = { deleting = id }) { Text("Delete") }
+                            }
+                            HorizontalDivider()
+                        }
+                    }
+                }, confirmButton = { TextButton({ library = null }) { Text("Close") } })
+        }
+        deleting?.let { id ->
+            AlertDialog(onDismissRequest = { deleting = null },
+                title = { Text("Delete project and revisions?") },
+                text = { Text("Original media stays on your device.") },
+                confirmButton = { TextButton({
+                    deleting = null
+                    if (projectId == id) {
+                        projectId = UUID.randomUUID().toString()
+                        session = null
+                        state.clearPreview()
+                        state.edit = null
+                        resetHistory()
+                    }
+                    libraryAction { projects.delete(id); pruneGrants(state.edit) }
+                }) { Text("Delete") } },
+                dismissButton = { TextButton({ deleting = null }) { Text("Cancel") } })
+        }
+        if (confirmReplace) {
+            AlertDialog(
+                onDismissRequest = { confirmReplace = false },
+                title = { Text("Replace current edit?") },
+                text = { Text("Your current edit will be saved as a local project before the next video opens.") },
+                confirmButton = {
+                    TextButton({ confirmReplace = false; video.launch(arrayOf("video/*")) }) { Text("Replace") }
+                },
+                dismissButton = {
+                    TextButton({ confirmReplace = false }) { Text("Cancel") }
+                }
+            )
+        }
+
+        val e = state.edit
+        var playing by remember { mutableStateOf(false) }
+        val clock = remember { mutableLongStateOf(0L) }
+        val position: () -> Long = remember { { clock.longValue } }
+        LaunchedEffect(player) {
+            while (isActive) {
+                playing = player.isPlaying
+                clock.longValue = player.currentPosition.coerceAtLeast(0)
+                delay(if (playing) 40 else 120)
+            }
+        }
+        LaunchedEffect(speed) { player.setPlaybackSpeed(speed) }
+        val frames by produceState<List<android.graphics.Bitmap>>(emptyList(), e?.source, e?.start, e?.end) {
+            value = emptyList()
+            if (e != null) try { value = filmstrip(activity.applicationContext, e) }
+            catch (cancelled: CancellationException) { throw cancelled }
+            catch (_: Exception) { value = emptyList() }
+        }
+        val wave by produceState<Wave?>(null, e?.audio, e?.length) {
+            value = null
+            e?.audio?.let { uri ->
+                try { value = waveform(activity.applicationContext, uri, e.length) }
+                catch (cancelled: CancellationException) { throw cancelled }
+                catch (_: Exception) { value = null }
+            }
+        }
+        fun showProjects() {
+            if (!enabled) return
+            live.pause()
+            selected = null
+            val id = projectId
+            val pending = session != null
+            libraryAction { if (pending && e != null) projects.save(id, e) }
+        }
+        fun showTool(tool: Glyph) {
+            if (!enabled || e == null) return
+            if (state.preview != null) state.clearPreview()
+            selected = if (selected == tool) null else tool
+        }
+        BackHandler(selected != null) { selected = null }
+        val actions = EditorActions(
+            projects = ::showProjects,
+            info = { if (enabled) info = true },
+            undo = { history.undo()?.let { change(it, record = false) } },
+            export = { live.pause(); selected = null; exporting = true },
+            add = { if (e == null) video.launch(arrayOf("video/*")) else confirmReplace = true },
+            play = {
+                if (player.playWhenReady && player.playbackState != Player.STATE_ENDED) live.pause()
+                else {
+                    if (player.playbackState == Player.STATE_ENDED) player.seekTo(0)
+                    player.play()
+                }
+            },
+            seek = { player.seekTo(it); clock.longValue = it },
+            speed = { showTool(Glyph.Speed) }, fit = { fill = !fill },
+            layer = { icon ->
+                if (enabled) {
+                    if (state.preview != null) state.clearPreview()
+                    hidden = if (icon in hidden) hidden - icon else hidden + icon
+                }
+            },
+            tool = ::showTool,
+            settings = { live.pause(); selected = null; showSettings = true }
+        )
+        val projectName = e?.projectName?.ifBlank { "Untitled project" } ?: "NexCut Mobile"
+        var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+        LaunchedEffect(savedAt) {
+            while (isActive) { now = System.currentTimeMillis(); delay(60000) }
+        }
+        val saveLabel = when {
+            e == null -> if (state.busy) "Opening…" else "Projects"
+            state.transientUri -> "Temporary access"
+            dirty -> "Unsaved changes"
+            savedAt != 0L && now - savedAt < 60000 -> "Saved · just now"
+            else -> "Saved"
+        }
+        val notice = playbackError ?: when {
+            state.job != null -> "Export in progress · Tap Export for details"
+            state.busy || e == null -> state.message
+            state.message.startsWith("Save failed") || state.message.startsWith("MP4 saved") || state.message.startsWith("Choose a separate") -> state.message
+            state.preview != null -> "Rendered preview · Open Export to save"
+            state.message.startsWith("No ") || state.message.startsWith("Check ") || state.message.contains("failed", true) || state.message.startsWith("Cannot") ||
+                state.message.startsWith("Could") || state.message.startsWith("Choose a new") ||
+                state.message.startsWith("Export stopped") || state.message.startsWith("Draft unreadable") ||
+                state.message.startsWith("File opened") || state.message.startsWith("MP4 saved") -> state.message
+            hidden.isNotEmpty() -> "Hidden in preview only"
+            else -> null
+        }
+        val tool = selected
+        EditorScreen(e, projectName, saveLabel, canUndo, enabled, playing, speed, fill, position,
+            hidden, frames, wave, actions, state.preview != null, notice, selected ?: Glyph.Edit,
+            panel = if (tool != null && e != null) {{
+                QuickControls(tool, e, { change(it) }, { music.launch(arrayOf("audio/*")) },
+                    speed, { speed = it }, fill, actions.fit) { selected = null }
+            }} else null,
+            banner = update?.let { available -> {
+                UpdateBanner(available, open = {
+                    runCatching {
+                        activity.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,
+                            available.page.toUri()))
+                    }
+                }) { updates.dismiss(); update = null }
+            } }) {
+            AndroidView(factory = { PlayerView(it).apply { useController = false } },
+                modifier = Modifier.fillMaxSize(), update = { view ->
+                    view.player = player
+                    view.resizeMode = if (fill) AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+                        else AspectRatioFrameLayout.RESIZE_MODE_FIT
+                }, onRelease = { it.player = null })
+        }
+        if (info) {
+            var title by rememberSaveable { mutableStateOf(e?.projectName.orEmpty()) }
+            AlertDialog(onDismissRequest = { info = false }, title = { Text("Project info") },
+                text = {
+                    Column(Modifier.verticalScroll(rememberScrollState())) {
+                        Text("NexCut Mobile ${BuildConfig.VERSION_NAME}")
+                        if (e != null) OutlinedTextField(title, { if (it.length <= 80) title = it },
+                            singleLine = true, label = { Text("Project name") })
+                        TextButton({ info = false; showProjects() }) { Text("Projects & recovery") }
+                    }
+                }, confirmButton = {
+                    TextButton({
+                        info = false
+                        if (e != null) {
+                            val updated = e.copy(projectName = title.trim())
+                            if (updated != e) change(updated)
+                            val id = projectId
+                            state.busy = true
+                            scope.launch {
+                                try {
+                                    withContext(Dispatchers.IO) { projects.save(id, updated) }
+                                    dirty = false
+                                    savedAt = System.currentTimeMillis()
+                                    session = null
+                                } catch (_: Exception) { state.message = "Save failed. Check free space." }
+                                finally { state.busy = false }
+                            }
+                        }
+                    }) { Text(if (e == null) "Done" else "Save draft") }
+                }, dismissButton = { TextButton({ info = false }) { Text("Cancel") } })
+        }
+        if (showSettings) {
+            SettingsSheet(activity, account, updates, onDismiss = { showSettings = false },
+                onProjects = ::showProjects,
+                onSample = if (DevTools.available) {{
+                    state.busy = true
+                    state.message = "Creating sample clipâ€¦"
+                    scope.launch {
+                        val uri = try { DevTools.sampleClip(activity.applicationContext) }
+                            catch (cancelled: CancellationException) { throw cancelled }
+                            catch (_: Exception) { null }
+                        state.busy = false
+                        if (uri == null) state.message = "Could not create the sample clip."
+                        else pick(uri, true)
+                    }
+                }} else null)
+        }
+        // first = probe finished, second = what it found (null if the clip could not be read)
+        val probed by produceState<Pair<Boolean, SourceProbe?>>(false to null, exporting, e?.source) {
+            value = false to null
+            val target = e
+            if (exporting && target != null) value = true to withContext(Dispatchers.IO) {
+                runCatching { VideoMode.probe(activity.applicationContext, target) }.getOrNull()
+            }
+        }
+        val choices = remember(probed) { probed.second?.let(::ExportChoices) }
+        val settings = ExportSettings(size, fpsPick.takeIf { it != 0 }, hevc, quality)
+        fun applySettings(s: ExportSettings) {
+            size = s.size; fpsPick = s.fps ?: 0; hevc = s.hevc; quality = s.quality
+        }
+        LaunchedEffect(choices) {
+            val rec = choices?.recommended
+            if (rec != null && !picked) applySettings(rec)
+        }
+        if (exporting && e != null) {
+            ModalBottomSheet(onDismissRequest = { exporting = false }, containerColor = SurfaceColor) {
+                Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)
+                    .padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Export", style = MaterialTheme.typography.titleLarge)
+                    if (notice != null || state.job != null) Text(state.message)
+                    if (state.busy) LinearProgressIndicator() else {
+                        if(state.job!=null) {
+                            val pct = state.progress
+                            if (pct != null) {
+                                LinearProgressIndicator(progress={pct/100f}, modifier=Modifier.fillMaxWidth())
+                                Text("Rendering… $pct%")
+                            } else {
+                                LinearProgressIndicator(modifier=Modifier.fillMaxWidth())
+                            }
+                            Button({ state.cancelRender() }) { Text("Cancel render") }
+                        } else if(state.preview==null) {
+                            val c = choices
+                            if (c == null && probed.first) {
+                                Text("NexCut could not read this clip's video details. Try another clip.", color = Muted)
+                            } else if (c == null) {
+                                LinearProgressIndicator(Modifier.fillMaxWidth())
+                                Text("Checking your clip and this phone's encoders…", color = Muted)
+                            } else ExportOptions(c, settings, e.length, enabled,
+                                change = { picked = true; applySettings(it) }) {
+                                live.pause(); state.prepare(e, settings)
+                            }
+                        } else {
+                            Text("Preview ready. Play it in the editor, then save.", color = Muted)
+                            Button({ export.launch("NexCut.mp4") }, enabled = enabled,
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = Action)) { Text("Save MP4") }
+                            OutlinedButton({ state.clearPreview() }, enabled = enabled,
+                                modifier = Modifier.fillMaxWidth()) { Text("Change export settings") }
+                            FreeLine()
+                        }
+                    }
+                    TextButton({ exporting = false }) { Text("Back to editor") }
+                }
+            }
+        }
+    }
+}

@@ -2,9 +2,6 @@
 package dev.nexcut.studio
 
 import android.content.Context
-import android.text.SpannableString
-import android.text.style.ForegroundColorSpan
-import android.graphics.Color
 import androidx.media3.common.*
 import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.audio.ChannelMixingAudioProcessor
@@ -23,16 +20,16 @@ private fun gainProcessor(percent: Int): AudioProcessor {
     }
 }
 
-fun Edit.composition(): Composition {
+fun Edit.composition(context: Context, mode: VideoMode): Composition {
     val range = MediaItem.ClippingConfiguration.Builder()
         .setStartPositionMs(start).setEndPositionMs(end).build()
     val video = MediaItem.Builder().setUri(source).setClippingConfiguration(range).build()
     val effects = mutableListOf<Effect>()
-    if (title.isNotBlank()) {
-        val caption = SpannableString(title)
-        caption.setSpan(ForegroundColorSpan(Color.WHITE),0,title.length,33)
-        effects.add(OverlayEffect(listOf(TextOverlay.createStaticTextOverlay(caption))))
-    }
+    // Lower frame rates drop frames evenly. Higher rates than the source are never offered.
+    if (mode.outputFps < mode.sourceFps - 0.5) effects.add(FrameDropEffect.createDefaultFrameDropEffect(mode.outputFps.toFloat()))
+    effects.add(Presentation.createForWidthAndHeight(mode.width, mode.height, Presentation.LAYOUT_SCALE_TO_FIT))
+    // Drawn after scaling so text is sharp at the export size and matches the preview layout.
+    if (title.isNotBlank()) effects.add(OverlayEffect(listOf(TitleOverlay(TitleArt(context), this, mode.width, mode.height))))
     val clipAudio = if (videoGain == 100) emptyList() else listOf(gainProcessor(videoGain))
     val clip = EditedMediaItem.Builder(video).setEffects(Effects(clipAudio,effects)).build()
     val tracks = mutableListOf(EditedMediaItemSequence.Builder(clip).build())
@@ -44,14 +41,19 @@ fun Edit.composition(): Composition {
             .build()
         tracks.add(EditedMediaItemSequence.Builder(music).setIsLooping(true).build())
     }
+    val mix = if (fadeMs > 0 || autoLevel) listOf<AudioProcessor>(ShapeAudioProcessor(length, fadeMs, autoLevel)) else emptyList()
     return Composition.Builder(tracks)
         .setHdrMode(Composition.HDR_MODE_TONE_MAP_HDR_TO_SDR_USING_OPEN_GL)
+        .setEffects(Effects(mix, emptyList()))
         .build()
 }
 
-class Render(context: Context, val output: File, done: (String?) -> Unit) {
+class Render(private val context: Context, val output: File, private val mode: VideoMode, done: (String?) -> Unit) {
     private val transformer = Transformer.Builder(context)
-        .setVideoMimeType(MimeTypes.VIDEO_H264).setAudioMimeType(MimeTypes.AUDIO_AAC)
+        .setEncoderFactory(DefaultEncoderFactory.Builder(context)
+            .setEnableFallback(false)
+            .setRequestedVideoEncoderSettings(VideoEncoderSettings.Builder().setBitrate(mode.bitrate).build()).build())
+        .setVideoMimeType(mode.mime).setAudioMimeType(MimeTypes.AUDIO_AAC)
         .addListener(object : Transformer.Listener {
             override fun onCompleted(composition: Composition, exportResult: ExportResult) = done(null)
             override fun onError(composition: Composition, exportResult: ExportResult, exportException: ExportException) {
@@ -60,7 +62,7 @@ class Render(context: Context, val output: File, done: (String?) -> Unit) {
             }
         }).build()
 
-    fun start(edit: Edit) = transformer.start(edit.composition(),output.absolutePath)
+    fun start(edit: Edit) = transformer.start(edit.composition(context, mode),output.absolutePath)
     fun progress(): Int? {
         val p = ProgressHolder()
         return if (transformer.getProgress(p) == Transformer.PROGRESS_STATE_AVAILABLE) p.progress else null

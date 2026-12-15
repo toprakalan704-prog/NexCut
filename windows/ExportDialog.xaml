@@ -1,0 +1,60 @@
+<Window x:Class="NexCut.ExportDialog" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ Title="Export video · NexCut Studio" Width="720" Height="505" ResizeMode="NoResize" WindowStartupLocation="CenterOwner"
+ Background="#10151D" Foreground="#EDF3F9" FontFamily="Segoe UI" FontSize="14">
+ <Window.Resources>
+  <Style TargetType="ComboBox">
+   <Setter Property="Padding" Value="9,6"/><Setter Property="Margin" Value="0,5,12,14"/>
+   <Setter Property="Foreground" Value="#122238"/>
+  </Style>
+  <Style TargetType="Button">
+   <Setter Property="Padding" Value="14,8"/><Setter Property="Background" Value="#293747"/>
+   <Setter Property="Foreground" Value="White"/><Setter Property="Cursor" Value="Hand"/>
+   <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+    <Border Background="{TemplateBinding Background}" CornerRadius="6" Padding="{TemplateBinding Padding}" x:Name="Surface">
+     <ContentPresenter HorizontalAlignment="Center"/>
+    </Border>
+    <ControlTemplate.Triggers>
+     <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Surface" Property="Opacity" Value=".8"/></Trigger>
+     <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Surface" Property="Opacity" Value=".45"/></Trigger>
+    </ControlTemplate.Triggers>
+   </ControlTemplate></Setter.Value></Setter>
+  </Style>
+ </Window.Resources>
+ <Grid Margin="26">
+  <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+  <StackPanel Margin="0,0,0,20">
+   <TextBlock Text="Export video" FontSize="26" FontWeight="SemiBold"/>
+   <TextBlock Name="SourceLabel" Foreground="#9FB2C7" Margin="0,6,0,0"/>
+  </StackPanel>
+  <Grid Grid.Row="1">
+   <Grid.ColumnDefinitions><ColumnDefinition Width="1.5*"/><ColumnDefinition/></Grid.ColumnDefinitions>
+   <StackPanel Name="Choices" Margin="0,0,10,0">
+    <TextBlock Text="Resolution"/><ComboBox Name="Preset" AutomationProperties.Name="Resolution"/>
+    <UniformGrid Columns="2">
+     <StackPanel><TextBlock Text="Frame rate"/><ComboBox Name="Rate" AutomationProperties.Name="Frame rate"/></StackPanel>
+     <StackPanel><TextBlock Text="Canvas"/><ComboBox Name="Aspect" AutomationProperties.Name="Canvas"/></StackPanel>
+     <StackPanel><TextBlock Text="Video codec"/><ComboBox Name="Codec" AutomationProperties.Name="Codec"/></StackPanel>
+     <StackPanel><TextBlock Text="Quality"/><ComboBox Name="Quality" AutomationProperties.Name="Quality"/></StackPanel>
+    </UniformGrid>
+    <TextBlock Name="Warning" TextWrapping="Wrap" Foreground="#FFD096" Margin="0,4,12,0"/>
+   </StackPanel>
+   <Border Grid.Column="1" Padding="18" Background="#1D2937" CornerRadius="10" Margin="0,0,0,16">
+    <StackPanel>
+     <TextBlock Text="MP4   /   AAC stereo" Foreground="#B6C8D9"/>
+     <TextBlock Name="Dimensions" FontSize="20" FontWeight="SemiBold" Foreground="#75E5CA" Margin="0,7"/>
+     <TextBlock Name="Estimate" TextWrapping="Wrap"/>
+     <Separator Margin="0,14"/>
+     <TextBlock Name="Result" TextWrapping="Wrap" FontSize="13" MinHeight="63"/>
+     <DockPanel>
+      <Button DockPanel.Dock="Right" Name="ResetTest" Click="Reset" Content="Reset" Padding="9,8" Margin="6,0,0,0"/>
+      <Button Name="Test" Click="Optimize" Content="Test device"/>
+     </DockPanel>
+    </StackPanel>
+   </Border>
+  </Grid>
+  <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right">
+   <Button IsCancel="True" Content="Cancel" Margin="0,0,10,0"/>
+   <Button Name="Save" Background="#75E5CA" Foreground="#10231F" FontWeight="SemiBold" Click="Accept" Content="Choose destination  →"/>
+  </StackPanel>
+ </Grid>
+</Window>

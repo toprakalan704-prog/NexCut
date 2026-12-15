@@ -122,19 +122,25 @@ public partial class Studio:Window
             Player.Source=new Uri(path);Player.Play();
         });
     }
-    async Task Render(string path,int height,bool hw,CancellationToken ct){
+    async Task Render(string path,int height,bool hw,CancellationToken ct,ExportSettings? settings=null){
         var sw=Stopwatch.StartNew();
         var enc=await Engine.Render(model,path,height,hw,(int)Threads.Value,new Progress<double>(x=>{
             if(job?.Token!=ct)return;
             Progress.IsIndeterminate=false;Progress.Value=x;Note($"Rendering {height}p   /   {x:P0}");
-        }),ct);
+        }),ct,settings);
         Note($"{(height==360?"Preview ready":"Saved "+path)}   /   {enc}   /   {sw.Elapsed.TotalSeconds:0.0}s");
     }
     async void Export(object s,RoutedEventArgs e){
         if(job!=null||Current==null){Note("Add a clip to the timeline before exporting.");return;}
-        var dialog=new SaveFileDialog{Filter="MP4 video|*.mp4",FileName="NexCut.mp4",OverwritePrompt=false};
-        if(dialog.ShowDialog(this)==true)
-            await Work("Preparing export…",ct=>Render(dialog.FileName,HD.IsChecked==true?1080:720,Accel.IsChecked==true,ct));
+        await Work("Reading source timestamps…",async ct=>{
+            var info=await Engine.Analyze(model,ct);
+            var options=new ExportDialog(info,model.Duration,Accel.IsChecked==true,ct){Owner=this};
+            if(options.ShowDialog()!=true)return;
+            var settings=options.Selection;
+            var dialog=new SaveFileDialog{Filter="MP4 video|*.mp4",FileName="NexCut.mp4",OverwritePrompt=false};
+            if(dialog.ShowDialog(this)==true)
+                await Render(dialog.FileName,settings.Size,Accel.IsChecked==true,ct,settings);
+        });
     }
     void Refresh(int index){
         refreshing=true;
@@ -161,7 +167,7 @@ public partial class Studio:Window
         Mix.Value=model.Mix*100;
         Mix.IsEnabled=RemoveBed.IsEnabled=model.Bed!=null;
         UndoButton.IsEnabled=history.Count>0;RedoButton.IsEnabled=future.Count>0;
-        Recovery.IsEnabled=File.Exists(Local.Recovery);Cancel.IsEnabled=job!=null;
+        Recovery.IsEnabled=File.Exists(Local.Recovery)||Local.Revisions().Any();Cancel.IsEnabled=job!=null;
         ResetPlayer();
         refreshing=false;LoadClip();
     }
@@ -318,10 +324,18 @@ public partial class Studio:Window
                 var locate=new OpenFileDialog{Title=$"Locate {missing.Name}",FileName=missing.Name,Filter=$"Matching media (*{ext})|*{ext}|All supported media|*.mp4;*.mov;*.m4a;*.wav;*.flac;*.mp3;*.jpg;*.jpeg;*.png"};
                 return locate.ShowDialog(this)==true?locate.FileName:null;
             }).Task);
-            model=next;history.Clear();future.Clear();dirty=path==Local.Recovery;Refresh(0);Note("Opened   /   "+path);
+            model=next;history.Clear();future.Clear();dirty=path==Local.Recovery||Local.Revisions().Contains(path);Refresh(0);Note("Opened   /   "+path);
         });
     }
-    async void Recover(object s,RoutedEventArgs e)=>await OpenFile(Local.Recovery);
+    void Recover(object s,RoutedEventArgs e)=>Try(()=>{
+        var menu=new ContextMenu{PlacementTarget=Recovery};
+        foreach(var path in Local.Revisions().Prepend(Local.Recovery).Where(File.Exists)){
+            var entry=new MenuItem{Header=(path==Local.Recovery?"Current autosave":"Revision")+"   ·   "+File.GetLastWriteTime(path).ToString("MMM d, HH:mm:ss.fff")};
+            entry.Click+=async (_,_)=>await OpenFile(path);
+            menu.Items.Add(entry);
+        }
+        menu.IsOpen=true;
+    });
     async void Open(object s,RoutedEventArgs e){
         if(job!=null)return;
         var dialog=new OpenFileDialog{Filter="NexCut project|*.nexcut"};
@@ -331,6 +345,10 @@ public partial class Studio:Window
         light=!light;
         foreach(var (key,a,b) in new[]{("Ground","#0D1015","#E3E9ED"),("Panel","#171C24","#FFFFFF"),("Field","#242C38","#EAF1F5"),("Ink","#F1F5FA","#16202A"),("Muted","#A4B3C6","#435567")})
             Resources[key]=new SolidColorBrush((Color)ColorConverter.ConvertFromString(light?b:a));
+    }
+    void OpenAccount(object s,RoutedEventArgs e){
+        if(job!=null){Status.Text="Account is available after the current job finishes.";return;}
+        new AccountWindow{Owner=this}.ShowDialog();
     }
     IInputElement? previousFocus;
     void ShowShortcuts(object s,RoutedEventArgs e){

@@ -3,6 +3,18 @@ plugins {
  alias(libs.plugins.kandroid)
  alias(libs.plugins.compose)
 }
+
+// Machine-local settings. local.properties and keystore.properties are gitignored.
+def localProps = new Properties()
+def localFile = rootProject.file('local.properties')
+if (localFile.exists()) localFile.withInputStream { localProps.load(it) }
+def setting = { String key -> (localProps.getProperty(key) ?: providers.gradleProperty(key).getOrElse('')).trim() }
+def quoted = { String value -> '"' + value.replace('\\', '\\\\').replace('"', '\\"') + '"' }
+
+def keystoreProps = new Properties()
+def keystoreFile = rootProject.file('keystore.properties')
+if (keystoreFile.exists()) keystoreFile.withInputStream { keystoreProps.load(it) }
+
 android {
  namespace 'dev.nexcut.studio'
  compileSdk 36
@@ -10,16 +22,60 @@ android {
   applicationId 'dev.nexcut.studio'
   minSdk 26
   targetSdk 36
-  versionCode 4
-  versionName '0.1.0-alpha03'
+  versionCode 7
+  versionName '0.2.0-alpha01'
+  // Public values only: the Supabase publishable (anon) key is designed to ship in clients.
+  // Never put a service role / secret key here. Empty values disable sign-in in that build.
+  buildConfigField 'String', 'SUPABASE_URL', quoted(setting('nexcut.supabaseUrl'))
+  buildConfigField 'String', 'SUPABASE_PUBLISHABLE_KEY', quoted(setting('nexcut.supabasePublishableKey'))
+  buildConfigField 'String', 'GOOGLE_WEB_CLIENT_ID', quoted(setting('nexcut.googleWebClientId'))
+  buildConfigField 'String', 'RELEASES_REPO', quoted(setting('nexcut.releasesRepo'))
+ }
+ signingConfigs {
+  if (keystoreProps['storeFile']) {
+   release {
+    storeFile rootProject.file(keystoreProps['storeFile'])
+    storePassword keystoreProps['storePassword']
+    keyAlias keystoreProps['keyAlias']
+    keyPassword keystoreProps['keyPassword']
+   }
+  }
+ }
+ buildTypes {
+  release {
+   debuggable false
+   minifyEnabled true
+   shrinkResources true
+   proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+   // Without keystore.properties the release APK stays unsigned (verify.ps1 inspects it as such).
+   if (keystoreProps['storeFile']) signingConfig signingConfigs.release
+  }
  }
  compileOptions {
   sourceCompatibility JavaVersion.VERSION_17
   targetCompatibility JavaVersion.VERSION_17
  }
- buildFeatures { compose true }
+ buildFeatures { compose true; buildConfig true }
+ testOptions {
+  unitTests.includeAndroidResources = true
+  unitTests.all {
+   // Stable native library lookup on Turkish Windows hosts.
+   systemProperty 'user.language', 'en'
+   systemProperty 'user.country', 'US'
+   maxHeapSize = '2g'
+   systemProperty 'robolectric.dependency.repo.url', 'https://repo.maven.apache.org/maven2'
+   systemProperty 'roborazzi.test.record', providers.gradleProperty('recordEditor').getOrElse('false')
+   systemProperty 'editor.renders', rootProject.file('docs/renders').absolutePath
+  }
+ }
 }
+// kotlin-stdlib-common 2.x is an empty relocation stub (merged into kotlin-stdlib since 1.9.20).
+// supabase-kt still lists it, and Gradle's lock verification can't resolve it. Nothing is lost.
+configurations.configureEach { exclude group: 'org.jetbrains.kotlin', module: 'kotlin-stdlib-common' }
 dependencies {
+ testImplementation 'junit:junit:4.13.2'
+ testImplementation 'org.robolectric:robolectric:4.15.1'
+ testImplementation 'io.github.takahirom.roborazzi:roborazzi:1.50.0'
  implementation project(':core')
  implementation platform('androidx.compose:compose-bom:2025.10.01')
  implementation 'androidx.compose.material3:material3'
@@ -27,4 +83,14 @@ dependencies {
  ['transformer','effect','exoplayer','ui'].each {
   implementation "androidx.media3:media3-$it:${libs.versions.media.get()}"
  }
+ // Optional Google sign-in. Used only when the user opens Account.
+ implementation "androidx.credentials:credentials:${libs.versions.credentials.get()}"
+ implementation "androidx.credentials:credentials-play-services-auth:${libs.versions.credentials.get()}"
+ // googleid 1.2.x is compiled with Kotlin 2.4 metadata; this project uses Kotlin 2.2. Upgrade both together.
+ //noinspection GradleDependency
+ implementation 'com.google.android.libraries.identity.googleid:googleid:1.1.1'
+ implementation platform("io.github.jan-tennert.supabase:bom:${libs.versions.supabase.get()}")
+ implementation 'io.github.jan-tennert.supabase:auth-kt'
+ implementation 'io.github.jan-tennert.supabase:functions-kt'
+ implementation "io.ktor:ktor-client-android:${libs.versions.ktor.get()}"
 }

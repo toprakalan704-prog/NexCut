@@ -55,7 +55,7 @@
    </StackPanel>
    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
     <Button Name="ShortcutButton" Content="F1" AutomationProperties.Name="Keyboard shortcuts" Click="ShowShortcuts" ToolTip="Keyboard shortcuts · F1"/>
-    <Button Content="Theme" Click="Theme"/><Button Content="Export MP4  ↗" Style="{StaticResource Primary}" Click="Export" ToolTip="Ctrl+E"/>
+    <Button Content="Theme" Click="Theme"/><Button Content="Account" Click="OpenAccount" ToolTip="Optional Google sign-in"/><Button Content="Export MP4  ↗" Style="{StaticResource Primary}" Click="Export" ToolTip="Ctrl+E"/>
    </StackPanel>
   </DockPanel>
   <Grid Grid.Row="1">
@@ -113,8 +113,8 @@
       </StackPanel>
       <Separator Margin="2,12"/>
       <TextBlock Style="{StaticResource Head}" Text="Output"/>
-      <CheckBox Name="HD" Content="1080p  /  off for 720p" IsChecked="True"/>
-      <CheckBox Name="Accel" Content="Hardware encoder if available" ToolTip="Uses Intel Quick Sync, NVIDIA NVENC, or AMD AMF H.264 when verified, otherwise CPU libx264" IsChecked="True"/>
+      <Button Content="Video export settings  ↗" Click="Export"/>
+      <CheckBox Name="Accel" Content="Hardware encoder if available" ToolTip="Test the selected mode first, then use software if needed." IsChecked="True"/>
       <TextBlock Text="Encoder threads · 1–8" Style="{StaticResource Sub}"/>
       <Slider Name="Threads" Minimum="1" Maximum="8" Value="4" TickFrequency="1" IsSnapToTickEnabled="True" TickPlacement="BottomRight" AutoToolTipPlacement="TopLeft" AutomationProperties.Name="Encoder threads"/>
      </StackPanel>

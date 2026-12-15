@@ -1,0 +1,25 @@
+package dev.nexcut.studio
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class VersionsTest {
+    @Test fun ordersNumbersAndStages() {
+        assertTrue(Versions.isNewer("0.2.0-alpha02", "0.2.0-alpha01"))
+        assertTrue(Versions.isNewer("v0.2.0", "0.2.0-rc1"))
+        assertTrue(Versions.isNewer("0.2.0-beta1", "0.2.0-alpha09"))
+        assertTrue(Versions.isNewer("0.10.0", "0.9.9"))
+        assertFalse(Versions.isNewer("0.2.0-alpha01", "0.2.0-alpha01"))
+        assertFalse(Versions.isNewer("0.1.9", "0.2.0-alpha01"))
+        assertFalse(Versions.isNewer("garbage", "0.2.0"))
+    }
+
+    @Test fun readsProductVersionFromNotes() {
+        val notes = "NexCut Mobile 0.2.0-alpha02\nNexCut Studio: v0.5.1\n"
+        assertEquals("0.2.0-alpha02", Versions.forProduct("NexCut Mobile", "v0.5.1", notes))
+        assertEquals("0.5.1", Versions.forProduct("NexCut Studio", "v0.5.1", notes))
+        assertEquals("0.3.0", Versions.forProduct("NexCut Mobile", "v0.3.0", "No product lines"))
+    }
+}

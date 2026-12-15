@@ -59,9 +59,6 @@ static partial class Engine
         return new Source(path,still?"Still":video==""?"Audio":"Video",duration,w,h,sound!="",string.Join(" / ",new[]{video,sound}.Where(x=>x!="")));
     }
 
-    static string? cachedHwEncoder;
-    static bool hwProbed;
-    static readonly SemaphoreSlim hwGate=new(1,1);
     internal static string ResolveTitleFont()
     {
         var dirs=new[]{
@@ -75,56 +72,25 @@ static partial class Engine
             }
         throw new IOException("No supported Windows UI font (Segoe UI or Arial) found for lower-third titles.");
     }
-    static string[] EncoderOptions(string codec,int height)
-    {
-        var q=height==1080?"21":"23";
-        return codec switch{
-            "libx264"=>["-preset","veryfast","-crf",height==360?"26":"19"],
-            "h264_qsv"=>["-global_quality",q],
-            "h264_nvenc"=>["-preset","p4","-cq",q],
-            "h264_amf"=>["-rc","cqp","-qp_i",q,"-qp_p",q],
-            _=>["-b:v",height==1080?"8M":"5M"]
-        };
-    }
-    static async Task<string?> SelectHardwareEncoder(CancellationToken ct)
-    {
-#if STUDIO_TESTS
-        if(SimulateUnavailableEncoder)return "h264_qsv";
-#endif
-        if(hwProbed)return cachedHwEncoder;
-        await hwGate.WaitAsync(ct);
-        try{
-            if(hwProbed)return cachedHwEncoder;
-            Directory.CreateDirectory(Local.Root);
-            foreach(var candidate in new[]{"h264_qsv","h264_nvenc","h264_amf"}){
-                try{
-                    await Run("ffmpeg",["-nostdin","-v","error","-f","lavfi","-i","color=black:s=256x256:r=30:d=0.05",
-                        "-frames:v","1","-pix_fmt","yuv420p","-c:v",candidate,..EncoderOptions(candidate,720),"-f","null","-"],Local.Root,ct,10);
-                    cachedHwEncoder=candidate;
-                    break;
-                }catch(Exception) when(!ct.IsCancellationRequested){}
-            }
-            hwProbed=true;
-            return cachedHwEncoder;
-        }finally{hwGate.Release();}
-    }
     public static void Space(long free,long estimate)
     {
         if(free<estimate+64L*1024*1024) throw new IOException("Insufficient disk space. Choose another drive or shorten the edit.");
     }
     public static async Task<string> Render(Project p,string target,int height,bool hardware,int threads,
-        IProgress<double> progress,CancellationToken token)
+        IProgress<double> progress,CancellationToken token,ExportSettings? requested=null)
     {
         p.Check();
+        var settings=requested??ExportSettings.Create(height==0?360:height,new(30,1),16,9,false,1);
+        var fps=settings.Rate.ToString();
         bool audioOnly=height==0;
-        if(p.Clips.Length==0||height is not (0 or 360 or 720 or 1080)||threads is <1 or >8) throw new InvalidDataException("Invalid render settings.");
+        if(p.Clips.Length==0||height is not (0 or 360 or 480 or 720 or 1080 or 1440 or 2160)||threads is <1 or >8) throw new InvalidDataException("Invalid render settings.");
         var folder=Local.DirectoryFor(target);
         var ext=Path.GetExtension(target).ToLowerInvariant();
         if((audioOnly?ext is not (".wav" or ".mp3"):ext!=".mp4")||File.Exists(target))
             throw new IOException("Choose a new filename of the selected type. Existing files are protected.");
         if(audioOnly && !p.Clips.Any(c=>c.Media.Audio) && p.Bed==null && !p.Tracks.Any(t=>t.Offset<p.Duration))
             throw new InvalidDataException("Add audio before exporting a mix.");
-        Space(new DriveInfo(target[..3]).AvailableFreeSpace,(long)(p.Duration*(audioOnly?(ext==".mp3"?42000:192000):height==360?300000:1800000)));
+        Space(new DriveInfo(target[..3]).AvailableFreeSpace,(long)(p.Duration*(audioOnly?(ext==".mp3"?42000:192000):settings.MB(1)*1200000)));
         var id=Guid.NewGuid().ToString("N");
         // Keep incomplete renders inside our own recovery boundary whenever a rename is possible.
         bool sameDrive=string.Equals(Path.GetPathRoot(folder),Path.GetPathRoot(Local.Root),StringComparison.OrdinalIgnoreCase);
@@ -140,21 +106,21 @@ static partial class Engine
         try {
             List<string> args=["-nostdin","-v","error","-xerror","-max_alloc","268435456","-progress","pipe:1","-filter_complex_threads",threads.ToString()];
             var filters=new List<string>();
-            int width=height*16/9;
+            int width=settings.Width; height=settings.Height;
             for(int i=0;i<p.Clips.Length;i++) {
                 var c=p.Clips[i];
                 var s=c.Media;
                 args.AddRange(Input(s.Path));
-                if(s.Kind=="Still")args.AddRange(["-loop","1","-framerate","30"]);
+                if(s.Kind=="Still")args.AddRange(["-loop","1","-framerate",fps]);
                 else args.AddRange(["-ss",N(c.In)]);
                 args.AddRange(["-t",N(c.Out-c.In),"-threads","2","-i",s.Path]);
                 string len=N(c.Length);
                 filters.Add(AudioChain(c,i)+$"[a{i}]");
                 if(audioOnly)continue;
-                var v=s.Kind=="Audio"?$"color=c=0x182735:s={width}x{height}:r=30:d={len}":$"[{i}:V:0]setpts=(PTS-STARTPTS)/{N(c.Rate)}";
+                var v=s.Kind=="Audio"?$"color=c=0x182735:s={width}x{height}:r={fps}:d={len}":$"[{i}:V:0]setpts=(PTS-STARTPTS)/{N(c.Rate)}";
                 if(c.Crop>0) v+=$",crop=trunc(iw*{N(1-c.Crop/100d)}/2)*2:trunc(ih*{N(1-c.Crop/100d)}/2)*2";
                 for(int t=0;t<c.Turns;t++)v+=",transpose=clock";
-                v+=$",scale={width}:{height}:force_original_aspect_ratio=decrease:force_divisible_by=2,pad={width}:{height}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=30,format=yuv420p,tpad=stop_mode=clone:stop_duration=1,trim=duration={len},setpts=PTS-STARTPTS";
+                v+=$",scale={width}:{height}:force_original_aspect_ratio=decrease:force_divisible_by=2,pad={width}:{height}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps={fps},format=yuv420p,tpad=stop_mode=clone:stop_duration=1,trim=duration={len},setpts=PTS-STARTPTS";
                 if(c.Mono)v+=",hue=s=0";
                 if(c.Art!=0){
                     filters.Add(v+$"[canvas{i}]");
@@ -204,12 +170,12 @@ static partial class Engine
                 progress.Report(1);
                 return codec;
             }
-            args.AddRange(["-map","[outv]","-map","[outa]","-r","30","-pix_fmt","yuv420p"]);
+            args.AddRange(["-map","[outv]","-map","[outa]","-r",fps,"-pix_fmt","yuv420p"]);
             async Task Encode(string codec){
 #if STUDIO_TESTS
                 if(codec!="libx264" && SimulateUnavailableEncoder) codec="unavailable_encoder_for_test";
 #endif
-                string[] opts=EncoderOptions(codec,height);
+                string[] opts=Options(codec,settings);
                 await Run("ffmpeg",[..args,"-c:v",codec,..opts,"-threads",threads.ToString(),"-c:a","aac","-b:a","192k","-movflags","+faststart","-n",temp],
                     work,token,(int)(120+p.Duration*8),line=>{
                         if(line.StartsWith("out_time_us=")&&long.TryParse(line[12..],out var us))
@@ -218,21 +184,21 @@ static partial class Engine
             }
             async Task EncodeAndVerify(string codec){
                 await Encode(codec);
-                var output=await Probe(temp,token);
-                if(output.Width!=width||output.Height!=height||output.Codec!="h264 / aac"||Math.Abs(output.Seconds-p.Duration)>.15+count/30d)
-                    throw new IOException("Output failed duration, size or codec verification.");
+                await VerifyVideo(temp,settings,p.Duration,count,token);
             }
-            string? probedHw=hardware?await SelectHardwareEncoder(token):null;
-            var encoder=hardware?(probedHw??"libx264 (fallback)"):"libx264";
-            try {await EncodeAndVerify(probedHw??"libx264");}
-            catch(Exception failure) when(hardware && probedHw!=null && failure is IOException or InvalidDataException or TimeoutException){
+            var software=settings.Hevc?"libx265":"libx264";
+            var encoder=await SelectEncoder(settings,hardware,token);
+            try {await EncodeAndVerify(encoder);}
+            catch(Exception failure) when(encoder!=software && failure is IOException or InvalidDataException or TimeoutException){
                 token.ThrowIfCancellationRequested();
                 DiscardStage();
-                Space(new DriveInfo(target[..3]).AvailableFreeSpace,(long)(p.Duration*(height==360?300000:1800000)));
+                try{BenchmarkCache.Reset();}catch(IOException){}
+                Space(new DriveInfo(target[..3]).AvailableFreeSpace,(long)(p.Duration*settings.MB(1)*1200000));
                 progress.Report(0);
-                await EncodeAndVerify("libx264");
-                encoder="libx264 (fallback)";
+                encoder=await SelectEncoder(settings,false,token);
+                await EncodeAndVerify(encoder);
             }
+            if(hardware&&encoder==software)encoder+=" (fallback)";
             token.ThrowIfCancellationRequested();
             File.Move(temp,target);
             ownsStage=false;

@@ -169,6 +169,15 @@ public partial class Studio
             Require(win.playing&&win.Player.NaturalVideoWidth==640,"WPF preview "+win.Player.Position);
             win.Pause();
             Snapshot("desktop.png");
+            var dialog=new ExportDialog(await Engine.Analyze(win.model,default),win.model.Duration,true,default){Owner=win,ShowActivated=false};
+            dialog.Show();
+            await Task.Delay(200);
+            var capture=new RenderTargetBitmap((int)dialog.ActualWidth,(int)dialog.ActualHeight,96,96,PixelFormats.Pbgra32);
+            capture.Render(dialog);
+            var picture=new PngBitmapEncoder();
+            picture.Frames.Add(BitmapFrame.Create(capture));
+            using(var output=File.Create(At("export-dialog.png")))picture.Save(output);
+            dialog.Close();
             win.Theme(win,new());win.Width=1000;win.Height=700;
             await Task.Delay(200);
             Snapshot("compact.png");

@@ -26,6 +26,8 @@ try {
     }
     & $ff -v error -f lavfi -i 'color=black:s=1920x1080:r=30:d=6' -vf ($filters -join ',') -c:v libx264 -threads 4 -preset ultrafast counter.mp4
     if($LASTEXITCODE){throw 'Frame counter fixture failed'}
+    & $ff -v error -f lavfi -i 'testsrc2=s=320x180:r=60:d=2' -vf "select='if(lt(t,1),not(mod(n,2)),1)'" -fps_mode vfr -c:v libx264 -preset ultrafast variable.mp4
+    if($LASTEXITCODE){throw 'VFR fixture failed'}
     $before=(Get-FileHash test.mp4).Hash
     foreach($mode in '--check','--window-edit','--window-recover','--window-audio','--window-frames','--window-profile','--window-hub'){
         $proc=Start-Process "$bin\NexCut.exe" -WindowStyle Hidden -ArgumentList ($mode+' "'+$runDir+'"') -PassThru

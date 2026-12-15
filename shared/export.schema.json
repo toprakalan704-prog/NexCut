@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "NexCut export request v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "size",
+    "fps",
+    "codec",
+    "quality",
+    "width",
+    "height"
+  ],
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "size": {
+      "enum": [
+        480,
+        720,
+        1080,
+        1440,
+        2160
+      ]
+    },
+    "fps": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "num",
+        "den"
+      ],
+      "properties": {
+        "num": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "den": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "codec": {
+      "enum": [
+        "h264",
+        "hevc"
+      ]
+    },
+    "quality": {
+      "enum": [
+        "compact",
+        "balanced",
+        "high"
+      ]
+    },
+    "width": {
+      "type": "integer",
+      "minimum": 480,
+      "maximum": 4096,
+      "multipleOf": 2
+    },
+    "height": {
+      "type": "integer",
+      "minimum": 480,
+      "maximum": 4096,
+      "multipleOf": 2
+    }
+  }
+}

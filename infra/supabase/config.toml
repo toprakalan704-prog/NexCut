@@ -1,0 +1,7 @@
+# Minimal Supabase CLI config for NexCut. Run CLI commands with: supabase --workdir infra ...
+project_id = "nexcut"
+
+[functions.delete-account]
+# The function verifies the caller's token itself (auth.getUser). Gateway JWT checks are off so
+# the browser CORS preflight from the website can reach the function.
+verify_jwt = false

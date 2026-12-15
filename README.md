@@ -5,7 +5,7 @@ NexCut Studio for Windows and NexCut Mobile for Android are developed together. 
 | Project | Current development version | Start here |
 |---|---|---|
 | NexCut Studio | 0.5.0-dev · Windows 11 x64 | [Build and test](HANDOFF.md) |
-| NexCut Mobile | 0.1.0-alpha03 · Android 8+ | [APK project](docs/android/README.md) |
+| NexCut Mobile | 0.1.0-alpha05 · Android 8+ | [APK project](docs/android/README.md) |
 | Website | Public website | [NexCut](https://nexcutstudio.vercel.app/) |
 
 Private development only. Windows builds are unsigned. Android APKs are debug signed. There is no public application release. Keep build outputs, personal media, credentials and signing keys out of Git.
@@ -28,9 +28,11 @@ Press **Ctrl+L** after adding media. Mix up to eight additional timed layers, au
 3. Drag the scrubber to an edit point and press S. Before preview it addresses the selected clip. During preview it addresses the entire timeline. Use Earlier (`Alt+Left`), Later (`Alt+Right`), Delete, Ctrl+Z or Ctrl+Y to arrange clips. The timeline shows elapsed labels and zoomable widths with a minimum for readability.
 4. Choose an audio-bearing asset and **Use as soundtrack**. Adjust the mix under the timeline. The bed starts at zero, plays once, and is cut at the timeline end.
 5. Space builds a 360p proxy and plays it from the selected position. Subsequent presses pause and resume. Preview is rendered, not real-time compositing. Selecting a different clip preserves the rendered proxy (and seeks to that clip when paused); applying or committing an edit invalidates the proxy. Use Stop to rewind. Escape cancels a job.
-6. Ctrl+S saves a .nexcut project. Ctrl+O reopens one; if a referenced source file moved, Studio offers to relink a compatible replacement file. **Recover** reads the latest local autosave. Project files contain references, not copies. Save a separate project before replacing an edit.
-7. Ctrl+E exports H.264/AAC, 30 fps, 16:9 MP4 to a new filename. Select 1080p or uncheck for 720p. Hardware encoding probes Intel Quick Sync, NVIDIA NVENC or AMD AMF H.264 and falls back automatically to CPU `libx264` if unavailable. Disable it for software-only rendering. Keep sufficient free space. No watermark is added.
+6. Ctrl+S saves a .nexcut project. Ctrl+O reopens one; if a referenced source file moved, Studio offers to relink a compatible replacement file. **Recover** offers the latest autosave and up to eight checksum-protected revisions. Project files contain references, not copies. Save a separate project before replacing an edit.
+7. Ctrl+E opens video export. The default is 1080p H.264/AAC MP4 at the first video’s average cadence (30 fps for stills). Select 480p–2160p, a canvas, rate, quality and AVC or HEVC. Use Test device for a local synthetic sample. Hardware mode tries QSV, NVENC, AMF and Media Foundation before software at the same settings. A preset is not proof of device support. The 360p preview still uses 16:9 at 30 fps. Review the final export for framing and timing.
 
 [Build and handoff](HANDOFF.md) · [Test evidence](TESTING.md) · [Limits](STATUS.md) · [Roadmap](ROADMAP.md) · [Privacy](PRIVACY.md) · [Security](SECURITY.md)
 
 The Windows v3.0 brief governs development. Export to a local NTFS volume, then copy to removable storage if needed. Network Shield and SafeGuard remain planned. Media Hub includes a limited reader. See [NexCut Mobile](docs/android/README.md) for the Android project. No public distribution license has been chosen.
+
+See [engineering status](docs/NEXCUT_STATUS.md) and [validation](docs/TEST_MATRIX.md) for the local development build, including the offline Mobile project library.

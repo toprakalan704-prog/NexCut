@@ -126,15 +126,29 @@ static class Local
                 if(stream.Length>2_000_000)throw new InvalidDataException("This project exceeds 2 MB. Shorten notes or reduce the number of assets.");
                 stream.Flush(true);
             }
+            if(path==Recovery){
+                var digest=Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(tmp)));
+                var copy=Path.Combine(Root,$"revision-{DateTime.UtcNow.Ticks}-{digest}.nexcut");
+                File.Copy(tmp,copy);
+                foreach(var old in Revisions().Skip(8)){
+                    try{File.Delete(old);}catch(IOException){}
+                }
+            }
             File.Move(tmp,path,true);
         } finally { File.Delete(tmp); }
     }
+    internal static IEnumerable<string> Revisions()=>Directory.EnumerateFiles(Root,"revision-*.nexcut")
+        .Where(f=>System.Text.RegularExpressions.Regex.IsMatch(Path.GetFileName(f),@"^revision-[0-9]{18}-[A-F0-9]{64}\.nexcut$"))
+        .OrderDescending();
     public static async Task<Project> Open(string path,CancellationToken token,Func<Source,CancellationToken,Task<string?>>? relink=null)
     {
         DirectoryFor(path);
         if(!path.EndsWith(".nexcut",StringComparison.OrdinalIgnoreCase)||new FileInfo(path).Length>2_000_000)
             throw new InvalidDataException("Select a valid NexCut project under 2 MB.");
         var bytes=await File.ReadAllBytesAsync(path,token);
+        if(Path.GetDirectoryName(path)==Root && Revisions().Contains(path) &&
+            !Path.GetFileNameWithoutExtension(path).EndsWith(Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes)),StringComparison.Ordinal))
+            throw new InvalidDataException("Damaged recovery revision. Choose another save.");
         using var doc=JsonDocument.Parse(bytes);
         if(!doc.RootElement.TryGetProperty("Version",out var version)||version.GetInt32() is not (1 or 2))
             throw new InvalidDataException("Unknown project version. Open with the matching NexCut version.");
