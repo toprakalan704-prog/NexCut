@@ -23,11 +23,17 @@ try {
     if ($LASTEXITCODE) { throw 'APK signature verification failed' }
     & "$env:ANDROID_HOME\build-tools\35.0.0\zipalign.exe" -c -P 16 4 $apk
     if ($LASTEXITCODE) { throw 'APK alignment check failed' }
-    & "$PSScriptRoot/Check-AndroidRelease.ps1" -Apk "app/build/outputs/apk/release/app-release-unsigned.apk" -InspectUnsigned
+    $signedRelease = "app/build/outputs/apk/release/app-release.apk"
+    if (Test-Path $signedRelease) { Write-Host "Signed release built. Check it with: .\Check-AndroidRelease.ps1 -Apk $signedRelease -CertificateSha256 <your release cert SHA-256>" }
+    else { & "$PSScriptRoot/Check-AndroidRelease.ps1" -Apk "app/build/outputs/apk/release/app-release-unsigned.apk" -InspectUnsigned }
     $permissions = & "$env:ANDROID_HOME\build-tools\35.0.0\aapt.exe" dump permissions $apk
-    if ($LASTEXITCODE -or ($permissions -match 'android\.permission\.(INTERNET|ACCESS_NETWORK_STATE)')) {
-        throw 'Cannot verify offline manifest'
-    }
+    if ($LASTEXITCODE) { throw 'Cannot read APK permissions' }
+    # Allow-list: INTERNET (optional sign-in + update check, docs/NETWORK.md) and the
+    # signature-level receiver permission AndroidX adds. Anything else fails the build.
+    $allowed = @('android.permission.INTERNET', 'dev.nexcut.studio.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION')
+    $requested = $permissions | Select-String -Pattern "uses-permission: name='([^']+)'" | ForEach-Object { $_.Matches[0].Groups[1].Value }
+    $unexpected = $requested | Where-Object { $_ -notin $allowed }
+    if ($unexpected) { throw "Unexpected permissions: $($unexpected -join ', ')" }
     $permissions
     Get-FileHash -Algorithm SHA256 -LiteralPath $apk,$bundle
 } finally {

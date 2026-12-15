@@ -91,7 +91,8 @@ internal class EditorFiles(context: Context) : ContextWrapper(context) {
             require(meta.extractMetadata(key) == "yes")
             val duration = requireNotNull(meta.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull())
             require(duration > 0)
-            val persisted = runCatching {
+            // Files this app shares through its own FileProvider never expire.
+            val persisted = uri.authority == "$packageName.music" || runCatching {
                 contentResolver.takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 true
             }.getOrDefault(false)

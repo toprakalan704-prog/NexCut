@@ -37,7 +37,7 @@ if($ExpectedFileSha256 -and $fileHash -ne $ExpectedFileSha256){throw 'APK file c
 $permissions= & "$tools/aapt.exe" dump permissions $apkPath
 if($LASTEXITCODE){throw 'Cannot inspect permissions'}
 foreach($line in $permissions){
-    if($line -match '^uses-permission' -and $line -notmatch "^uses-permission: name='dev\.nexcut\.studio\.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'$"){
+    if($line -match '^uses-permission' -and $line -notmatch "^uses-permission: name='(android\.permission\.INTERNET|dev\.nexcut\.studio\.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION)'$"){
         throw "Permission review required. $line"
     }
 }

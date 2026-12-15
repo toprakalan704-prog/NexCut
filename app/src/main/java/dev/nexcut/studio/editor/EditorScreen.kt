@@ -29,7 +29,8 @@ internal data class EditorActions(
     val projects: () -> Unit, val info: () -> Unit, val undo: () -> Unit,
     val export: () -> Unit, val add: () -> Unit, val play: () -> Unit,
     val seek: (Long) -> Unit, val speed: () -> Unit, val fit: () -> Unit,
-    val layer: (Glyph) -> Unit, val tool: (Glyph) -> Unit
+    val layer: (Glyph) -> Unit, val tool: (Glyph) -> Unit,
+    val settings: () -> Unit = {}
 )
 
 @Composable
@@ -39,6 +40,7 @@ internal fun EditorScreen(
     hidden: Set<Glyph>, frames: List<Bitmap>, wave: Wave?, actions: EditorActions,
     rendered: Boolean = false, notice: String? = null, selected: Glyph = Glyph.Edit,
     panel: (@Composable () -> Unit)? = null,
+    banner: (@Composable () -> Unit)? = null,
     video: @Composable () -> Unit
 ) {
     var full by rememberSaveable { mutableStateOf(false) }
@@ -50,6 +52,7 @@ internal fun EditorScreen(
             if (compact) (maxHeight - 180.dp).coerceAtLeast(72.dp) else maxHeight * .36f)
         Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
             if (!full) Header(name, saved, canUndo && enabled, edit != null, actions)
+            if (!full && banner != null) banner()
             if (edit == null) {
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(24.dp),
                     verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
@@ -58,6 +61,7 @@ internal fun EditorScreen(
                     Text(notice ?: "Choose a video to edit on this device.", textAlign = TextAlign.Center, color = Muted)
                     Button(actions.add, enabled = enabled, modifier = Modifier.padding(top = 20.dp)) { Text("Open video") }
                     TextButton(actions.projects, enabled = enabled) { Text("Projects & recovery") }
+                    TextButton(actions.settings) { Text("Settings & account") }
                     Text("NexCut Mobile  ${BuildConfig.VERSION_NAME}", color = Muted, fontSize = 12.sp)
                 }
                 return@Column
@@ -144,6 +148,7 @@ private fun Header(name: String, saved: String, undo: Boolean, ready: Boolean, a
                 modifier = Modifier.background(if (ready) Action else Outline, RoundedCornerShape(8.dp))
                     .padding(horizontal = if (large) 9.dp else 17.dp, vertical = 8.dp))
         }
+        ActionIcon(Glyph.More, "Settings and account", action = actions.settings)
     }
 }
 

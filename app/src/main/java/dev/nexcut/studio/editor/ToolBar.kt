@@ -46,7 +46,9 @@ enum class Glyph(val path: String, val solid: Boolean = false) {
     Speed("M3 18A10 10 0 1 1 21 18 M12 15L18 7 M6 13L5 12 M9 9L8 7 M13 8V6"),
     Ratio("M3 3H21V21H3Z M3 8V3H8 M6 18L18 6 M12 6H18V12"),
     Up("M6 15L12 9L18 15"), Down("M6 9L12 15L18 9"),
-    Plus("M5 12H19 M12 5V19"), Minus("M5 12H19"), Check("M4 12L9 17L20 6")
+    Plus("M5 12H19 M12 5V19"), Minus("M5 12H19"), Check("M4 12L9 17L20 6"),
+    More("M4 10.5H7V13.5H4Z M10.5 10.5H13.5V13.5H10.5Z M17 10.5H20V13.5H17Z", true),
+    Close("M6 6L18 18 M18 6L6 18")
 }
 
 @Composable
@@ -90,5 +92,18 @@ fun ToolBar(selectedTool: Glyph, onSelect: (Glyph) -> Unit) {
                 }
             }
         }
+    }
+}
+
+@Composable
+internal fun UpdateBanner(update: dev.nexcut.studio.account.Update, open: () -> Unit, dismiss: () -> Unit) {
+    Row(Modifier.padding(horizontal = 13.dp, vertical = 4.dp).fillMaxWidth()
+        .clip(RoundedCornerShape(10.dp)).background(Color(0xFF2A2140))
+        .border(1.dp, Primary.copy(alpha = .4f), RoundedCornerShape(10.dp))
+        .padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text("Update available · ${update.version}", Modifier.weight(1f), fontSize = 13.sp,
+            maxLines = 2, overflow = TextOverflow.Ellipsis)
+        TextButton(open) { Text("View") }
+        ActionIcon(Glyph.Close, "Dismiss update notice", action = dismiss)
     }
 }

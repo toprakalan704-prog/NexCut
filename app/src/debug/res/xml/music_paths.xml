@@ -1,0 +1,5 @@
+<!-- Debug override of main/res/xml/music_paths.xml: also shares the generated sample clip. -->
+<paths>
+    <files-path name="music" path="imported-music/" />
+    <files-path name="samples" path="samples/" />
+</paths>

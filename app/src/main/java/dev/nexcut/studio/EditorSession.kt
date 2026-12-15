@@ -3,6 +3,7 @@
 package dev.nexcut.studio
 
 import android.net.Uri
+import androidx.core.net.toUri
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -19,6 +20,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.media3.ui.PlayerView
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.common.Player
+import dev.nexcut.studio.account.*
 import dev.nexcut.studio.editor.*
 import dev.nexcut.studio.ui.theme.*
 import kotlinx.coroutines.*
@@ -43,6 +45,11 @@ internal fun EditorScreen(activity: ComponentActivity) {
         var deleting by remember { mutableStateOf<String?>(null) }
         var confirmReplace by rememberSaveable { mutableStateOf(false) }
         var playbackError by remember { mutableStateOf<String?>(null) }
+        var showSettings by rememberSaveable { mutableStateOf(false) }
+        val account = remember { Account() }
+        val updates = remember(activity) { UpdateCheck(activity) }
+        var update by remember { mutableStateOf<Update?>(null) }
+        LaunchedEffect(updates) { update = updates.check() }
         val live = remember { LivePreview(activity) { playbackError = it } }
         val player = live.video
         val enabled = !state.busy && state.job == null
@@ -353,7 +360,8 @@ internal fun EditorScreen(activity: ComponentActivity) {
                     hidden = if (icon in hidden) hidden - icon else hidden + icon
                 }
             },
-            tool = ::showTool
+            tool = ::showTool,
+            settings = { live.pause(); selected = null; showSettings = true }
         )
         val projectName = e?.projectName?.ifBlank { "Untitled project" } ?: "NexCut Mobile"
         var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -385,7 +393,15 @@ internal fun EditorScreen(activity: ComponentActivity) {
             panel = if (tool != null && e != null) {{
                 QuickControls(tool, e, { change(it) }, { music.launch(arrayOf("audio/*")) },
                     speed, { speed = it }, fill, actions.fit) { selected = null }
-            }} else null) {
+            }} else null,
+            banner = update?.let { available -> {
+                UpdateBanner(available, open = {
+                    runCatching {
+                        activity.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,
+                            available.page.toUri()))
+                    }
+                }) { updates.dismiss(); update = null }
+            } }) {
             AndroidView(factory = { PlayerView(it).apply { useController = false } },
                 modifier = Modifier.fillMaxSize(), update = { view ->
                     view.player = player
@@ -423,6 +439,22 @@ internal fun EditorScreen(activity: ComponentActivity) {
                         }
                     }) { Text(if (e == null) "Done" else "Save draft") }
                 }, dismissButton = { TextButton({ info = false }) { Text("Cancel") } })
+        }
+        if (showSettings) {
+            SettingsSheet(activity, account, updates, onDismiss = { showSettings = false },
+                onProjects = ::showProjects,
+                onSample = if (DevTools.available) {{
+                    state.busy = true
+                    state.message = "Creating sample clipâ€¦"
+                    scope.launch {
+                        val uri = try { DevTools.sampleClip(activity.applicationContext) }
+                            catch (cancelled: CancellationException) { throw cancelled }
+                            catch (_: Exception) { null }
+                        state.busy = false
+                        if (uri == null) state.message = "Could not create the sample clip."
+                        else pick(uri, true)
+                    }
+                }} else null)
         }
         if (exporting && e != null) {
             ModalBottomSheet(onDismissRequest = { exporting = false }) {
