@@ -106,6 +106,14 @@ Studio does not talk to Google directly. It opens Supabase's `/auth/v1/authorize
 
 ## 3. Supabase dashboard
 
+**Status (2026-12-15):** project `nexcut` (ref `xhtplexdgvbgcrtfkxag`, Frankfurt `eu-central-1`, free plan)
+is created. The `user_preferences` migration is applied and `delete-account` is deployed (no JWT check at
+the gateway; the function verifies the token itself). Security advisor: no issues. Still to do in the
+dashboard: the Google provider, turning off email sign-up and the URL configuration below.
+`ALLOWED_ORIGINS` can stay unset while the only website is `https://nexcutstudio.vercel.app` (the default).
+Free projects are paused after a period of inactivity; resume it in the dashboard if sign-in stops working.
+
+
 Project: <https://supabase.com/dashboard>. If you don't have a NexCut project yet, create one (region close to your users) and note its `<ref>`.
 
 1. **Authentication → Sign In / Providers → Google**: enable it.
