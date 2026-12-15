@@ -1,6 +1,6 @@
 # Staging runbook
 
-These files describe a local experiment. No infrastructure has been provisioned. The editors have no auth client. Setting an environment variable alone cannot enable a network request.
+Both editors now have optional Google sign-in through Supabase Auth. Setup steps are in [docs/AUTH_SETUP.md](../docs/AUTH_SETUP.md) and every request is listed in [docs/NETWORK.md](../docs/NETWORK.md). The `supabase/` folder holds the migration, the `delete-account` Edge Function and CLI config (`supabase --workdir infra â€¦`). The Cloudflare notes below remain an unprovisioned experiment.
 
 ## Public edge
 
