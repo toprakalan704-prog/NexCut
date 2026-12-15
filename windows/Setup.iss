@@ -7,6 +7,7 @@ AppName=NexCut Studio Preview
 AppVersion={#ReleaseTag}
 DefaultDirName={localappdata}\Programs\NexCut Studio Preview
 UninstallDisplayIcon={app}\NexCut.exe
+SetupIconFile=NexCut.ico
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64os
 ArchitecturesInstallIn64BitMode=x64os
