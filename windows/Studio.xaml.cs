@@ -346,6 +346,10 @@ public partial class Studio:Window
         foreach(var (key,a,b) in new[]{("Ground","#0D1015","#E3E9ED"),("Panel","#171C24","#FFFFFF"),("Field","#242C38","#EAF1F5"),("Ink","#F1F5FA","#16202A"),("Muted","#A4B3C6","#435567")})
             Resources[key]=new SolidColorBrush((Color)ColorConverter.ConvertFromString(light?b:a));
     }
+    void OpenAccount(object s,RoutedEventArgs e){
+        if(job!=null){Status.Text="Account is available after the current job finishes.";return;}
+        new AccountWindow{Owner=this}.ShowDialog();
+    }
     IInputElement? previousFocus;
     void ShowShortcuts(object s,RoutedEventArgs e){
         if(job!=null){Status.Text="Shortcuts are available after the current job finishes.";return;}

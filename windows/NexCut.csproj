@@ -18,6 +18,12 @@
     <PackageReference Include="AngleSharp" Version="1.11.1" />
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4314.35" />
   </ItemGroup>
+  <!-- Optional sign-in config: public Supabase URL and publishable key only. Gitignored. -->
+  <Import Project="account.local.props" Condition="Exists('account.local.props')" />
+  <ItemGroup>
+    <AssemblyMetadata Include="NexCutSupabaseUrl" Value="$(NexCutSupabaseUrl)" />
+    <AssemblyMetadata Include="NexCutSupabasePublishableKey" Value="$(NexCutSupabasePublishableKey)" />
+  </ItemGroup>
   <ItemGroup Condition="'$(StudioTests)'!='true'">
     <Compile Remove="Checks.cs;WindowChecks.cs" />
   </ItemGroup>

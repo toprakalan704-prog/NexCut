@@ -55,7 +55,7 @@
    </StackPanel>
    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
     <Button Name="ShortcutButton" Content="F1" AutomationProperties.Name="Keyboard shortcuts" Click="ShowShortcuts" ToolTip="Keyboard shortcuts · F1"/>
-    <Button Content="Theme" Click="Theme"/><Button Content="Export MP4  ↗" Style="{StaticResource Primary}" Click="Export" ToolTip="Ctrl+E"/>
+    <Button Content="Theme" Click="Theme"/><Button Content="Account" Click="OpenAccount" ToolTip="Optional Google sign-in"/><Button Content="Export MP4  ↗" Style="{StaticResource Primary}" Click="Export" ToolTip="Ctrl+E"/>
    </StackPanel>
   </DockPanel>
   <Grid Grid.Row="1">
