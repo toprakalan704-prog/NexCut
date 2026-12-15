@@ -36,9 +36,12 @@ internal fun EditorScreen(activity: ComponentActivity) {
     val files = remember(activity) { EditorFiles(activity) }
     with(files) {
         val scope = rememberCoroutineScope()
+        // Export choices survive rotation. fpsPick 0 = keep the source frame rate.
         var size by rememberSaveable { mutableIntStateOf(1080) }
-        var quality by rememberSaveable { mutableIntStateOf(1) }
+        var quality by rememberSaveable { mutableIntStateOf(60) }
         var hevc by rememberSaveable { mutableStateOf(false) }
+        var fpsPick by rememberSaveable { mutableIntStateOf(0) }
+        var picked by rememberSaveable { mutableStateOf(false) }
         var session by rememberSaveable { mutableStateOf<String?>(null) }
         var projectId by rememberSaveable { mutableStateOf(UUID.randomUUID().toString()) }
         var library by remember { mutableStateOf<List<Revision>?>(null) }
@@ -456,11 +459,28 @@ internal fun EditorScreen(activity: ComponentActivity) {
                     }
                 }} else null)
         }
+        // first = probe finished, second = what it found (null if the clip could not be read)
+        val probed by produceState<Pair<Boolean, SourceProbe?>>(false to null, exporting, e?.source) {
+            value = false to null
+            val target = e
+            if (exporting && target != null) value = true to withContext(Dispatchers.IO) {
+                runCatching { VideoMode.probe(activity.applicationContext, target) }.getOrNull()
+            }
+        }
+        val choices = remember(probed) { probed.second?.let(::ExportChoices) }
+        val settings = ExportSettings(size, fpsPick.takeIf { it != 0 }, hevc, quality)
+        fun applySettings(s: ExportSettings) {
+            size = s.size; fpsPick = s.fps ?: 0; hevc = s.hevc; quality = s.quality
+        }
+        LaunchedEffect(choices) {
+            val rec = choices?.recommended
+            if (rec != null && !picked) applySettings(rec)
+        }
         if (exporting && e != null) {
-            ModalBottomSheet(onDismissRequest = { exporting = false }) {
-                Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Export video", style = MaterialTheme.typography.titleLarge)
+            ModalBottomSheet(onDismissRequest = { exporting = false }, containerColor = SurfaceColor) {
+                Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)
+                    .padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Export", style = MaterialTheme.typography.titleLarge)
                     if (notice != null || state.job != null) Text(state.message)
                     if (state.busy) LinearProgressIndicator() else {
                         if(state.job!=null) {
@@ -473,27 +493,24 @@ internal fun EditorScreen(activity: ComponentActivity) {
                             }
                             Button({ state.cancelRender() }) { Text("Cancel render") }
                         } else if(state.preview==null) {
-                            Text("No watermark · every size is free")
-                            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                for (preset in listOf(1080,1440,2160,720,480)) {
-                                    ExportChoice("${preset}p", size == preset) { size = preset }
-                                }
+                            val c = choices
+                            if (c == null && probed.first) {
+                                Text("NexCut could not read this clip's video details. Try another clip.", color = Muted)
+                            } else if (c == null) {
+                                LinearProgressIndicator(Modifier.fillMaxWidth())
+                                Text("Checking your clip and this phone's encoders…", color = Muted)
+                            } else ExportOptions(c, settings, e.length, enabled,
+                                change = { picked = true; applySettings(it) }) {
+                                live.pause(); state.prepare(e, settings)
                             }
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                ExportChoice("H.264", !hevc) { hevc = false }
-                                ExportChoice("HEVC", hevc) { hevc = true }
-                            }
-                            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                listOf("Small file","Balanced","Best").forEachIndexed { index, label ->
-                                    ExportChoice(label, quality == index) { quality = index }
-                                }
-                            }
-                            val bitrate = VideoMode.bitrate(size,quality)
-                            Text("${bitrate / 1000000} Mbps · About ${(bitrate + 192000L) * e.length / 8000000000L} MB")
-                            Button({ live.pause(); state.prepare(e,size,hevc,quality) },enabled=enabled) { Text("Render preview") }
                         } else {
-                            Button({ export.launch("NexCut.mp4") },enabled=enabled) { Text("Save MP4") }
-                            OutlinedButton({ state.clearPreview() },enabled=enabled) { Text("Change export settings") }
+                            Text("Preview ready. Play it in the editor, then save.", color = Muted)
+                            Button({ export.launch("NexCut.mp4") }, enabled = enabled,
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = Action)) { Text("Save MP4") }
+                            OutlinedButton({ state.clearPreview() }, enabled = enabled,
+                                modifier = Modifier.fillMaxWidth()) { Text("Change export settings") }
+                            FreeLine()
                         }
                     }
                     TextButton({ exporting = false }) { Text("Back to editor") }
@@ -501,12 +518,4 @@ internal fun EditorScreen(activity: ComponentActivity) {
             }
         }
     }
-}
-
-@Composable
-private fun ExportChoice(label: String, active: Boolean, select: () -> Unit) {
-    FilterChip(active, select, { Text(label) },
-        colors = FilterChipDefaults.filterChipColors(selectedLabelColor = Primary,
-            selectedContainerColor = Primary.copy(alpha = .12f)),
-        leadingIcon = if (active) {{ Mark(Glyph.Check, 16, Primary) }} else null)
 }

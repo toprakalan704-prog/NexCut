@@ -29,6 +29,8 @@ internal fun QuickControls(tool: Glyph, edit: Edit, change: (Edit) -> Unit, musi
                 Glyph.Edit -> "Trim video"
                 Glyph.Speed -> "Playback speed"
                 Glyph.Ratio -> "Preview size"
+                Glyph.Text -> "Text"
+                Glyph.Audio -> "Audio"
                 else -> tool.name
             }, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
             TextButton(done) { Text("Done") }
@@ -45,19 +47,8 @@ internal fun QuickControls(tool: Glyph, edit: Edit, change: (Edit) -> Unit, musi
                         else range = edit.start.toFloat()..edit.end.toFloat()
                     })
             }
-            Glyph.Text -> OutlinedTextField(edit.title, { if (it.length <= 120) change(edit.copy(title = it)) },
-                label = { Text("Title") }, modifier = Modifier.fillMaxWidth())
-            Glyph.Audio -> {
-                OutlinedButton(music) { Text(if (edit.audio == null) "Add music" else "Replace music") }
-                Text("Original video sound · ${edit.videoGain}%")
-                Slider(edit.videoGain.toFloat(), { change(edit.copy(videoGain = it.toInt())) }, valueRange = 0f..100f)
-                if (edit.audio != null) {
-                    Text("Music · ${edit.audioGain}%")
-                    Slider(edit.audioGain.toFloat(), { change(edit.copy(audioGain = it.toInt())) }, valueRange = 0f..100f)
-                    TextButton({ change(edit.copy(audio = null)) }) { Text("Remove music") }
-                    TextButton({ change(edit.copy(videoGain = 0)) }) { Text("Mute original sound") }
-                }
-            }
+            Glyph.Text -> TextPanel(edit, change)
+            Glyph.Audio -> AudioPanel(edit, change, music)
             Glyph.Speed -> {
                 Row(Modifier.horizontalScroll(rememberScrollState())) {
                     listOf(.5f, 1f, 1.5f, 2f).forEach { value ->

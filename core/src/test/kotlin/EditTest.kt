@@ -48,4 +48,16 @@ class EditTest {
             assertTrue(runCatching { clip.copy(videoGain=vg, audioGain=ag) }.isFailure)
         assertTrue(runCatching { Edit.decode(mixed.encode() + "\n") }.isFailure)
     }
+    @Test fun styledTitleAndAudioUseV4Only() {
+        assertTrue(clip.copy(projectName = "Trip").encode().startsWith("3\n"))
+        val styled = clip.copy(title = "Hi", fadeMs = 1500, autoLevel = true, titleColor = titleColors[3],
+            titlePosition = 7, titleStyle = TitleStyle.Glow, titleAnimation = TitleAnimation.Typewriter)
+        assertTrue(styled.encode().startsWith("4\n"))
+        assertEquals(styled, Edit.decode(styled.encode()))
+        assertEquals(clip.copy(fadeMs = 3000), Edit.decode(clip.copy(fadeMs = 3000).encode()))
+        for (bad in listOf<() -> Edit>({ clip.copy(fadeMs = 700) }, { clip.copy(titlePosition = 9) },
+                { clip.copy(titleColor = 0x12345678) }))
+            assertTrue(runCatching(bad).isFailure)
+        assertTrue(runCatching { Edit.decode(styled.encode().replace("Typewriter", "Spin")) }.isFailure)
+    }
 }

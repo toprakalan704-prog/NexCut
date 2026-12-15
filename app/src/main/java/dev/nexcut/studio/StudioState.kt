@@ -26,17 +26,17 @@ class StudioState(app: Application) : AndroidViewModel(app) {
     private var stopHeat: (() -> Unit)? = null
     private fun detachHeat() { stopHeat?.invoke(); stopHeat = null }
 
-    fun prepare(target: Edit, size: Int, hevc: Boolean, quality: Int) {
+    fun prepare(target: Edit, settings: ExportSettings) {
         if (busy || job != null) return
         busy = true
         message = "Checking encoders and free space…"
         scope.launch {
             try {
                 val app = getApplication<Application>()
-                val mode = withContext(Dispatchers.IO) { VideoMode.inspect(app, target, size, hevc, quality) }
+                val mode = withContext(Dispatchers.IO) { VideoMode.inspect(app, target, settings) }
                 startRender(target, mode)
             } catch (_: Exception) {
-                message = "Cannot confirm this mode. Check free space and media access or try a smaller H.264 preset."
+                message = "This phone can't confirm that combination. Check free space, or pick the recommended settings."
             } finally { busy = false }
         }
     }

@@ -48,7 +48,8 @@ enum class Glyph(val path: String, val solid: Boolean = false) {
     Up("M6 15L12 9L18 15"), Down("M6 9L12 15L18 9"),
     Plus("M5 12H19 M12 5V19"), Minus("M5 12H19"), Check("M4 12L9 17L20 6"),
     More("M4 10.5H7V13.5H4Z M10.5 10.5H13.5V13.5H10.5Z M17 10.5H20V13.5H17Z", true),
-    Close("M6 6L18 18 M18 6L6 18")
+    Close("M6 6L18 18 M18 6L6 18"),
+    Star("M12 3L14.6 8.9L21 9.5L16.2 13.7L17.6 20L12 16.7L6.4 20L7.8 13.7L3 9.5L9.4 8.9Z")
 }
 
 @Composable
@@ -85,10 +86,10 @@ fun ToolBar(selectedTool: Glyph, onSelect: (Glyph) -> Unit) {
                 Column(Modifier.width(width).padding(horizontal = if (width < 72.dp) 1.dp else 5.dp).clip(RoundedCornerShape(8.dp))
                     .background(if (active) Color(0xFF422C72) else Color.Transparent)
                     .clickable(enabled = enabled, role = Role.Tab) { onSelect(tool) }
-                    .semantics { selected = active }
+                    .semantics { selected = active; if (!enabled) stateDescription = "Coming soon" }
                     .padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Mark(tool, 24, tint)
-                    Text(tool.name, color = tint, fontSize = if (width < 72.dp) 11.sp else 12.sp, lineHeight = 16.sp, maxLines = 1)
+                    Text(if (enabled) tool.name else "Soon", color = tint, fontSize = if (width < 72.dp) 11.sp else 12.sp, lineHeight = 16.sp, maxLines = 1)
                 }
             }
         }

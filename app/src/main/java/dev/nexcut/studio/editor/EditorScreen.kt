@@ -72,10 +72,7 @@ internal fun EditorScreen(
             Box(preview.background(Color.Black), contentAlignment = Alignment.Center) {
                 if (rendered || Glyph.Video !in hidden) video()
                 if (!rendered && Glyph.Text !in hidden && edit.title.isNotBlank()) {
-                    Text(edit.title, Modifier.padding(horizontal = 36.dp).background(Color.Black.copy(.4f), RoundedCornerShape(4.dp))
-                        .padding(horizontal = 6.dp), textAlign = TextAlign.Center, color = Color.White,
-                        fontSize = 24.sp, lineHeight = 28.sp, fontWeight = FontWeight.Bold, maxLines = 4,
-                        overflow = TextOverflow.Ellipsis)
+                    TitlePreview(edit, position)
                 }
                 Box(Modifier.align(Alignment.TopStart).padding(8.dp)) { BadgeText("16:9") }
                 Box(Modifier.align(Alignment.TopEnd).sizeIn(minWidth = 54.dp, minHeight = 44.dp)

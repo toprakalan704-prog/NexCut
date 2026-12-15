@@ -13,7 +13,33 @@ import android.os.PowerManager
 import java.io.File
 import kotlin.math.roundToInt
 
-data class VideoMode(val width: Int, val height: Int, val mime: String, val bitrate: Int, val fps: Double, val expectAudio: Boolean) {
+/** What the export sheet needs to know about the source clip. */
+data class SourceProbe(val width: Int, val height: Int, val facts: SourceFacts, val hasAudio: Boolean) {
+    /** Output frame size for a target short side, keeping the source shape (even numbers for encoders). */
+    fun outputSize(size: Int): Pair<Int, Int> {
+        fun scaled(n: Int) = (n.toDouble() * size / minOf(width, height) / 2).roundToInt() * 2
+        return scaled(width) to scaled(height)
+    }
+}
+
+/** This device's video encoders, queried once. Used to enable or disable export options honestly. */
+object EncoderCaps {
+    private val encoders by lazy { MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.filter { it.isEncoder } }
+
+    fun supports(mime: String, width: Int, height: Int, fps: Double, bitrate: Int? = null): Boolean =
+        encoders.any { codec ->
+            mime in codec.supportedTypes && runCatching {
+                val caps = requireNotNull(codec.getCapabilitiesForType(mime).videoCapabilities)
+                (bitrate == null || caps.bitrateRange.contains(bitrate)) &&
+                    caps.areSizeAndRateSupported(maxOf(width, height), minOf(width, height), fps)
+            }.getOrDefault(false)
+        }
+
+    fun mime(hevc: Boolean) = if (hevc) "video/hevc" else "video/avc"
+}
+
+data class VideoMode(val width: Int, val height: Int, val mime: String, val bitrate: Int,
+                     val sourceFps: Double, val outputFps: Double, val expectAudio: Boolean) {
     fun verify(file: File, edit: Edit) {
         val reader = MediaExtractor()
         try {
@@ -42,10 +68,7 @@ data class VideoMode(val width: Int, val height: Int, val mime: String, val bitr
     }
 
     companion object {
-        fun inspect(context: Context, edit: Edit, size: Int, hevc: Boolean, quality: Int): VideoMode {
-            val memory = ActivityManager.MemoryInfo()
-            context.getSystemService(ActivityManager::class.java).getMemoryInfo(memory)
-            require(!memory.lowMemory)
+        fun probe(context: Context, edit: Edit): SourceProbe {
             val reader = MediaMetadataRetriever()
             try {
                 reader.setDataSource(context, edit.source.toUri())
@@ -59,32 +82,26 @@ data class VideoMode(val width: Int, val height: Int, val mime: String, val bitr
                 val frames = if (Build.VERSION.SDK_INT >= 28) value(MediaMetadataRetriever.METADATA_KEY_VIDEO_FRAME_COUNT) else 0
                 val fps = if (frames > 0) frames * 1000.0 / edit.duration else
                     reader.extractMetadata(MediaMetadataRetriever.METADATA_KEY_CAPTURE_FRAMERATE)?.toDoubleOrNull() ?: 30.0
-                require(fps > 0 && fps <= (if (size == 1080 || size == 1440) 120.5 else 60.5))
-                fun scaled(n: Int) = (n.toDouble() * size / minOf(x,y) / 2).roundToInt() * 2
-                val w = scaled(x)
-                val h = scaled(y)
-                val mime = if (hevc) "video/hevc" else "video/avc"
-                val rate = bitrate(size, quality)
-                require(StatFs(context.cacheDir.absolutePath).availableBytes > (rate + 192000L) * edit.length / 8000 + 67108864)
-                val supported = MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.any { codec ->
-                    codec.isEncoder && mime in codec.supportedTypes && runCatching {
-                        val caps = requireNotNull(codec.getCapabilitiesForType(mime).videoCapabilities)
-                        caps.bitrateRange.contains(rate) && caps.areSizeAndRateSupported(maxOf(w,h), minOf(w,h), fps)
-                    }.getOrDefault(false)
-                }
-                require(supported)
-                val expectAudio = edit.audio != null || reader.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO) == "yes"
-                return VideoMode(w,h,mime,rate,fps,expectAudio)
+                require(fps > 0 && fps <= 240.5)
+                val hasAudio = reader.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO) == "yes"
+                return SourceProbe(x, y, SourceFacts(minOf(x, y), fps), hasAudio)
             } finally { reader.release() }
         }
-        fun bitrate(size: Int, quality: Int): Int = when(size) {
-            480 -> listOf(2,3,4)
-            720 -> listOf(5,6,8)
-            1080 -> listOf(10,22,35)
-            1440 -> listOf(20,47,75)
-            2160 -> listOf(40,70,100)
-            else -> error("Invalid video size")
-        }[quality] * 1000000
+
+        fun inspect(context: Context, edit: Edit, settings: ExportSettings): VideoMode {
+            val memory = ActivityManager.MemoryInfo()
+            context.getSystemService(ActivityManager::class.java).getMemoryInfo(memory)
+            require(!memory.lowMemory)
+            val source = probe(context, edit)
+            val (w, h) = source.outputSize(settings.size)
+            val fps = ExportPlan.outputFps(settings, source.facts)
+            val mime = EncoderCaps.mime(settings.hevc)
+            val rate = ExportPlan.bitrate(settings.size, fps, settings.hevc, settings.quality)
+            require(StatFs(context.cacheDir.absolutePath).availableBytes > ExportPlan.estimateBytes(rate, edit.length) + 67108864)
+            require(EncoderCaps.supports(mime, w, h, fps, rate))
+            val expectAudio = edit.audio != null || source.hasAudio
+            return VideoMode(w, h, mime, rate, source.facts.fps, fps, expectAudio)
+        }
     }
 }
 
