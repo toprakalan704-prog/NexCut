@@ -6,6 +6,10 @@
      android:fullBackupContent="false" android:dataExtractionRules="@xml/extraction"
      android:icon="@mipmap/ic_launcher"
      android:theme="@android:style/Theme.Material.NoActionBar" android:usesCleartextTraffic="false">
+  <provider android:name="androidx.core.content.FileProvider"
+      android:authorities="${applicationId}.music" android:exported="false" android:grantUriPermissions="true">
+   <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/music_paths"/>
+  </provider>
   <activity android:name=".Studio" android:exported="true">
    <intent-filter>
     <action android:name="android.intent.action.MAIN"/>

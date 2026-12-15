@@ -23,7 +23,7 @@ private fun gainProcessor(percent: Int): AudioProcessor {
     }
 }
 
-fun Edit.composition(): Composition {
+fun Edit.composition(mode: VideoMode): Composition {
     val range = MediaItem.ClippingConfiguration.Builder()
         .setStartPositionMs(start).setEndPositionMs(end).build()
     val video = MediaItem.Builder().setUri(source).setClippingConfiguration(range).build()
@@ -33,6 +33,7 @@ fun Edit.composition(): Composition {
         caption.setSpan(ForegroundColorSpan(Color.WHITE),0,title.length,33)
         effects.add(OverlayEffect(listOf(TextOverlay.createStaticTextOverlay(caption))))
     }
+    effects.add(Presentation.createForWidthAndHeight(mode.width, mode.height, Presentation.LAYOUT_SCALE_TO_FIT))
     val clipAudio = if (videoGain == 100) emptyList() else listOf(gainProcessor(videoGain))
     val clip = EditedMediaItem.Builder(video).setEffects(Effects(clipAudio,effects)).build()
     val tracks = mutableListOf(EditedMediaItemSequence.Builder(clip).build())
@@ -49,9 +50,12 @@ fun Edit.composition(): Composition {
         .build()
 }
 
-class Render(context: Context, val output: File, done: (String?) -> Unit) {
+class Render(context: Context, val output: File, private val mode: VideoMode, done: (String?) -> Unit) {
     private val transformer = Transformer.Builder(context)
-        .setVideoMimeType(MimeTypes.VIDEO_H264).setAudioMimeType(MimeTypes.AUDIO_AAC)
+        .setEncoderFactory(DefaultEncoderFactory.Builder(context)
+            .setEnableFallback(false)
+            .setRequestedVideoEncoderSettings(VideoEncoderSettings.Builder().setBitrate(mode.bitrate).build()).build())
+        .setVideoMimeType(mode.mime).setAudioMimeType(MimeTypes.AUDIO_AAC)
         .addListener(object : Transformer.Listener {
             override fun onCompleted(composition: Composition, exportResult: ExportResult) = done(null)
             override fun onError(composition: Composition, exportResult: ExportResult, exportException: ExportException) {
@@ -60,7 +64,7 @@ class Render(context: Context, val output: File, done: (String?) -> Unit) {
             }
         }).build()
 
-    fun start(edit: Edit) = transformer.start(edit.composition(),output.absolutePath)
+    fun start(edit: Edit) = transformer.start(edit.composition(mode),output.absolutePath)
     fun progress(): Int? {
         val p = ProgressHolder()
         return if (transformer.getProgress(p) == Transformer.PROGRESS_STATE_AVAILABLE) p.progress else null

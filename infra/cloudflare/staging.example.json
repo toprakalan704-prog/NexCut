@@ -1,0 +1,31 @@
+{
+  "environment": "staging",
+  "enabled": false,
+  "dns": [
+    {
+      "name": "preview.example.invalid",
+      "type": "CNAME",
+      "content": "origin.example.invalid",
+      "proxied": true,
+      "ttl": 1
+    }
+  ],
+  "tls": "strict",
+  "cache": {
+    "allow": [
+      "/main.css",
+      "/mark.svg",
+      "/wave.svg"
+    ],
+    "bypass": [
+      "/auth/",
+      "/api/",
+      "/callback/",
+      "/updates/"
+    ],
+    "bypassWithAuthorization": true,
+    "bypassWithCookies": true
+  },
+  "workers": [],
+  "storage": []
+}

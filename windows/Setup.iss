@@ -21,8 +21,8 @@ AllowNoIcons=yes
 CloseApplications=no
 RestartApplications=no
 [Files]
-Source: "{#Stage}\NexCut.exe"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#Stage}\tools\*"; DestDir: "{app}\tools"; Flags: ignoreversion
-Source: "{#Stage}\notices\*"; DestDir: "{app}\notices"; Flags: ignoreversion
+Source: "{#Stage}\NexCut.exe"; DestDir: "{app}"; Flags: ignoreversion notimestamp
+Source: "{#Stage}\tools\*"; DestDir: "{app}\tools"; Flags: ignoreversion notimestamp
+Source: "{#Stage}\notices\*"; DestDir: "{app}\notices"; Flags: ignoreversion notimestamp
 [Icons]
 Name: "{autoprograms}\NexCut Studio Preview"; Filename: "{app}\NexCut.exe"

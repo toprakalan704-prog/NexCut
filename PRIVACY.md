@@ -2,7 +2,7 @@
 
 NexCut has no account, analytics SDK, advertising, cloud processing, AI worker or upload feature. The optional Media Hub makes network requests. Media stays on the selected disk. The app starts FFmpeg and FFprobe only for local jobs. Windows itself and any independently configured backup or sync software can process files. Select a non-synced folder for sensitive work.
 
-Projects contain absolute source paths, media metadata, titles and edit decisions. Treat them as private. The latest applied edit is stored under %LOCALAPPDATA%\NexCut\Studio\recovery.nexcut. Closing the app leaves recovery available. To erase it, close NexCut and delete that one file. The installer leaves user projects and recovery alone. A temporary proxy and worker files can remain after interruption. Startup removes recognized scratch files. For exports on a different drive, check export folders for orphan .nexcut-<id>.mp4 files after a crash. Check ownership before removal.
+Projects contain absolute source paths, media metadata, titles and edit decisions. Treat them as private. The latest applied edit is stored under %LOCALAPPDATA%\NexCut\Studio\recovery.nexcut. Closing the app leaves recovery available. To erase it, close NexCut and remove recovery.nexcut and the revision-*.nexcut files in the same folder. Up to eight revisions normally remain. The optional device test saves its most recent result, software build and driver versions locally in last-benchmark.json. Reset in the export window removes that file. The installer leaves user projects and recovery alone. A temporary proxy and worker files can remain after interruption. Startup removes recognized scratch files. For exports on a different drive, check export folders for orphan .nexcut-<id>.mp4 files after a crash. Check ownership before removal.
 No automatic external diagnostics. Review filenames and paths before sharing errors. Windows can cache extracted runtime components. Network isolation has not been verified with packet capture.
 
 Audio Lab stores mix settings and source references in the same local project. A temporary stereo WAV for the preview is read locally for waveform display. It is removed on close or during the next startup cache sweep. Temporary room coefficients and procedural overlays are created only for a render. Exports remain where you save them.
@@ -18,3 +18,11 @@ Since 0.4.1 a reader opened from Studio also exits if the editor process disappe
 ## Local processing in 0.4.3
 
 The editor starts a temporary worker with a minimal environment for local probes and renders. Inputs remain on disk. No remote processing or new tracking was introduced. The worker can still read accessible local files. Network isolation has not been independently established. No system DNS, proxy or filtering settings change.
+
+## Mobile project history
+
+Persistent edits autosave in app-private storage with up to five revisions per project. Local projects & recovery lists saved copies. Deleting a project removes its saved revisions, leaving source documents and exports intact. Persistent read grants may remain while another revision uses a document. Temporary provider access may expire. Choose a local destination because the Android system picker can also show remote providers.
+
+## Draft commitments for review
+
+You keep your rights in your content. NexCut claims no right to reuse, publish or train models on your local work. No account, preference sync or media backup is active in these builds. Future account or sync features require a separate notice for Google, Supabase and public web infrastructure, including provider logs, retention, deletion and age requirements. Any future media service would need explicit consent and processing permission limited to delivering the requested service.
