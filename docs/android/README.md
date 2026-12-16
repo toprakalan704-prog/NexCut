@@ -15,7 +15,7 @@ Only the JVM tests can run without an SDK. Expected debug output after a success
 
 Tap **Open video**. Press Play and drag on the ruler to seek. Edit changes trim points. Text and Audio expose the existing title, music and level controls. Fit, Fill, Speed and the layer eyes affect the monitor only. Export retains the original aspect, speed and layers. Tap the project name to rename, save or see the installed version. Back opens the local project library. Up to five revisions per project are retained. Named projects use v3 while unnamed edits continue to write v1/v2.
 
-**Add clip** saves the current project before replacing it with a new single-clip project. It does not append footage. Captions are unavailable. Export opens temporary controls for rendering a verified preview and saving a new MP4. Keep the application in front. Use local document providers for offline work.
+**Home** lists local projects. **New project** picks a video; the open edit is saved first. The editor's back arrow returns to Home, and Back on Home returns to the open edit. Each project card can open, show earlier versions, duplicate or delete. Split appends no footage: every clip comes from one source video. Captions are unavailable. Export opens temporary controls for rendering a verified preview and saving a new MP4. Keep the application in front. Use local document providers for offline work.
 
 ## Editor checks
 

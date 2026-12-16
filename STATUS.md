@@ -23,6 +23,21 @@ Built on `ani/rev2-stabilize` (826f11e, Mobile 0.2.0-alpha02-rev2). The uncommit
   - Clean `Build.ps1` with Inno Setup produced `NexCut-Setup-0.5.0-dev-x64.exe` (126 MB). `VerifyRelease.ps1` passed, including the check that no test methods ship.
   - Screenshots in `docs/renders/windows/`: before at 1440 px; after at 1024, 1440 and 1920 px, with a preview, and in the light theme with guides.
 
+## Completed and tested, second pass (same day)
+- **One brand symbol:** the N mark (owner decision). `design/icon/make_icon.py` generates the Android adaptive icon, the SVG tile and `windows/NexCut.ico`.
+- **NexCut Mobile 0.2.0-alpha03-rev3 (versionCode 10):**
+  - a new Home screen (project library with covers, an open-project marker, and open, earlier versions, duplicate and delete);
+  - the editor in brand colours, with Layers collapsed by default;
+  - two misleading controls removed: Captions "Soon" and "Add clip", which replaced the video.
+- **Contact email guard:** `site/scripts/build.mjs` refuses personal webmail addresses and never prints them. A public address can come from `NEXCUT_CONTACT_EMAIL`. The owner's local `release.config.json` edit stays uncommitted.
+- **Evidence:**
+  - `verify.ps1` passed in a clean worktree: core and app unit tests, render tests, lint for debug and release, debug and release builds, bundle, and the permission allow-list (INTERNET only).
+  - Renders are in `docs/renders/` (`home*.png`, `editor*.png`), with the earlier versions in `docs/renders/android/before-*`.
+- **Gaps:** no physical-device test; the render tests use Robolectric, not a real phone.
+
+## Live-site privacy issue found 16 December
+The production deployment at nexcutstudio.vercel.app came from a local folder deploy on 15 December, not from Git, and it publishes the owner's personal address on its public pages. Fixing it needs the owner's approval for a production change.
+
 ## Not changed on purpose
 - Snapping, free clip positioning, keyframes and extra video tracks: the engine renders one sequential track, so these controls were left out rather than faked.
 - Audio Lab, Export, Media Hub, Review and Account dialogs keep their older styling. Next step: move them onto the App.xaml tokens.
@@ -33,8 +48,8 @@ Built on `ani/rev2-stabilize` (826f11e, Mobile 0.2.0-alpha02-rev2). The uncommit
 - Physical-device testing for Android.
 
 ## Decisions for the owner
-1. One brand symbol for both apps: the N mark (Studio now) or gold scissors (Android rev2 icon).
-2. `site/release.config.json` now contains a personal Gmail address as the public contact. It will appear on the privacy, terms and delete-account pages once deployed. Consider a dedicated address.
+1. Decided: the N mark for both apps.
+2. Decided: keep the personal address private. A public project contact address is still needed before release.
 3. Whether to merge `ani/rev2-stabilize` and this branch into PR toprakalan704-prog/NexCut#1, or open a separate PR.
 
 ## Files changed

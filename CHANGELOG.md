@@ -1,3 +1,21 @@
+# NexCut Mobile 0.2.0-alpha03-rev3 · test build, not released
+
+- versionCode 10, installs over 0.2.0-alpha02-rev2 when signed with the same key.
+- Launcher icon is the N mark (gold and purple), the same symbol as NexCut Studio.
+- New Home screen:
+  - New project button, and local project cards with a cover frame, duration, last saved, and clip and version counts;
+  - a menu on each card: open, earlier versions, duplicate, delete;
+  - the open project is outlined in gold, and Back from Home returns to it;
+  - the editor's back arrow now goes to Home instead of opening the projects dialog.
+- Editor:
+  - colours now follow the brand: gold Export, gold selected clip and playhead, cyan music waveform, purple title lane;
+  - Layers is collapsed by default, so the timeline sits higher;
+  - the tool bar reads Trim, Text, Audio, Speed, Fit.
+- Removed two controls that did not do what they said:
+  - the disabled Captions "Soon" tool;
+  - "Add clip", which replaced the whole video. Use New project on Home.
+- No device testing yet.
+
 # NexCut Studio 0.5.0-dev · Rev 3 workspace · not released
 
 - New workspace layout:

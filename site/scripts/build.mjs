@@ -7,6 +7,10 @@
 //   NEXCUT_SUPABASE_URL                https://<ref>.supabase.co   (enables /delete-account)
 //   NEXCUT_SUPABASE_PUBLISHABLE_KEY    publishable / anon key only. Never the service role key.
 //   GITHUB_TOKEN                       raises the GitHub API rate limit during builds
+//   NEXCUT_CONTACT_EMAIL               public contact address; overrides contactEmail in release.config.json
+//
+// The contact address is printed on /privacy, /terms and /delete-account. The build refuses personal
+// webmail addresses (Gmail, Outlook, iCloud and similar) so a private mailbox is never published.
 //
 // Release details come from the GitHub API at build time. If that fails, the last good
 // copy in release.fallback.json is used and the page says the details may be out of date.
@@ -164,12 +168,22 @@ function atobSafe(key) {
   try { return Buffer.from(key.split(".")[1] || "", "base64").toString("utf8"); } catch { return ""; }
 }
 
+function publicContact() {
+  const address = (process.env.NEXCUT_CONTACT_EMAIL || config.contactEmail || "").trim();
+  if (!/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(address)) throw new Error("Set a valid public contact email.");
+  const personal = /@(gmail|googlemail|outlook|hotmail|live|msn|yahoo|ymail|icloud|me|mac|proton|protonmail|pm|yandex|aol|gmx|mail)\.[a-z.]+$/i;
+  // Never echo the address: build logs can be public.
+  if (personal.test(address)) throw new Error("The contact email is a personal mailbox and would be published on " +
+    "/privacy, /terms and /delete-account. Use a project address, for example via NEXCUT_CONTACT_EMAIL.");
+  return address;
+}
+
 const release = await loadRelease();
 const year = new Date().getUTCFullYear();
 const vars = {
   ...releaseVars(release),
   "site": config.site,
-  "contact": config.contactEmail,
+  "contact": publicContact(),
   "policies-updated": config.policiesUpdated,
   "year": String(Math.max(year, 2026)),
   "account.configured": Boolean(supabaseUrl && supabaseKey),
