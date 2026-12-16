@@ -14,6 +14,14 @@ class PreviewMixTest {
         assertEquals(5000L, mix.start)
         assertEquals(17000L, mix.end)
     }
+    @Test fun splitClipsReachThePreview() {
+        val split = requireNotNull(edit.split(0, 4000))
+        val mix = split.previewMix(null)
+        assertEquals(5000L, mix.start); assertEquals(9000L, mix.end)
+        assertEquals(listOf(Clip(9000, 17000)), mix.extra)
+        assertNotEquals(edit.previewMix(null), mix)
+        assertTrue(split.previewMix("file:///render.mp4").extra.isEmpty())
+    }
     @Test fun loopsAndSeeksFromTrimmedStart() {
         val mix = edit.previewMix(null)
         assertEquals(0L, mix.correction(0, 600, 3000, true))

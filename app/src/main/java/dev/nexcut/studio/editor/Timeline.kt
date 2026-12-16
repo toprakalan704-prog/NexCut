@@ -100,13 +100,29 @@ internal fun Timeline(edit: Edit, position: () -> Long, seek: (Long) -> Unit,
                     Text(edit.title, Modifier.padding(start = 6.dp), color = Background,
                         fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                Row(Modifier.fillMaxWidth().height(36.dp).clip(shape).background(SurfaceColor)
-                    .border(1.dp, Primary.copy(.65f), shape).padding(3.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Mark(Glyph.Video, 18)
-                    Spacer(Modifier.width(5.dp))
-                    if (frames.isEmpty()) Text("Video", fontSize = 12.sp)
-                    frames.forEach { Image(it.asImageBitmap(), null, Modifier.weight(1f).fillMaxHeight(), contentScale = ContentScale.Crop) }
+                Box(Modifier.fillMaxWidth().height(36.dp)) {
+                    Row(Modifier.fillMaxSize().clip(shape).background(SurfaceColor)
+                        .border(1.dp, Primary.copy(.65f), shape).padding(3.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Mark(Glyph.Video, 18)
+                        Spacer(Modifier.width(5.dp))
+                        if (frames.isEmpty()) Text("Video", fontSize = 12.sp)
+                        frames.forEach { Image(it.asImageBitmap(), null, Modifier.weight(1f).fillMaxHeight(), contentScale = ContentScale.Crop) }
+                    }
+                    // Cuts between clips, and an outline on the clip under the playhead (the one Split and Trim act on).
+                    if (edit.extraClips.isNotEmpty()) Canvas(Modifier.matchParentSize()
+                        .semantics { contentDescription = "${edit.clips.size} clips" }) {
+                        val selected = edit.clipAt(position())
+                        val from = edit.clipStart(selected).toFloat() / length * size.width
+                        val to = (edit.clipStart(selected) + edit.clips[selected].length).toFloat() / length * size.width
+                        drawRect(Lavender, Offset(from, 0f), androidx.compose.ui.geometry.Size(to - from, size.height),
+                            style = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx()))
+                        edit.cuts.forEach { cut ->
+                            val x = cut.toFloat() / length * size.width
+                            drawLine(Background, Offset(x, 0f), Offset(x, size.height), 4.dp.toPx())
+                            drawLine(Ink, Offset(x, 0f), Offset(x, size.height), 1.5.dp.toPx())
+                        }
+                    }
                 }
                 if (edit.audio != null) {
                     Spacer(Modifier.height(3.dp))

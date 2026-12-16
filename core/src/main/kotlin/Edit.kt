@@ -12,6 +12,18 @@ val fadeChoices = listOf(0, 1500, 3000)
 /** Title colors offered in the Text panel (ARGB). */
 val titleColors = listOf(0xFFFFFFFF, 0xFFB79CFF, 0xFF5AA9FF, 0xFFFF6FB1, 0xFF6EE7A8, 0xFFFFC14D).map { it.toInt() }
 
+/** Most clips one edit may hold; matches the Windows editor. */
+const val MAX_CLIPS = 48
+
+/** Shortest piece a split may leave on either side, in milliseconds. */
+const val MIN_CLIP_MS = 100L
+
+/** One piece of the source video, [start, end) in source milliseconds. */
+data class Clip(val start: Long, val end: Long) {
+    init { require(start >= 0 && end > start) }
+    val length: Long get() = end - start
+}
+
 data class Edit(
     val source: String, val duration: Long, val start: Long = 0,
     val end: Long = duration, val title: String = "", val audio: String? = null,
@@ -21,7 +33,9 @@ data class Edit(
     /** 3 × 3 grid, 0 = top left … 4 = center … 8 = bottom right. */
     val titlePosition: Int = 4,
     val titleStyle: TitleStyle = TitleStyle.Classic,
-    val titleAnimation: TitleAnimation = TitleAnimation.None
+    val titleAnimation: TitleAnimation = TitleAnimation.None,
+    /** Clips after the first one (split results). The first clip is [start, end]. */
+    val extraClips: List<Clip> = emptyList()
 ) {
     init {
         require(source.startsWith("content://") && audio?.startsWith("content://") != false)
@@ -30,8 +44,12 @@ data class Edit(
         require(title.length <= 120)
         require(videoGain in 0..100 && audioGain in 0..100)
         require(fadeMs in fadeChoices && titlePosition in 0..8 && titleColor in titleColors)
+        require(extraClips.size < MAX_CLIPS && extraClips.all { it.end <= duration })
     }
-    val length get() = end - start
+    /** Every clip on the timeline, in order. All clips cut from [source]. */
+    val clips: List<Clip> get() = listOf(Clip(start, end)) + extraClips
+    /** Timeline length: the sum of all clip lengths. */
+    val length: Long get() = (end - start) + extraClips.sumOf { it.length }
 
     private val usesV4 get() = fadeMs != 0 || autoLevel || titleColor != titleColors[0] || titlePosition != 4 ||
         titleStyle != TitleStyle.Classic || titleAnimation != TitleAnimation.None
@@ -42,27 +60,37 @@ data class Edit(
     /** Older formats are kept whenever the new fields are unused, so earlier builds can still open the draft. */
     fun encode() = buildList {
         val customLevels = projectName.isNotEmpty() || videoGain != 100 || audioGain != 35
-        add(if (usesV4) "4" else if (projectName.isNotEmpty()) "3" else if (customLevels) "2" else "1")
+        add(if (extraClips.isNotEmpty()) "5" else if (usesV4) "4" else if (projectName.isNotEmpty()) "3" else if (customLevels) "2" else "1")
         addAll(listOf(source, duration.toString(), start.toString(), end.toString(), title, audio.orEmpty()))
-        if (customLevels || usesV4) addAll(listOf(videoGain.toString(), audioGain.toString()))
-        if (projectName.isNotEmpty() || usesV4) add(projectName)
-        if (usesV4) addAll(listOf(fadeMs.toString(), if (autoLevel) "1" else "0", titleColor.toString(),
+        val v4 = usesV4 || extraClips.isNotEmpty()
+        if (customLevels || v4) addAll(listOf(videoGain.toString(), audioGain.toString()))
+        if (projectName.isNotEmpty() || v4) add(projectName)
+        if (v4) addAll(listOf(fadeMs.toString(), if (autoLevel) "1" else "0", titleColor.toString(),
             titlePosition.toString(), titleStyle.name, titleAnimation.name))
+        if (extraClips.isNotEmpty()) add(extraClips.joinToString(",") { "${it.start}-${it.end}" })
     }.joinToString("\n") { it.replace("%","%25").replace("\n","%0A") }
 
     companion object {
         fun decode(raw: String): Edit {
             val p = raw.split('\n').map { it.replace("%0A","\n").replace("%25","%") }
             require((p.size == 7 && p[0] == "1") || (p.size == 9 && p[0] == "2") ||
-                (p.size == 10 && p[0] == "3") || (p.size == 16 && p[0] == "4"))
+                (p.size == 10 && p[0] == "3") || (p.size == 16 && p[0] == "4") ||
+                (p.size == 17 && p[0] == "5"))
             val vGain = if (p.size >= 9) p[7].toInt() else 100
             val aGain = if (p.size >= 9) p[8].toInt() else 35
             val base = Edit(p[1],p[2].toLong(),p[3].toLong(),p[4].toLong(),p[5],p[6].ifEmpty { null },vGain,aGain,p.getOrElse(9) { "" })
-            if (p[0] != "4") return base
+            if (p.size < 16) return base
             require(p[11] == "0" || p[11] == "1")
-            return base.copy(fadeMs = p[10].toInt(), autoLevel = p[11] == "1", titleColor = p[12].toInt(),
+            val styled = base.copy(fadeMs = p[10].toInt(), autoLevel = p[11] == "1", titleColor = p[12].toInt(),
                 titlePosition = p[13].toInt(), titleStyle = TitleStyle.valueOf(p[14]),
                 titleAnimation = TitleAnimation.valueOf(p[15]))
+            if (p[0] == "4") return styled
+            val extra = p[16].split(',').map { part ->
+                val bounds = part.split('-')
+                require(bounds.size == 2)
+                Clip(bounds[0].toLong(), bounds[1].toLong())
+            }
+            return styled.copy(extraClips = extra)
         }
     }
 }

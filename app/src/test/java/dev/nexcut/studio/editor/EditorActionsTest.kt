@@ -31,4 +31,14 @@ class EditorActionsTest {
         a.settings(); a.scrubStart(); a.scrub(10); a.scrubEnd(20); a.seek(30)
         assertEquals(listOf("settings", "start", "scrub 10", "end 20", "seek 30"), events)
     }
+
+    @Test fun redoAndSplitDefaultToNothingAndStaySeparateFromUndo() {
+        val events = mutableListOf<String>()
+        val plain = EditorActions({}, {}, { events += "undo" }, {}, {}, {}, {}, {}, {}, {}, {})
+        plain.redo(); plain.split()
+        assertTrue(events.isEmpty())
+        val wired = plain.copy(redo = { events += "redo" }, split = { events += "split" })
+        wired.undo(); wired.redo(); wired.split()
+        assertEquals(listOf("undo", "redo", "split"), events)
+    }
 }

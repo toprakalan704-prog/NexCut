@@ -40,13 +40,16 @@ class EditorRenderTest {
     @Test @Config(qualifiers = "w360dp-h720dp-hdpi") fun compact() = render("editor-compact", 1f)
     @Test @Config(qualifiers = "w360dp-h720dp-hdpi") fun large() = render("editor-large", 2f)
     @Test @Config(qualifiers = "w360dp-h640dp-hdpi") fun empty() = render("editor-empty", 1f, true)
+    // Split clips: cut marks on the timeline, Split in the transport row and an active Redo next to Undo.
+    @Test @Config(qualifiers = "w360dp-h720dp-hdpi") fun split() = render("editor-split", 1f, clips = true)
 
-    private fun render(name: String, fontScale: Float, empty: Boolean = false) {
+    private fun render(name: String, fontScale: Float, empty: Boolean = false, clips: Boolean = false) {
         val controller = Robolectric.buildActivity(ComponentActivity::class.java).setup()
         val activity = controller.get()
         // Neutral generated fixture and synthetic peaks exist only in this test source set.
         val bitmap = requireNotNull(javaClass.getResourceAsStream("/fixture.jpg")).use { BitmapFactory.decodeStream(it) }
-        val edit = Edit("content://fixture",268000,title="Into the spiral", audio="content://track")
+        val whole = Edit("content://fixture",268000,title="Into the spiral", audio="content://track")
+        val edit = if (!clips) whole else requireNotNull(requireNotNull(whole.split(0, 30000)).split(1, 90000))
         val random = Random(11)
         val wave = Wave(FloatArray(2048) { random.nextFloat() }, edit.length)
         val actions = EditorActions({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
@@ -55,7 +58,7 @@ class EditorRenderTest {
                 NexCutTheme {
                     EditorScreen(if (empty) null else edit, if (empty) "NexCut Mobile" else "Nightfall",
                         if (empty) "Projects" else "Saved · just now", !empty, true, false, 1f, false,
-                        { 42000L }, emptySet(), List(12) { bitmap }, wave, actions) {
+                        { 42000L }, emptySet(), List(12) { bitmap }, wave, actions, canRedo = clips) {
                         Image(bitmap.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                     }
                 }

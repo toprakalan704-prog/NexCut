@@ -7,6 +7,7 @@ import android.os.Build
 import androidx.core.net.toUri
 import androidx.core.graphics.scale
 import dev.nexcut.studio.Edit
+import dev.nexcut.studio.sourceTime
 import kotlinx.coroutines.*
 import java.nio.ByteOrder
 import kotlin.math.abs
@@ -17,7 +18,7 @@ internal suspend fun filmstrip(context: Context, edit: Edit): List<Bitmap> = wit
         reader.setDataSource(context, edit.source.toUri())
         (0 until 12).mapNotNull { i ->
             ensureActive()
-            val us = (edit.start + edit.length * i / 12) * 1000
+            val us = edit.sourceTime(edit.length * i / 12) * 1000
             if (Build.VERSION.SDK_INT >= 27) reader.getScaledFrameAtTime(us,
                 MediaMetadataRetriever.OPTION_CLOSEST_SYNC, 144, 82)
             else reader.getFrameAtTime(us, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)?.let { frame ->

@@ -22,11 +22,12 @@ import dev.nexcut.studio.ui.theme.*
 @Composable
 internal fun QuickControls(tool: Glyph, edit: Edit, change: (Edit) -> Unit, music: () -> Unit,
                           speed: Float, updateSpeed: (Float) -> Unit, fill: Boolean, fit: () -> Unit,
-                          done: () -> Unit) {
+                          clip: Int = 0, done: () -> Unit) {
+    val trimmed = clip.coerceIn(0, edit.clips.lastIndex)
     Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(when(tool) {
-                Glyph.Edit -> "Trim video"
+                Glyph.Edit -> if (edit.clips.size > 1) "Trim clip ${trimmed + 1} of ${edit.clips.size}" else "Trim video"
                 Glyph.Speed -> "Playback speed"
                 Glyph.Ratio -> "Preview size"
                 Glyph.Text -> "Text"
@@ -37,14 +38,16 @@ internal fun QuickControls(tool: Glyph, edit: Edit, change: (Edit) -> Unit, musi
         }
         when (tool) {
             Glyph.Edit -> {
-                var range by remember(edit) { mutableStateOf(edit.start.toFloat()..edit.end.toFloat()) }
+                val part = edit.clips[trimmed]
+                var range by remember(edit, trimmed) { mutableStateOf(part.start.toFloat()..part.end.toFloat()) }
                 Text("${clockTime(range.start.toLong())} – ${clockTime(range.endInclusive.toLong())}")
                 RangeSlider(range, { range = it }, valueRange = 0f..edit.duration.toFloat(),
                     onValueChangeFinished = {
                         val a = range.start.toLong()
                         val b = range.endInclusive.toLong().coerceAtMost(edit.duration)
-                        if (b > a) change(edit.copy(start = a, end = b))
-                        else range = edit.start.toFloat()..edit.end.toFloat()
+                        val next = edit.trimClip(trimmed, a, b)
+                        if (next != null) change(next)
+                        else range = part.start.toFloat()..part.end.toFloat()
                     })
             }
             Glyph.Text -> TextPanel(edit, change)

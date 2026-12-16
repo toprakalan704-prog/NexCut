@@ -49,7 +49,9 @@ enum class Glyph(val path: String, val solid: Boolean = false) {
     Plus("M5 12H19 M12 5V19"), Minus("M5 12H19"), Check("M4 12L9 17L20 6"),
     More("M4 10.5H7V13.5H4Z M10.5 10.5H13.5V13.5H10.5Z M17 10.5H20V13.5H17Z", true),
     Close("M6 6L18 18 M18 6L6 18"),
-    Star("M12 3L14.6 8.9L21 9.5L16.2 13.7L17.6 20L12 16.7L6.4 20L7.8 13.7L3 9.5L9.4 8.9Z")
+    Star("M12 3L14.6 8.9L21 9.5L16.2 13.7L17.6 20L12 16.7L6.4 20L7.8 13.7L3 9.5L9.4 8.9Z"),
+    Redo("M15 5L20 10L15 15 M20 10H9C1 10 1 20 9 20H14"),
+    Split("M12 2V22 M9 6H3V18H9 M15 6H21V18H15")
 }
 
 @Composable

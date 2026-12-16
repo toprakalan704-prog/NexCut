@@ -71,11 +71,13 @@ internal fun EditorScreen(activity: ComponentActivity) {
         var hidden by remember(projectId) { mutableStateOf(emptySet<Glyph>()) }
         val history = state.history
         var canUndo by remember { mutableStateOf(history.available) }
+        var canRedo by remember { mutableStateOf(history.canRedo) }
         var savedAt by rememberSaveable { mutableLongStateOf(0L) }
         var dirty by rememberSaveable { mutableStateOf(false) }
         fun resetHistory() {
             history.clear()
             canUndo = false
+            canRedo = false
             hidden = emptySet()
             selected = null
             savedAt = 0L
@@ -86,6 +88,7 @@ internal fun EditorScreen(activity: ComponentActivity) {
             if (value.audio == null) hidden = hidden - Glyph.Audio
             if (value.title.isBlank()) hidden = hidden - Glyph.Text
             canUndo = history.available
+            canRedo = history.canRedo
             dirty = true
             state.clearPreview()
             state.edit = value
@@ -314,7 +317,7 @@ internal fun EditorScreen(activity: ComponentActivity) {
             }
         }
         LaunchedEffect(speed) { player.setPlaybackSpeed(speed) }
-        val frames by produceState<List<android.graphics.Bitmap>>(emptyList(), e?.source, e?.start, e?.end) {
+        val frames by produceState<List<android.graphics.Bitmap>>(emptyList(), e?.source, e?.clips) {
             value = emptyList()
             if (e != null) try { value = filmstrip(activity.applicationContext, e) }
             catch (cancelled: CancellationException) { throw cancelled }
@@ -345,7 +348,15 @@ internal fun EditorScreen(activity: ComponentActivity) {
         val actions = EditorActions(
             projects = ::showProjects,
             info = { if (enabled) info = true },
-            undo = { history.undo()?.let { change(it, record = false) } },
+            undo = { state.edit?.let { now -> history.undo(now)?.let { change(it, record = false) } } },
+            redo = { state.edit?.let { now -> history.redo(now)?.let { change(it, record = false) } } },
+            split = {
+                val now = state.edit
+                if (enabled && now != null && state.preview == null) {
+                    val at = clock.longValue
+                    now.split(now.clipAt(at), at)?.let { change(it) }
+                }
+            },
             export = { live.pause(); selected = null; exporting = true },
             add = { if (e == null) video.launch(arrayOf("video/*")) else confirmReplace = true },
             play = {
@@ -391,11 +402,13 @@ internal fun EditorScreen(activity: ComponentActivity) {
             else -> null
         }
         val tool = selected
+        val trimClip = remember(tool) { e?.clipAt(clock.longValue) ?: 0 }
         EditorScreen(e, projectName, saveLabel, canUndo, enabled, playing, speed, fill, position,
             hidden, frames, wave, actions, state.preview != null, notice, selected ?: Glyph.Edit,
+            canRedo = canRedo,
             panel = if (tool != null && e != null) {{
                 QuickControls(tool, e, { change(it) }, { music.launch(arrayOf("audio/*")) },
-                    speed, { speed = it }, fill, actions.fit) { selected = null }
+                    speed, { speed = it }, fill, actions.fit, trimClip) { selected = null }
             }} else null,
             banner = update?.let { available -> {
                 UpdateBanner(available, open = {

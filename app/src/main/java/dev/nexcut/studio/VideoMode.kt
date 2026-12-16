@@ -41,6 +41,7 @@ object EncoderCaps {
 data class VideoMode(val width: Int, val height: Int, val mime: String, val bitrate: Int,
                      val sourceFps: Double, val outputFps: Double, val expectAudio: Boolean) {
     fun verify(file: File, edit: Edit) {
+        val tolerance = 250 + 50L * edit.extraClips.size
         val reader = MediaExtractor()
         try {
             reader.setDataSource(file.absolutePath)
@@ -50,12 +51,12 @@ data class VideoMode(val width: Int, val height: Int, val mime: String, val bitr
             val h = video.getInteger(MediaFormat.KEY_HEIGHT)
             val rotation = if (video.containsKey(MediaFormat.KEY_ROTATION)) video.getInteger(MediaFormat.KEY_ROTATION) else 0
             require(if (rotation % 180 == 0) w == width && h == height else w == height && h == width)
-            require(kotlin.math.abs(video.getLong(MediaFormat.KEY_DURATION) / 1000 - edit.length) < 250)
+            require(kotlin.math.abs(video.getLong(MediaFormat.KEY_DURATION) / 1000 - edit.length) < tolerance)
             val audio = tracks.filter { it.getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true }
             if (expectAudio) require(audio.isNotEmpty())
             audio.forEach {
                 require(it.getString(MediaFormat.KEY_MIME) == "audio/mp4a-latm")
-                require(kotlin.math.abs(it.getLong(MediaFormat.KEY_DURATION) / 1000 - edit.length) < 250)
+                require(kotlin.math.abs(it.getLong(MediaFormat.KEY_DURATION) / 1000 - edit.length) < tolerance)
             }
             reader.selectTrack(tracks.indexOf(video))
             require(reader.sampleTime in 0..250000)

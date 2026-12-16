@@ -11,9 +11,10 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.SeekParameters
+import androidx.media3.exoplayer.source.ConcatenatingMediaSource2
 import java.io.File
 
-internal class LivePreview(context: Context, private val report: (String?) -> Unit) {
+internal class LivePreview(private val context: Context, private val report: (String?) -> Unit) {
     private val mediaAttributes = AudioAttributes.Builder()
         .setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build()
     // Only the video player handles audio focus; the music player follows it.
@@ -81,7 +82,7 @@ internal class LivePreview(context: Context, private val report: (String?) -> Un
             report(null)
             return
         }
-        val changedVideo = old?.uri != next.uri || old.start != next.start || old.end != next.end
+        val changedVideo = old?.uri != next.uri || old.start != next.start || old.end != next.end || old.extra != next.extra
         if (changedMusic || old?.uri != next.uri) report(null)
         if (changedMusic) {
             song.pause()
@@ -95,12 +96,26 @@ internal class LivePreview(context: Context, private val report: (String?) -> Un
         song.volume = if (this.rendered && !scrubbing) 0f else musicVolume
         if (changedVideo) {
             pause()
+            // Same video with new cuts (split, trim, undo, redo): stay at the playhead.
+            val keep = if (old?.uri == next.uri) video.currentPosition.coerceAtLeast(0) else 0L
             val item = MediaItem.Builder().setUri(next.uri)
             val end = next.end
             if (end != null) item.setClippingConfiguration(
                 MediaItem.ClippingConfiguration.Builder()
                     .setStartPositionMs(next.start).setEndPositionMs(end).build())
-            video.setMediaItem(item.build())
+            if (next.extra.isEmpty() || end == null) video.setMediaItem(item.build(), keep.coerceAtMost(
+                ((end ?: Long.MAX_VALUE) - next.start - 1).coerceAtLeast(0)))
+            else {
+                // One window for all clips, so positions, seeking and music sync use timeline time.
+                val clips = listOf(Clip(next.start, end)) + next.extra
+                val source = ConcatenatingMediaSource2.Builder().useDefaultMediaSourceFactory(context)
+                clips.forEach { clip ->
+                    source.add(MediaItem.Builder().setUri(next.uri).setClippingConfiguration(
+                        MediaItem.ClippingConfiguration.Builder()
+                            .setStartPositionMs(clip.start).setEndPositionMs(clip.end).build()).build(), clip.length)
+                }
+                video.setMediaSource(source.build(), keep.coerceAtMost(clips.sumOf { it.length } - 1))
+            }
             video.prepare()
         }
         if (changedVideo || changedMusic) sync(true)
