@@ -1,3 +1,27 @@
+# 16 December 2026 · UI/UX reference pass (branch claude/rev3-foundation)
+
+Brief: `Claude_Opus_5.5_Prompt.md` with the owner's reference pack (6 Alight Motion and 6 CapCut tablet captures, used as inspiration only). Full audit, capability matrix, backlog and Stage 2 proposals: [docs/UX_AUDIT.md](docs/UX_AUDIT.md).
+
+## Implemented and tested (NexCut Mobile 0.2.0-alpha03-rev4, versionCode 11)
+- **Bug fixed:** on a phone turned sideways the timeline could not be reached. The landscape layout now puts the preview on the left and the timeline or open tool on the right.
+- **Landscape tablet:** tools open beside the preview; the timeline stays visible.
+- **Rotation:** the playhead position is kept (edits and undo were already kept).
+- **Settings:** privacy and network statement, measured storage with a guarded Clear temporary files, help, version and open-source licences.
+- **Home:** two project cards per row on landscape tablets.
+
+## Evidence
+- Android:
+  - `:core:test :app:testDebugUnitTest`: 82 tests, 0 failures. New: `EditorLayoutTest`, `StorageTest`, `NoticesTest`.
+  - Renders: before images are in `docs/renders/android/before-*.png`, after images in `docs/renders/*.png`. Portrait renders are unchanged.
+  - `verify.ps1` in a clean worktree: see the result line below.
+- Windows (Studio code unchanged): `windows/Test.ps1` in a fresh folder exited 0 with 128 PASS lines; A/V offsets −20 to +30 ms.
+
+## Not done or not verified
+- No physical phone or tablet. The new layouts are verified in Robolectric renders only; device checklist in `docs/android/README.md`.
+- TalkBack, stylus, keyboard and mouse were not exercised. No Settings render (the account object would restore a session during the test).
+- Android export has no 1440p tier yet (backlog P1). Export pipeline unchanged and not re-validated on hardware.
+- Windows was not changed in this pass: about box, licences and storage figures are backlog P1.
+
 # 16 December 2026 · Rev 3 foundation (branch claude/rev3-foundation)
 
 Built on `ani/rev2-stabilize` (826f11e, Mobile 0.2.0-alpha02-rev2). The uncommitted website contact-email change was preserved. Feature freeze respected: no sign-in, cloud, Supabase or Cloudflare work.

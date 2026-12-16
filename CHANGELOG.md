@@ -1,3 +1,18 @@
+# NexCut Mobile 0.2.0-alpha03-rev4 · test build, not released
+
+- versionCode 11, installs over rev3.
+- Adaptive editor:
+  - phones turned sideways now show the timeline (it was unreachable): preview on the left, timeline or the open tool on the right;
+  - landscape tablets open tools beside the preview, so the timeline stays visible while editing text, audio or speed;
+  - portrait layout unchanged.
+- Rotating keeps the playhead position (edits and undo history were already kept).
+- Settings reorganised:
+  - Privacy & network says when the app goes online and holds the update switch;
+  - Projects & storage shows the space used, measured on the device, with Clear temporary files. Clearing removes leftover export renders only, keeps a render waiting for review, and is refused while an export runs;
+  - Help explains the existing tools;
+  - About shows the version and the open-source licences of the bundled libraries.
+- Home lists projects two per row on landscape tablets.
+
 # NexCut Mobile 0.2.0-alpha03-rev3 · test build, not released
 
 - versionCode 10, installs over 0.2.0-alpha02-rev2 when signed with the same key.
