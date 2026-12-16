@@ -14,13 +14,15 @@ data class Update(val version: String, val page: String)
 
 /**
  * Optional, at most once a day: asks GitHub for the latest public release.
+ * Off until the user switches it on in Settings, so a fresh install makes no request.
  * Sends no identifiers. Any failure (offline, rate limit, bad data) is silent.
+ * [fetcher] replaces the GitHub request in tests.
  */
-class UpdateCheck(context: Context) {
+class UpdateCheck(context: Context, private val fetcher: ((String) -> Update?)? = null) {
     private val prefs = context.applicationContext.getSharedPreferences("updates", Context.MODE_PRIVATE)
 
     var enabled: Boolean
-        get() = prefs.getBoolean("enabled", true)
+        get() = prefs.getBoolean("enabled", DEFAULT_ENABLED)
         set(value) { prefs.edit { putBoolean("enabled", value) } }
 
     /** Returns a newer release, from today's cached answer when possible. */
@@ -29,7 +31,7 @@ class UpdateCheck(context: Context) {
         if (!enabled || !Regex("""[\w.-]+/[\w.-]+""").matches(repo)) return null
         val last = prefs.getLong("checkedAt", 0L)
         if (now - last in 0 until DAY) return cached()
-        val found = withContext(Dispatchers.IO) { runCatching { fetch(repo) }.getOrNull() } ?: return cached()
+        val found = withContext(Dispatchers.IO) { runCatching { (fetcher ?: ::fetch)(repo) }.getOrNull() } ?: return cached()
         prefs.edit { putLong("checkedAt", now).putString("version", found.version).putString("page", found.page) }
         return cached()
     }
@@ -64,5 +66,9 @@ class UpdateCheck(context: Context) {
         } finally { connection.disconnect() }
     }
 
-    private companion object { const val DAY = 24L * 60 * 60 * 1000 }
+    companion object {
+        /** Off by default until the public releases repository exists. */
+        const val DEFAULT_ENABLED = false
+        private const val DAY = 24L * 60 * 60 * 1000
+    }
 }

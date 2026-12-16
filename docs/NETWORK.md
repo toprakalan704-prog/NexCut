@@ -10,7 +10,7 @@ The manifest requests `android.permission.INTERNET` only. `verify.ps1` fails the
 
 | # | When | Request | Sent | Stored |
 |---|---|---|---|---|
-| A1 | App start, at most once per 24 h, only if Settings → *Check for updates* is on (default on) | `GET https://api.github.com/repos/<releasesRepo>/releases/latest` | IP address and `User-Agent: NexCut-update-check` (GitHub sees these). No identifiers. | Version + release page URL in app-private prefs |
+| A1 | App start, at most once per 24 h, only if Settings → *Check for updates* is on (default **off** since 0.2.0-alpha02-rev2; a fresh install makes no request) | `GET https://api.github.com/repos/<releasesRepo>/releases/latest` | IP address and `User-Agent: NexCut-update-check` (GitHub sees these). No identifiers. | Version + release page URL in app-private prefs |
 | A2 | User taps **Sign in with Google** | Google Credential Manager / Google Play services account picker | Handled on-device by Google Play services, which contacts Google to issue an ID token for the NexCut Web client ID | Nothing by NexCut |
 | A3 | Right after A2 | `POST https://<ref>.supabase.co/auth/v1/token?grant_type=id_token` | Google ID token + nonce, publishable key | Supabase session (access + refresh token) in app-private storage (no backup: `allowBackup=false`) |
 | A4 | While signed in, when Settings is opened and the session needs refreshing | `POST /auth/v1/token?grant_type=refresh_token` (supabase-kt may also call `GET /auth/v1/user`) | Refresh / access token | Updated session |
