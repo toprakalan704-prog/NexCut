@@ -317,12 +317,23 @@ internal fun EditorScreen(activity: ComponentActivity) {
 
         val e = state.edit
         var playing by remember { mutableStateOf(false) }
-        val clock = remember { mutableLongStateOf(0L) }
+        // The playhead survives rotation and other activity restarts: the new player seeks back
+        // once it has loaded the media (or gives up after about five seconds).
+        var resumeAt by rememberSaveable { mutableLongStateOf(0L) }
+        val clock = remember { mutableLongStateOf(resumeAt) }
         val position: () -> Long = remember { { clock.longValue } }
         LaunchedEffect(player) {
+            var waiting = if (resumeAt > 0) 50 else 0
             while (isActive) {
+                if (waiting > 0) {
+                    waiting--
+                    if (player.duration > 0) { live.seekTo(resumeAt.coerceAtMost(player.duration - 1)); waiting = 0 }
+                    delay(100)
+                    continue
+                }
                 playing = player.isPlaying
                 clock.longValue = player.currentPosition.coerceAtLeast(0)
+                resumeAt = clock.longValue
                 delay(if (playing) 40 else 120)
             }
         }

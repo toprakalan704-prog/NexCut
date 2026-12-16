@@ -44,6 +44,7 @@ class EditorRenderTest {
     @Test @Config(qualifiers = "w360dp-h760dp-hdpi") fun home() = home("home", false)
     @Test @Config(qualifiers = "w360dp-h640dp-hdpi") fun homeEmpty() = home("home-empty", true)
     @Test @Config(qualifiers = "w800dp-h1280dp-mdpi") fun homeTablet() = home("home-tablet", false)
+    @Test @Config(qualifiers = "w1280dp-h800dp-mdpi") fun homeLandscape() = home("home-landscape-tablet", false)
 
     private fun home(name: String, empty: Boolean) {
         val controller = Robolectric.buildActivity(ComponentActivity::class.java).setup()
@@ -70,8 +71,15 @@ class EditorRenderTest {
     // Split clips: cut marks on the timeline, Split in the transport row and an active Redo next to Undo.
     @Test @Config(qualifiers = "w360dp-h720dp-hdpi") fun split() = render("editor-split", 1f, clips = true)
     @Test @Config(qualifiers = "w800dp-h1280dp-mdpi") fun tablet() = render("editor-tablet", 1f, clips = true)
+    // Landscape: tablet with the timeline, tablet with the Text tool open, and a phone on its side.
+    @Test @Config(qualifiers = "w1280dp-h800dp-mdpi") fun landscapeTablet() = render("editor-landscape-tablet", 1f, clips = true)
+    @Test @Config(qualifiers = "w1280dp-h800dp-mdpi") fun landscapeTabletText() =
+        render("editor-landscape-tablet-text", 1f, clips = true, tool = Glyph.Text)
+    @Test @Config(qualifiers = "w780dp-h360dp-xhdpi") fun landscapePhone() = render("editor-landscape-phone", 1f, clips = true)
+    @Test @Config(qualifiers = "w360dp-h720dp-hdpi") fun phoneText() = render("editor-text", 1f, clips = true, tool = Glyph.Text)
 
-    private fun render(name: String, fontScale: Float, empty: Boolean = false, clips: Boolean = false) {
+    private fun render(name: String, fontScale: Float, empty: Boolean = false, clips: Boolean = false,
+                       tool: Glyph? = null) {
         val controller = Robolectric.buildActivity(ComponentActivity::class.java).setup()
         val activity = controller.get()
         // Neutral generated fixture and synthetic peaks exist only in this test source set.
@@ -86,7 +94,9 @@ class EditorRenderTest {
                 NexCutTheme {
                     EditorScreen(if (empty) null else edit, if (empty) "NexCut Mobile" else "Nightfall",
                         if (empty) "Projects" else "Saved · just now", !empty, true, false, 1f, false,
-                        { 42000L }, emptySet(), List(12) { bitmap }, wave, actions, canRedo = clips) {
+                        { 42000L }, emptySet(), List(12) { bitmap }, wave, actions, canRedo = clips,
+                        selected = tool ?: Glyph.Edit,
+                        panel = tool?.let { t -> { QuickControls(t, edit, {}, {}, 1f, {}, false, {}) {} } }) {
                         Image(bitmap.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                     }
                 }
