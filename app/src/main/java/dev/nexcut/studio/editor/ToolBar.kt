@@ -65,6 +65,19 @@ fun Mark(icon: Glyph, size: Int = 22, tint: Color = Ink) {
     }
 }
 
+/** The two-part N mark, the same shape as the launcher icon and NexCut Studio's title bar. */
+@Composable
+fun BrandMark(size: Int = 28) {
+    val gold = remember { PathParser().parsePathString("M0,24 L0,0 6,0 17,14 13,19 6,10 6,24Z").toPath() }
+    val purple = remember { PathParser().parsePathString("M24,0 L24,24 18,24 9,12 13,7 18,14 18,0Z").toPath() }
+    Canvas(Modifier.size(size.dp).semantics { contentDescription = "NexCut" }) {
+        scale(this.size.width / 24f, pivot = Offset.Zero) {
+            drawPath(gold, Gold)
+            drawPath(purple, BrandPurple)
+        }
+    }
+}
+
 @Composable
 fun ActionIcon(icon: Glyph, label: String, available: Boolean = true, action: () -> Unit) {
     Box(Modifier.size(44.dp).clip(RoundedCornerShape(10.dp))
@@ -76,32 +89,38 @@ fun ActionIcon(icon: Glyph, label: String, available: Boolean = true, action: ()
 
 @Composable
 fun ToolBar(selectedTool: Glyph, onSelect: (Glyph) -> Unit) {
-    val tools = listOf(Glyph.Edit, Glyph.Text, Glyph.Audio, Glyph.Captions, Glyph.Speed, Glyph.Ratio)
+    // Only tools that work today. Captions stays hidden until it exists.
+    val tools = listOf(Glyph.Edit, Glyph.Text, Glyph.Audio, Glyph.Speed, Glyph.Ratio)
     HorizontalDivider(color = Outline)
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val width = maxOf(maxWidth / 6, (60 * LocalDensity.current.fontScale).dp)
+    BoxWithConstraints(Modifier.fillMaxWidth().background(SurfaceColor)) {
+        val width = maxOf(maxWidth / tools.size, (64 * LocalDensity.current.fontScale).dp)
         Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 3.dp)) {
             tools.forEach { tool ->
                 val active = selectedTool == tool
-                val enabled = tool != Glyph.Captions
-                val tint = if (enabled) Ink else Muted
+                val tint = if (active) Gold else Ink
                 Column(Modifier.width(width).padding(horizontal = if (width < 72.dp) 1.dp else 5.dp).clip(RoundedCornerShape(8.dp))
-                    .background(if (active) Color(0xFF422C72) else Color.Transparent)
-                    .clickable(enabled = enabled, role = Role.Tab) { onSelect(tool) }
-                    .semantics { selected = active; if (!enabled) stateDescription = "Coming soon" }
-                    .padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    .background(if (active) DeepPurple else Color.Transparent)
+                    .clickable(role = Role.Tab) { onSelect(tool) }
+                    .semantics { selected = active }
+                    .padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Mark(tool, 24, tint)
-                    Text(if (enabled) tool.name else "Soon", color = tint, fontSize = if (width < 72.dp) 11.sp else 12.sp, lineHeight = 16.sp, maxLines = 1)
+                    Text(toolLabel(tool), color = tint, fontSize = if (width < 72.dp) 11.sp else 12.sp, lineHeight = 16.sp, maxLines = 1)
                 }
             }
         }
     }
 }
 
+internal fun toolLabel(tool: Glyph) = when (tool) {
+    Glyph.Edit -> "Trim"
+    Glyph.Ratio -> "Fit"
+    else -> tool.name
+}
+
 @Composable
 internal fun UpdateBanner(update: dev.nexcut.studio.account.Update, open: () -> Unit, dismiss: () -> Unit) {
     Row(Modifier.padding(horizontal = 13.dp, vertical = 4.dp).fillMaxWidth()
-        .clip(RoundedCornerShape(10.dp)).background(Color(0xFF2A2140))
+        .clip(RoundedCornerShape(10.dp)).background(Raised)
         .border(1.dp, Primary.copy(alpha = .4f), RoundedCornerShape(10.dp))
         .padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Text("Update available · ${update.version}", Modifier.weight(1f), fontSize = 13.sp,

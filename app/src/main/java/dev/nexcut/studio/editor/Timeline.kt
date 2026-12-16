@@ -94,15 +94,15 @@ internal fun Timeline(edit: Edit, position: () -> Long, seek: (Long) -> Unit,
                     }
                 }
                 if (edit.title.isNotBlank()) Row(Modifier.fillMaxWidth().padding(start = 8.dp, bottom = 5.dp)
-                    .background(Lavender, shape).heightIn(min = 30.dp).padding(horizontal = 7.dp),
+                    .background(BrandPurple, shape).heightIn(min = 30.dp).padding(horizontal = 7.dp),
                     verticalAlignment = Alignment.CenterVertically) {
-                    Mark(Glyph.Text, 17, Background)
-                    Text(edit.title, Modifier.padding(start = 6.dp), color = Background,
+                    Mark(Glyph.Text, 17, Color.White)
+                    Text(edit.title, Modifier.padding(start = 6.dp), color = Color.White,
                         fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 Box(Modifier.fillMaxWidth().height(36.dp)) {
                     Row(Modifier.fillMaxSize().clip(shape).background(SurfaceColor)
-                        .border(1.dp, Primary.copy(.65f), shape).padding(3.dp),
+                        .border(2.dp, if (edit.extraClips.isEmpty()) Gold else Outline, shape).padding(3.dp),
                         verticalAlignment = Alignment.CenterVertically) {
                         Mark(Glyph.Video, 18)
                         Spacer(Modifier.width(5.dp))
@@ -115,7 +115,7 @@ internal fun Timeline(edit: Edit, position: () -> Long, seek: (Long) -> Unit,
                         val selected = edit.clipAt(position())
                         val from = edit.clipStart(selected).toFloat() / length * size.width
                         val to = (edit.clipStart(selected) + edit.clips[selected].length).toFloat() / length * size.width
-                        drawRect(Lavender, Offset(from, 0f), androidx.compose.ui.geometry.Size(to - from, size.height),
+                        drawRect(Gold, Offset(from, 0f), androidx.compose.ui.geometry.Size(to - from, size.height),
                             style = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx()))
                         edit.cuts.forEach { cut ->
                             val x = cut.toFloat() / length * size.width
@@ -126,7 +126,7 @@ internal fun Timeline(edit: Edit, position: () -> Long, seek: (Long) -> Unit,
                 }
                 if (edit.audio != null) {
                     Spacer(Modifier.height(3.dp))
-                    Row(Modifier.fillMaxWidth().height(34.dp).clip(shape).background(Color(0xFF942656))
+                    Row(Modifier.fillMaxWidth().height(34.dp).clip(shape).background(Color(0xFF0C2F40))
                         .padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                         Mark(Glyph.Audio, 19)
                         Spacer(Modifier.width(4.dp))
@@ -138,7 +138,7 @@ internal fun Timeline(edit: Edit, position: () -> Long, seek: (Long) -> Unit,
                                 val bin = ((ms % wave.length) * wave.peaks.size / wave.length).toInt()
                                 val h = (wave.peaks[bin] * size.height * .47f).coerceAtLeast(1f)
                                 val x = size.width * i / count
-                                drawLine(Color(0xFFFFD8E9), Offset(x, center.y-h), Offset(x, center.y+h), 1.dp.toPx())
+                                drawLine(Cyan, Offset(x, center.y-h), Offset(x, center.y+h), 1.dp.toPx())
                             }
                         }
                     }
@@ -147,11 +147,11 @@ internal fun Timeline(edit: Edit, position: () -> Long, seek: (Long) -> Unit,
             }
             Canvas(Modifier.matchParentSize()) {
                 val x = (position().toFloat()/length * pixels * zoom - shift).coerceIn(0f, size.width)
-                drawLine(Primary, Offset(x, 0f), Offset(x, size.height), 1.5.dp.toPx())
+                drawLine(Gold, Offset(x, 0f), Offset(x, size.height), 2.dp.toPx())
                 val r = 7.dp.toPx()
                 drawPath(Path().apply {
                     moveTo(x-r,0f);lineTo(x+r,0f);lineTo(x+r,r*1.35f);lineTo(x,r*2.3f);lineTo(x-r,r*1.35f);close()
-                }, Primary)
+                }, Gold)
             }
         }
     }

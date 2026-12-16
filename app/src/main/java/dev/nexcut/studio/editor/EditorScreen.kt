@@ -101,15 +101,6 @@ internal fun EditorScreen(
                         LayersList(edit, hidden, actions.layer, actions.tool)
                         Timeline(edit, position, actions.seek, frames, wave,
                             actions.scrubStart, actions.scrub, actions.scrubEnd)
-                        Box(Modifier.padding(horizontal = 13.dp).fillMaxWidth().heightIn(min = 44.dp)
-                            .clip(RoundedCornerShape(8.dp)).background(Color(0xFF25232D))
-                            .border(1.dp, Outline, RoundedCornerShape(8.dp)).clickable(enabled = enabled, onClick = actions.add)
-                            .padding(6.dp), contentAlignment = Alignment.Center) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Mark(Glyph.Plus, 19)
-                                Text("Add clip", modifier = Modifier.padding(start = 6.dp))
-                            }
-                        }
                         Spacer(Modifier.height(if (large) 16.dp else 2.dp))
                     }
                 }
@@ -136,7 +127,7 @@ private fun Header(name: String, saved: String, undo: Boolean, redo: Boolean, re
     val large = LocalDensity.current.fontScale > 1.3f
     Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = 3.dp, end = 13.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        ActionIcon(Glyph.Back, "Back to projects", action = actions.projects)
+        ActionIcon(Glyph.Back, "Back to home", action = actions.projects)
         Column(Modifier.weight(1f).heightIn(min = 44.dp).clickable(onClick = actions.info)
             .padding(horizontal = 7.dp, vertical = 4.dp), verticalArrangement = Arrangement.Center) {
             Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
@@ -147,8 +138,8 @@ private fun Header(name: String, saved: String, undo: Boolean, redo: Boolean, re
         ActionIcon(Glyph.Redo, "Redo", redo, actions.redo)
         Box(Modifier.heightIn(min = 44.dp).clickable(enabled = ready, onClick = actions.export),
             contentAlignment = Alignment.Center) {
-            Text("Export", color = Color.White, fontWeight = FontWeight.Medium,
-                modifier = Modifier.background(if (ready) Action else Outline, RoundedCornerShape(8.dp))
+            Text("Export", color = if (ready) OnGold else Muted, fontWeight = FontWeight.Bold,
+                modifier = Modifier.background(if (ready) Gold else Outline, RoundedCornerShape(8.dp))
                     .padding(horizontal = if (large) 9.dp else 17.dp, vertical = 8.dp))
         }
         ActionIcon(Glyph.More, "Settings and account", action = actions.settings)
@@ -175,7 +166,7 @@ private fun Playback(playing: Boolean, speed: Float, position: () -> Long, edit:
         }
         Box(Modifier.align(Alignment.CenterEnd).padding(end = if (maxWidth > 410.dp && LocalDensity.current.fontScale < 1.3f) maxWidth / 6 else 8.dp).heightIn(min = 44.dp)
             .clickable(onClick = actions.speed), contentAlignment = Alignment.Center) {
-            Text(speed.toString().removeSuffix(".0")+"x", modifier = Modifier.background(SurfaceColor, RoundedCornerShape(8.dp))
+            Text(speed.toString().removeSuffix(".0")+"x", modifier = Modifier.background(Raised, RoundedCornerShape(8.dp))
                 .padding(horizontal = 10.dp, vertical = 5.dp), fontSize = 14.sp)
         }
     }

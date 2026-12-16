@@ -40,6 +40,33 @@ class EditorRenderTest {
     @Test @Config(qualifiers = "w360dp-h720dp-hdpi") fun compact() = render("editor-compact", 1f)
     @Test @Config(qualifiers = "w360dp-h720dp-hdpi") fun large() = render("editor-large", 2f)
     @Test @Config(qualifiers = "w360dp-h640dp-hdpi") fun empty() = render("editor-empty", 1f, true)
+    // Home: project library with the open project marked, covers and the first-run empty state.
+    @Test @Config(qualifiers = "w360dp-h760dp-hdpi") fun home() = home("home", false)
+    @Test @Config(qualifiers = "w360dp-h640dp-hdpi") fun homeEmpty() = home("home-empty", true)
+    @Test @Config(qualifiers = "w800dp-h1280dp-mdpi") fun homeTablet() = home("home-tablet", false)
+
+    private fun home(name: String, empty: Boolean) {
+        val controller = Robolectric.buildActivity(ComponentActivity::class.java).setup()
+        val activity = controller.get()
+        val bitmap = requireNotNull(javaClass.getResourceAsStream("/fixture.jpg")).use { BitmapFactory.decodeStream(it) }
+        val cards = if (empty) emptyList() else listOf(
+            ProjectCard("a", "Nightfall", "2 minutes ago", 268000, 3, 4, current = true),
+            ProjectCard("b", "Harbour walk", "Yesterday", 94000, 1, 2),
+            ProjectCard("c", "Untitled project", "Dec 12", 31000, 1, 1),
+            ProjectCard("d", "Damaged project", "Dec 9", null, 0, 1))
+        val noop: (String) -> Unit = {}
+        activity.setContent {
+            NexCutTheme {
+                HomeScreen(cards, mapOf("a" to bitmap, "b" to bitmap), true, null,
+                    HomeActions({}, noop, {}, noop, noop, noop, {}))
+            }
+        }
+        shadowOf(Looper.getMainLooper()).idle()
+        val content = activity.findViewById<View>(android.R.id.content)
+        check(content.width > 0 && content.height > 0)
+        content.captureRoboImage(File(System.getProperty("editor.renders"), "$name.png").absolutePath)
+        controller.pause().stop().destroy()
+    }
     // Split clips: cut marks on the timeline, Split in the transport row and an active Redo next to Undo.
     @Test @Config(qualifiers = "w360dp-h720dp-hdpi") fun split() = render("editor-split", 1f, clips = true)
 

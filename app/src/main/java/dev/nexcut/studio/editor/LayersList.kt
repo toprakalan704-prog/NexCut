@@ -21,17 +21,19 @@ import dev.nexcut.studio.ui.theme.*
 
 @Composable
 internal fun LayersList(edit: Edit, hidden: Set<Glyph>, toggle: (Glyph) -> Unit, open: (Glyph) -> Unit) {
-    var expanded by rememberSaveable { mutableStateOf(true) }
+    var expanded by rememberSaveable { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth().padding(horizontal = 13.dp)) {
         Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).clickable { expanded = !expanded }
             .padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Layers", Modifier.weight(1f), fontWeight = FontWeight.Medium)
-            Mark(if (expanded) Glyph.Down else Glyph.Up, 18)
+            val count = 1 + (if (edit.title.isNotBlank()) 1 else 0) + (if (edit.audio != null) 1 else 0)
+            Text("Layers", fontWeight = FontWeight.Medium)
+            Text("  $count · show or hide in preview", Modifier.weight(1f), color = Muted, fontSize = 13.sp)
+            Mark(if (expanded) Glyph.Up else Glyph.Down, 18)
         }
         if (expanded) {
             Layer("Video", Primary, Glyph.Video, edit.length, hidden, toggle) { open(Glyph.Edit) }
             if (edit.title.isNotBlank()) Layer("Text", Lavender, Glyph.Text, edit.length, hidden, toggle) { open(Glyph.Text) }
-            if (edit.audio != null) Layer("Music", Pink, Glyph.Audio, edit.length, hidden, toggle) { open(Glyph.Audio) }
+            if (edit.audio != null) Layer("Music", Cyan, Glyph.Audio, edit.length, hidden, toggle) { open(Glyph.Audio) }
         }
     }
 }
@@ -48,7 +50,7 @@ private fun Layer(label: String, color: Color, icon: Glyph, length: Long,
             verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(32.dp).background(when(icon) {
                 Glyph.Video -> Action
-                Glyph.Audio -> Color(0xFFD33779)
+                Glyph.Audio -> Color(0xFF0B6E99)
                 else -> Color(0xFFAA89DC)
             }, RoundedCornerShape(5.dp)), contentAlignment = Alignment.Center) { Mark(icon, 21, Color.White) }
             Spacer(Modifier.width(12.dp))

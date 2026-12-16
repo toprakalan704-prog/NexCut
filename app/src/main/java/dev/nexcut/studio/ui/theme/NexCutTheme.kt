@@ -8,15 +8,22 @@ import androidx.compose.ui.text.font.*
 import androidx.compose.ui.unit.sp
 import dev.nexcut.studio.R
 
-val Background = Color(0xFF121016)
-val SurfaceColor = Color(0xFF1E1A24)
-val Primary = Color(0xFF9B7DFF)
-val Ink = Color(0xFFF3F0F7)
-val Muted = Color(0xFFBDB7C9)
-val Outline = Color(0xFF393542)
+// Brand tokens, see design/BRAND.md. Same values as windows/App.xaml.
+val Gold = Color(0xFFF2C36F)
+val OnGold = Color(0xFF24123F)
+val BrandPurple = Color(0xFF8545E8)
+val DeepPurple = Color(0xFF24123F)
+val Cyan = Color(0xFF38BDF8)
+val Background = Color(0xFF11111B)
+val SurfaceColor = Color(0xFF1A1726)
+val Raised = Color(0xFF241F35)
+val Primary = BrandPurple
+val Ink = Color(0xFFF4F3F7)
+val Muted = Color(0xFFB3ADC6)
+val Outline = Color(0xFF332D47)
 val Lavender = Color(0xFFC9B6FF)
-val Pink = Color(0xFFEF609D)
-val Action = Color(0xFF7646D6)
+val Pink = Cyan
+val Action = BrandPurple
 @OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)
 val Heading = FontFamily(Font(R.font.spacegrotesk, weight = FontWeight.Bold,
     variationSettings = FontVariation.Settings(FontVariation.weight(700))))
@@ -27,9 +34,10 @@ fun NexCutTheme(content: @Composable () -> Unit) {
     val body = TextStyle(fontFamily = Body, fontSize = 14.sp, lineHeight = 18.sp)
     val title = body.copy(fontFamily = Heading, fontWeight = FontWeight.Bold, fontSize = 18.sp, lineHeight = 22.sp)
     MaterialTheme(
-        colorScheme = darkColorScheme(primary = Primary, onPrimary = Background,
+        colorScheme = darkColorScheme(primary = Primary, onPrimary = Color.White,
             background = Background, surface = SurfaceColor, onBackground = Ink,
-            onSurface = Ink, secondary = Lavender, outline = Outline),
+            onSurface = Ink, secondary = Lavender, outline = Outline,
+            surfaceContainerHigh = Raised, surfaceContainer = SurfaceColor, tertiary = Gold),
         typography = Typography(bodyLarge = body, bodyMedium = body, titleLarge = title,
             titleMedium = title, labelLarge = body.copy(fontWeight = FontWeight.Medium)),
         content = { Surface(color = Background, contentColor = Ink, content = content) }
