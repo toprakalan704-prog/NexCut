@@ -42,8 +42,11 @@ internal data class HomeActions(
 @Composable
 internal fun HomeScreen(projects: List<ProjectCard>?, covers: Map<String, Bitmap>, enabled: Boolean,
                         notice: String?, actions: HomeActions, banner: (@Composable () -> Unit)? = null) {
-    Box(Modifier.fillMaxSize().background(Background).safeDrawingPadding(), contentAlignment = Alignment.TopCenter) {
-        LazyColumn(Modifier.widthIn(max = 640.dp).fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(Background).safeDrawingPadding(), contentAlignment = Alignment.TopCenter) {
+        // Landscape tablets show projects two to a row instead of a narrow strip.
+        val columns = if (maxWidth >= 840.dp) 2 else 1
+        LazyColumn(Modifier.widthIn(max = if (columns == 2) 1080.dp else 640.dp).fillMaxSize(),
+            contentPadding = PaddingValues(bottom = 24.dp)) {
             item {
                 Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(start = 18.dp, end = 6.dp),
                     verticalAlignment = Alignment.CenterVertically) {
@@ -90,9 +93,18 @@ internal fun HomeScreen(projects: List<ProjectCard>?, covers: Map<String, Bitmap
                         Text("Edits are saved here automatically as you work.", color = Muted, fontSize = 13.sp)
                     }
                 }
-                else -> items(projects.size, key = { projects[it].id }) { i ->
+                columns == 1 -> items(projects.size, key = { projects[it].id }) { i ->
                     val card = projects[i]
                     ProjectRow(card, covers[card.id], enabled, actions)
+                }
+                else -> {
+                    val rows = projects.chunked(columns)
+                    items(rows.size, key = { rows[it].first().id }) { i ->
+                        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
+                            rows[i].forEach { card -> Box(Modifier.weight(1f)) { ProjectRow(card, covers[card.id], enabled, actions) } }
+                            repeat(columns - rows[i].size) { Spacer(Modifier.weight(1f)) }
+                        }
+                    }
                 }
             }
             item {
