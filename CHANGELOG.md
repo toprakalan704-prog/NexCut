@@ -1,3 +1,13 @@
+# NexCut Mobile 0.2.0-alpha02-rev2 · Box debug build, not released
+
+- versionCode 9.
+- Launcher icon: gold scissors on deep purple (reference 08), from Dr Xenon's adaptive icon set. Other branding unchanged.
+- Update check is off by default until the releases repository exists. The setting stays; nothing is requested on first launch.
+- Split: the Split button in the transport row cuts the clip under the playhead in two. Trim then edits the clip under the playhead; the timeline marks the cuts. Title, music, levels and fades still cover the whole video.
+- Redo next to Undo. Any new edit clears redo.
+- Drafts with more than one clip are saved as format 5. Unsplit projects keep the older formats, so earlier builds still open them; earlier builds cannot open split projects.
+- No device testing yet.
+
 # NexCut Mobile 0.2.0-alpha01-rev2 · Box debug build, not released
 
 - Rev 2 Phase A (stabilization, feature freeze). versionCode 8 so a test build can replace 0.2.0-alpha01 (versionCode 7) when signed with the same key.

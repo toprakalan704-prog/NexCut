@@ -22,8 +22,8 @@ android {
   applicationId 'dev.nexcut.studio'
   minSdk 26
   targetSdk 36
-  versionCode 8
-  versionName '0.2.0-alpha01-rev2'
+  versionCode 9
+  versionName '0.2.0-alpha02-rev2'
   // Public values only: the Supabase publishable (anon) key is designed to ship in clients.
   // Never put a service role / secret key here. Empty values disable sign-in in that build.
   buildConfigField 'String', 'SUPABASE_URL', quoted(setting('nexcut.supabaseUrl'))
