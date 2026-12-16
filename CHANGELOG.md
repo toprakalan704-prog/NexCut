@@ -1,3 +1,10 @@
+# NexCut Mobile 0.2.0-alpha01-rev2 · Box debug build, not released
+
+- Rev 2 Phase A (stabilization, feature freeze). versionCode 8 so a test build can replace 0.2.0-alpha01 (versionCode 7) when signed with the same key.
+- Preview: music stays audible while paused and while scrubbing; timeline drags use Media3 scrubbing mode with one seek per frame and an exact seek on release (docs/android/PREVIEW_AUDIO_SCRUB.md).
+- Fixed the garbled "Creating sample clip…" message in the debug-only developer tools.
+- No device testing yet.
+
 # 0.5.0-dev · Unreleased
 
 - Added the F1 shortcut guide with focus restoration and protected editing while it is open, plus `Ctrl+Enter` inspector apply, dirty `Apply *` indicator, `Alt+Left`/`Alt+Right` clip reordering and screen-reader `AutomationProperties` across Studio, Audio Lab and Media Hub.

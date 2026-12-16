@@ -16,6 +16,14 @@ class VersionsTest {
         assertFalse(Versions.isNewer("garbage", "0.2.0"))
     }
 
+    @Test fun localBuildSuffixRanksAsItsPreRelease() {
+        // Box builds are named like 0.2.0-alpha01-rev2: same rank as alpha01 for the update check.
+        assertFalse(Versions.isNewer("0.2.0-alpha01", "0.2.0-alpha01-rev2"))
+        assertFalse(Versions.isNewer("0.2.0-alpha01-rev2", "0.2.0-alpha01"))
+        assertTrue(Versions.isNewer("0.2.0-alpha02", "0.2.0-alpha01-rev2"))
+        assertTrue(Versions.isNewer("0.2.0", "0.2.0-alpha01-rev2"))
+    }
+
     @Test fun readsProductVersionFromNotes() {
         val notes = "NexCut Mobile 0.2.0-alpha02\nNexCut Studio: v0.5.1\n"
         assertEquals("0.2.0-alpha02", Versions.forProduct("NexCut Mobile", "v0.5.1", notes))
