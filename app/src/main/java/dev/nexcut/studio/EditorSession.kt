@@ -448,7 +448,7 @@ internal fun EditorScreen(activity: ComponentActivity) {
                 onProjects = ::showProjects,
                 onSample = if (DevTools.available) {{
                     state.busy = true
-                    state.message = "Creating sample clipâ€¦"
+                    state.message = "Creating sample clip…"
                     scope.launch {
                         val uri = try { DevTools.sampleClip(activity.applicationContext) }
                             catch (cancelled: CancellationException) { throw cancelled }
