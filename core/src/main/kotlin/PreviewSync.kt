@@ -1,0 +1,79 @@
+package dev.nexcut.studio
+
+/** What the music player should do to follow the video preview. */
+enum class MusicAction { NONE, PAUSE, REALIGN, PLAY }
+
+/**
+ * Decides how the separate music player follows the video preview.
+ * Positions are relative to the trimmed window, as exposed by the clipped video player.
+ */
+object PreviewSync {
+    const val DRIFT_TOLERANCE_MS = 100L
+    const val SCRUB_REALIGN_INTERVAL_MS = 120L
+
+    /** Music position that matches a video position, looping the music track. */
+    fun musicTarget(position: Long, musicDuration: Long): Long? =
+        if (musicDuration <= 0) null else position.coerceAtLeast(0) % musicDuration
+
+    /** Shortest distance between two music positions on the loop. */
+    fun loopDistance(a: Long, b: Long, musicDuration: Long): Long {
+        if (musicDuration <= 0) return Long.MAX_VALUE
+        val delta = kotlin.math.abs(a.coerceAtLeast(0) % musicDuration - b.coerceAtLeast(0) % musicDuration)
+        return minOf(delta, musicDuration - delta)
+    }
+
+    /**
+     * @param videoPlaying video is rendering and advancing (Player.isPlaying).
+     * @param videoWantsPlay video playWhenReady, true from the Play tap even while buffering.
+     * @param scrubbing the user is dragging the timeline.
+     * @param rendered the monitor shows the rendered file, whose audio already contains the mix.
+     * @param force realign even when the drift is small (play, pause, seek, release).
+     * @param sinceRealignMs time since the music was last realigned.
+     */
+    fun decide(
+        hasMusic: Boolean, videoPlaying: Boolean, videoWantsPlay: Boolean, scrubbing: Boolean,
+        rendered: Boolean, force: Boolean, driftMs: Long, sinceRealignMs: Long
+    ): MusicAction {
+        if (!hasMusic) return MusicAction.NONE
+        if (scrubbing) {
+            // Audible scrub: keep music playing and follow the finger, throttled so seeks don't stutter.
+            if (force) return MusicAction.REALIGN
+            val off = driftMs > DRIFT_TOLERANCE_MS
+            return if (off && sinceRealignMs >= SCRUB_REALIGN_INTERVAL_MS) MusicAction.REALIGN else MusicAction.PLAY
+        }
+        if (rendered && videoPlaying) return MusicAction.PAUSE
+        if (videoPlaying || videoWantsPlay) {
+            if (force || driftMs > DRIFT_TOLERANCE_MS) return MusicAction.REALIGN
+            return MusicAction.PLAY
+        }
+        return MusicAction.PAUSE
+    }
+}
+
+/** Keeps only the newest scrub target so at most one video seek is issued per display frame. */
+class LatestSeek {
+    private var pending: Long? = null
+    var scheduled = false
+        private set
+
+    /** Stores [position] and returns true when the caller must schedule a frame callback. */
+    fun offer(position: Long): Boolean {
+        pending = position
+        if (scheduled) return false
+        scheduled = true
+        return true
+    }
+
+    /** Returns the newest pending position, or null when nothing is pending. */
+    fun take(): Long? {
+        scheduled = false
+        val value = pending
+        pending = null
+        return value
+    }
+
+    fun clear() {
+        pending = null
+        scheduled = false
+    }
+}

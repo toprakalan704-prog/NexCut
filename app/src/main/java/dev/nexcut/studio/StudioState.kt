@@ -18,6 +18,15 @@ class StudioState(app: Application) : AndroidViewModel(app) {
     var preview by mutableStateOf<File?>(null)
     var transientUri by mutableStateOf(false)
 
+    /**
+     * Frees temporary export files. Refuses (null) while a render or check is running; a finished
+     * render waiting for review is kept. Projects and original media are never in this folder.
+     */
+    fun clearTemporary(): Long? {
+        if (busy || job != null) return null
+        return clearTemporary(getApplication<Application>().cacheDir, preview)
+    }
+
     fun clearPreview() {
         preview?.delete()
         preview = null

@@ -7,6 +7,7 @@ import android.os.Build
 import androidx.core.net.toUri
 import androidx.core.graphics.scale
 import dev.nexcut.studio.Edit
+import dev.nexcut.studio.sourceTime
 import kotlinx.coroutines.*
 import java.nio.ByteOrder
 import kotlin.math.abs
@@ -17,7 +18,7 @@ internal suspend fun filmstrip(context: Context, edit: Edit): List<Bitmap> = wit
         reader.setDataSource(context, edit.source.toUri())
         (0 until 12).mapNotNull { i ->
             ensureActive()
-            val us = (edit.start + edit.length * i / 12) * 1000
+            val us = edit.sourceTime(edit.length * i / 12) * 1000
             if (Build.VERSION.SDK_INT >= 27) reader.getScaledFrameAtTime(us,
                 MediaMetadataRetriever.OPTION_CLOSEST_SYNC, 144, 82)
             else reader.getFrameAtTime(us, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)?.let { frame ->
@@ -96,4 +97,17 @@ internal suspend fun waveform(context: Context, uri: String, length: Long): Wave
     } finally {
         try { decoder?.release() } finally { extractor.release() }
     }
+}
+
+/** One small frame for a project card. Null when the source is gone or its permission lapsed. */
+internal suspend fun cover(context: Context, edit: Edit): Bitmap? = withContext(Dispatchers.IO) {
+    val reader = MediaMetadataRetriever()
+    try {
+        reader.setDataSource(context, edit.source.toUri())
+        val us = edit.start * 1000
+        if (Build.VERSION.SDK_INT >= 27) reader.getScaledFrameAtTime(us, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, 192, 108)
+        else reader.getFrameAtTime(us, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)?.let { frame ->
+            frame.scale(192, 108).also { if (frame !== it) frame.recycle() }
+        }
+    } catch (_: Exception) { null } finally { reader.release() }
 }

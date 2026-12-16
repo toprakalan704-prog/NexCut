@@ -23,19 +23,34 @@ import androidx.compose.ui.unit.sp
 import dev.nexcut.studio.BuildConfig
 import dev.nexcut.studio.ui.theme.*
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import dev.nexcut.studio.folderBytes
+import dev.nexcut.studio.byteSize
+import java.io.File
 
 private val Danger = Color(0xFFFF8A8A)
 
 @Composable
 internal fun SettingsSheet(
     activity: Activity, account: Account, updates: UpdateCheck,
-    onDismiss: () -> Unit, onProjects: () -> Unit, onSample: (() -> Unit)?
+    onDismiss: () -> Unit, onProjects: () -> Unit, onSample: (() -> Unit)?,
+    clearTemporary: () -> Long? = { null },
 ) {
     val scope = rememberCoroutineScope()
     var working by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
     var confirmDelete by remember { mutableStateOf(false) }
     var checkUpdates by remember { mutableStateOf(updates.enabled) }
+    var showNotices by remember { mutableStateOf(false) }
+    // Sizes are read from disk each time Settings opens and after clearing; nothing is estimated.
+    var measured by remember { mutableIntStateOf(0) }
+    var storageNote by remember { mutableStateOf<String?>(null) }
+    val sizes by produceState<Pair<Long, Long>?>(null, measured) {
+        value = withContext(Dispatchers.IO) {
+            folderBytes(File(activity.filesDir, "projects")) to folderBytes(activity.cacheDir)
+        }
+    }
     LaunchedEffect(account) {
         if (account.configured) { working = true; account.restore(); working = false }
     }
@@ -83,7 +98,11 @@ internal fun SettingsSheet(
                 message?.let { Text(it, color = Lavender, fontSize = 13.sp) }
             }
 
-            Card("Updates") {
+            Card("Privacy & network") {
+                Text("NexCut edits and exports without the internet. Your videos, music and projects never " +
+                    "leave this device. There are no ads, analytics or trackers.", color = Muted)
+                Text("It goes online only when you sign in with Google (optional) or when the update check below is on.",
+                    color = Muted, fontSize = 13.sp)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("Check for updates once a day")
@@ -93,11 +112,35 @@ internal fun SettingsSheet(
                 }
             }
 
-            Card("Projects") {
+            Card("Projects & storage") {
                 Text("Projects stay on this device. They are never uploaded.", color = Muted)
-                OutlinedButton(onClick = { onDismiss(); onProjects() }, modifier = Modifier.heightIn(min = 48.dp)) {
-                    Text("Projects & recovery")
+                StorageRow("Projects and versions", sizes?.first)
+                StorageRow("Temporary export files", sizes?.second)
+                Text("Clearing temporary files removes leftover export renders only. Projects, versions and " +
+                    "your original videos are not touched.", color = Muted, fontSize = 13.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = {
+                        val freed = clearTemporary()
+                        storageNote = if (freed == null) "Wait for the export or check to finish, then try again."
+                            else "Freed ${byteSize(freed)}."
+                        measured++
+                    }, enabled = (sizes?.second ?: 0L) > 0L, modifier = Modifier.heightIn(min = 48.dp)) {
+                        Text("Clear temporary files")
+                    }
+                    OutlinedButton(onClick = { onDismiss(); onProjects() }, modifier = Modifier.heightIn(min = 48.dp)) {
+                        Text("Projects & recovery")
+                    }
                 }
+                storageNote?.let { Text(it, color = Lavender, fontSize = 13.sp) }
+            }
+
+            Card("Help") {
+                HelpLine("Trim", "Drag the gold handles on the clip under the playhead, or open Trim in the tool bar.")
+                HelpLine("Split and delete", "Move the playhead, then use Split or Delete clip above the timeline.")
+                HelpLine("Layers", "Tap a lane icon beside the timeline to hide text, video or music in the preview.")
+                HelpLine("Undo", "Undo and Redo above the timeline step through your edits.")
+                HelpLine("Export", "Export renders on this device at the size and frame rate you choose.")
+                HelpLine("Recovery", "Each project keeps its five most recent saved versions. Open Projects & recovery to go back.")
             }
 
             if (onSample != null) Card("Developer (debug build only)") {
@@ -107,8 +150,31 @@ internal fun SettingsSheet(
                 }
             }
 
-            Text("NexCut Mobile ${BuildConfig.VERSION_NAME}\nNo watermark · no ads · no tracking", color = Muted, fontSize = 12.sp)
+            Card("About") {
+                StorageRow("Version", null, BuildConfig.VERSION_NAME)
+                Text("No watermark · no ads · no tracking · no account needed", color = Muted, fontSize = 13.sp)
+                OutlinedButton(onClick = { showNotices = true }, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text("Open-source licences")
+                }
+            }
         }
+    }
+
+    if (showNotices) {
+        AlertDialog(onDismissRequest = { showNotices = false },
+            title = { Text("Open-source licences") },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("NexCut Mobile is built with these libraries:", color = Muted)
+                    notices.forEach { notice ->
+                        Column(Modifier.semantics(mergeDescendants = true) {}) {
+                            Text(notice.name, fontWeight = FontWeight.Medium)
+                            Text("${notice.licence} · ${notice.url}", color = Muted, fontSize = 12.sp)
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton({ showNotices = false }) { Text("Close") } })
     }
 
     if (confirmDelete) {
@@ -129,6 +195,22 @@ internal fun SettingsSheet(
                 }) { Text("Delete permanently", color = Danger) }
             },
             dismissButton = { TextButton({ confirmDelete = false }) { Text("Cancel") } })
+    }
+}
+
+@Composable
+private fun StorageRow(label: String, bytes: Long?, value: String? = null) {
+    Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f))
+        Text(value ?: bytes?.let(::byteSize) ?: "Measuring…", color = Muted)
+    }
+}
+
+@Composable
+private fun HelpLine(title: String, body: String) {
+    Column(Modifier.semantics(mergeDescendants = true) {}) {
+        Text(title, fontWeight = FontWeight.Medium)
+        Text(body, color = Muted, fontSize = 13.sp)
     }
 }
 

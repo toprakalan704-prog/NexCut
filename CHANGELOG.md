@@ -1,3 +1,78 @@
+# NexCut Mobile 0.2.0-alpha03-rev4 · test build, not released
+
+- versionCode 11, installs over rev3.
+- Adaptive editor:
+  - phones turned sideways now show the timeline (it was unreachable): preview on the left, timeline or the open tool on the right;
+  - landscape tablets open tools beside the preview, so the timeline stays visible while editing text, audio or speed;
+  - portrait layout unchanged.
+- Rotating keeps the playhead position (edits and undo history were already kept).
+- Settings reorganised:
+  - Privacy & network says when the app goes online and holds the update switch;
+  - Projects & storage shows the space used, measured on the device, with Clear temporary files. Clearing removes leftover export renders only, keeps a render waiting for review, and is refused while an export runs;
+  - Help explains the existing tools;
+  - About shows the version and the open-source licences of the bundled libraries.
+- Home lists projects two per row on landscape tablets.
+
+# NexCut Mobile 0.2.0-alpha03-rev3 · test build, not released
+
+- versionCode 10, installs over 0.2.0-alpha02-rev2 when signed with the same key.
+- Launcher icon is the N mark (gold and purple), the same symbol as NexCut Studio.
+- New Home screen:
+  - New project button, and local project cards with a cover frame, duration, last saved, and clip and version counts;
+  - a menu on each card: open, earlier versions, duplicate, delete;
+  - the open project is outlined in gold, and Back from Home returns to it;
+  - the editor's back arrow now goes to Home instead of opening the projects dialog.
+- Editor, laid out like the mockups:
+  - header: project name, an export size chip (opens the export sheet) and a gold Export button;
+  - transport: time on the left, previous / play / next in the centre, playback speed on the right;
+  - timeline edit bar: Split, Delete clip, Undo, Redo and zoom;
+  - lane headers for text, video and music, which show or hide each layer in the preview (replacing the Layers list);
+  - the clip under the playhead has gold trim handles: drag either end and release to apply, as one undo step. Screen readers get "one second earlier/later" actions;
+  - brand colours: gold selection and playhead, cyan music waveform, purple title lane;
+  - the tool bar reads Trim, Text, Audio, Speed, Fit.
+- Delete clip removes the clip under the playhead; the last clip cannot be deleted (core `removeClip`, with tests).
+- Removed two controls that did not do what they said:
+  - the disabled Captions "Soon" tool;
+  - "Add clip", which replaced the whole video. Use New project on Home.
+- No device testing yet.
+
+# NexCut Studio 0.5.0-dev · Rev 3 workspace · not released
+
+- New workspace layout:
+  - menu bar with shortcuts shown;
+  - quick undo/redo and a save-state indicator in the title bar;
+  - resizable media and inspector panels that can be hidden;
+  - a grouped inspector with an empty state.
+- Timeline lanes:
+  - V1 with clip thumbnails, A1 with each clip's audio waveform, A2 with the soundtrack;
+  - a time ruler you can click to seek, and a gold playhead;
+  - clip widths proportional to duration, with Fit (`Shift+Z`).
+- Preview: the frame follows the video's aspect ratio, and safe-area and rule-of-thirds guides can be turned on (`G`).
+- New shortcuts:
+  - `Ctrl+N` new project, `P` render preview;
+  - Page Up / Page Down for the previous or next clip;
+  - single-letter shortcuts no longer fire with Shift or Ctrl held.
+- Brand colours (gold `#F2C36F`, purple `#8545E8`) replace the old mint accents. The light theme uses a darker purple for labels to keep contrast.
+- Thumbnails and waveforms are made locally by the restricted media worker and cached for 30 days.
+- No change to the project format, export pipeline or encoder selection.
+
+# NexCut Mobile 0.2.0-alpha02-rev2 · Box debug build, not released
+
+- versionCode 9.
+- Launcher icon: gold scissors on deep purple (reference 08), from Dr Xenon's adaptive icon set. Other branding unchanged.
+- Update check is off by default until the releases repository exists. The setting stays; nothing is requested on first launch.
+- Split: the Split button in the transport row cuts the clip under the playhead in two. Trim then edits the clip under the playhead; the timeline marks the cuts. Title, music, levels and fades still cover the whole video.
+- Redo next to Undo. Any new edit clears redo.
+- Drafts with more than one clip are saved as format 5. Unsplit projects keep the older formats, so earlier builds still open them; earlier builds cannot open split projects.
+- No device testing yet.
+
+# NexCut Mobile 0.2.0-alpha01-rev2 · Box debug build, not released
+
+- Rev 2 Phase A (stabilization, feature freeze). versionCode 8 so a test build can replace 0.2.0-alpha01 (versionCode 7) when signed with the same key.
+- Preview: music stays audible while paused and while scrubbing; timeline drags use Media3 scrubbing mode with one seek per frame and an exact seek on release (docs/android/PREVIEW_AUDIO_SCRUB.md).
+- Fixed the garbled "Creating sample clip…" message in the debug-only developer tools.
+- No device testing yet.
+
 # 0.5.0-dev · Unreleased
 
 - Added the F1 shortcut guide with focus restoration and protected editing while it is open, plus `Ctrl+Enter` inspector apply, dirty `Apply *` indicator, `Alt+Left`/`Alt+Right` clip reordering and screen-reader `AutomationProperties` across Studio, Audio Lab and Media Hub.

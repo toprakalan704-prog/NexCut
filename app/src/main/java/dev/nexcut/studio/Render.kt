@@ -21,18 +21,22 @@ private fun gainProcessor(percent: Int): AudioProcessor {
 }
 
 fun Edit.composition(context: Context, mode: VideoMode): Composition {
-    val range = MediaItem.ClippingConfiguration.Builder()
-        .setStartPositionMs(start).setEndPositionMs(end).build()
-    val video = MediaItem.Builder().setUri(source).setClippingConfiguration(range).build()
-    val effects = mutableListOf<Effect>()
-    // Lower frame rates drop frames evenly. Higher rates than the source are never offered.
-    if (mode.outputFps < mode.sourceFps - 0.5) effects.add(FrameDropEffect.createDefaultFrameDropEffect(mode.outputFps.toFloat()))
-    effects.add(Presentation.createForWidthAndHeight(mode.width, mode.height, Presentation.LAYOUT_SCALE_TO_FIT))
-    // Drawn after scaling so text is sharp at the export size and matches the preview layout.
-    if (title.isNotBlank()) effects.add(OverlayEffect(listOf(TitleOverlay(TitleArt(context), this, mode.width, mode.height))))
-    val clipAudio = if (videoGain == 100) emptyList() else listOf(gainProcessor(videoGain))
-    val clip = EditedMediaItem.Builder(video).setEffects(Effects(clipAudio,effects)).build()
-    val tracks = mutableListOf(EditedMediaItemSequence.Builder(clip).build())
+    // One item per clip, played back to back. Every clip gets the same effects; the title keeps timeline time.
+    val items = clips.mapIndexed { index, part ->
+        val range = MediaItem.ClippingConfiguration.Builder()
+            .setStartPositionMs(part.start).setEndPositionMs(part.end).build()
+        val video = MediaItem.Builder().setUri(source).setClippingConfiguration(range).build()
+        val effects = mutableListOf<Effect>()
+        // Lower frame rates drop frames evenly. Higher rates than the source are never offered.
+        if (mode.outputFps < mode.sourceFps - 0.5) effects.add(FrameDropEffect.createDefaultFrameDropEffect(mode.outputFps.toFloat()))
+        effects.add(Presentation.createForWidthAndHeight(mode.width, mode.height, Presentation.LAYOUT_SCALE_TO_FIT))
+        // Drawn after scaling so text is sharp at the export size and matches the preview layout.
+        if (title.isNotBlank()) effects.add(OverlayEffect(listOf(
+            TitleOverlay(TitleArt(context), this, mode.width, mode.height, clipStart(index)))))
+        val clipAudio = if (videoGain == 100) emptyList() else listOf(gainProcessor(videoGain))
+        EditedMediaItem.Builder(video).setEffects(Effects(clipAudio,effects)).build()
+    }
+    val tracks = mutableListOf(EditedMediaItemSequence.Builder(items).build())
     audio?.let {
         val musicAudio = if (audioGain == 100) emptyList() else listOf(gainProcessor(audioGain))
         val music = EditedMediaItem.Builder(MediaItem.fromUri(it))

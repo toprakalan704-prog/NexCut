@@ -45,6 +45,10 @@ internal fun EditorScreen(activity: ComponentActivity) {
         var session by rememberSaveable { mutableStateOf<String?>(null) }
         var projectId by rememberSaveable { mutableStateOf(UUID.randomUUID().toString()) }
         var library by remember { mutableStateOf<List<Revision>?>(null) }
+        // Home lists saved projects; library (above) is the revisions dialog, optionally for one project.
+        var home by rememberSaveable { mutableStateOf(false) }
+        var homeList by remember { mutableStateOf<List<Revision>?>(null) }
+        var revisionsOf by remember { mutableStateOf<String?>(null) }
         var deleting by remember { mutableStateOf<String?>(null) }
         var confirmReplace by rememberSaveable { mutableStateOf(false) }
         var playbackError by remember { mutableStateOf<String?>(null) }
@@ -58,8 +62,8 @@ internal fun EditorScreen(activity: ComponentActivity) {
         val enabled = !state.busy && state.job == null
         LaunchedEffect(live) {
             while (isActive) {
-                delay(400)
-                if (player.isPlaying) live.sync(false)
+                delay(if (live.scrubbing) 60 else 400)
+                live.tick()
             }
         }
 
@@ -71,11 +75,13 @@ internal fun EditorScreen(activity: ComponentActivity) {
         var hidden by remember(projectId) { mutableStateOf(emptySet<Glyph>()) }
         val history = state.history
         var canUndo by remember { mutableStateOf(history.available) }
+        var canRedo by remember { mutableStateOf(history.canRedo) }
         var savedAt by rememberSaveable { mutableLongStateOf(0L) }
         var dirty by rememberSaveable { mutableStateOf(false) }
         fun resetHistory() {
             history.clear()
             canUndo = false
+            canRedo = false
             hidden = emptySet()
             selected = null
             savedAt = 0L
@@ -86,6 +92,7 @@ internal fun EditorScreen(activity: ComponentActivity) {
             if (value.audio == null) hidden = hidden - Glyph.Audio
             if (value.title.isBlank()) hidden = hidden - Glyph.Text
             canUndo = history.available
+            canRedo = history.canRedo
             dirty = true
             state.clearPreview()
             state.edit = value
@@ -179,6 +186,7 @@ internal fun EditorScreen(activity: ComponentActivity) {
                         resetHistory()
                     } else hidden = hidden - Glyph.Audio
                     change(next, record = !video)
+                    if (video) home = false
                     if (copied) state.message = "Music copied to this device for your project."
                     else if (!persisted) state.message = "File opened for this session only (provider did not grant persistent draft access)."
                 } catch (cancelled: CancellationException) { throw cancelled }
@@ -222,22 +230,25 @@ internal fun EditorScreen(activity: ComponentActivity) {
             }
         }
 
-        fun libraryAction(action: () -> Unit) {
+        fun libraryAction(dialog: Boolean = true, action: () -> Unit) {
             state.busy = true
             scope.launch {
                 try {
-                    library = withContext(Dispatchers.IO) { action(); projects.all() }
+                    val list = withContext(Dispatchers.IO) { action(); projects.all() }
+                    homeList = list
+                    if (dialog || library != null) library = list
                 } catch (_: Exception) { state.message = "Cannot update local projects. Check free space." }
                 finally { state.busy = false }
             }
         }
         library?.let { entries ->
-            AlertDialog(onDismissRequest = { library = null },
-                title = { Text("Local projects") },
+            val only = revisionsOf
+            AlertDialog(onDismissRequest = { library = null; revisionsOf = null },
+                title = { Text(if (only == null) "Local projects" else "Earlier versions") },
                 text = {
                     Column(Modifier.verticalScroll(rememberScrollState())) {
                         if (entries.isEmpty()) Text("No saved projects yet.")
-                        entries.groupBy { it.id }.forEach { (id, versions) ->
+                        entries.filter { only == null || it.id == only }.groupBy { it.id }.forEach { (id, versions) ->
                             val latest = versions.firstNotNullOfOrNull { it.edit }
                             Text(latest?.projectName?.ifBlank { "Untitled" } ?: "Damaged project",
                                 style = MaterialTheme.typography.titleMedium)
@@ -254,6 +265,8 @@ internal fun EditorScreen(activity: ComponentActivity) {
                                         session = null
                                         state.message = "Opened saved revision"
                                         library = null
+                                        revisionsOf = null
+                                        home = false
                                     }
                                 }) {
                                     val stamp = java.text.DateFormat.getDateTimeInstance(3, 2).format(java.util.Date(revision.file.lastModified()))
@@ -269,7 +282,7 @@ internal fun EditorScreen(activity: ComponentActivity) {
                             HorizontalDivider()
                         }
                     }
-                }, confirmButton = { TextButton({ library = null }) { Text("Close") } })
+                }, confirmButton = { TextButton({ library = null; revisionsOf = null }) { Text("Close") } })
         }
         deleting?.let { id ->
             AlertDialog(onDismissRequest = { deleting = null },
@@ -284,7 +297,7 @@ internal fun EditorScreen(activity: ComponentActivity) {
                         state.edit = null
                         resetHistory()
                     }
-                    libraryAction { projects.delete(id); pruneGrants(state.edit) }
+                    libraryAction(dialog = false) { projects.delete(id); pruneGrants(state.edit) }
                 }) { Text("Delete") } },
                 dismissButton = { TextButton({ deleting = null }) { Text("Cancel") } })
         }
@@ -304,17 +317,28 @@ internal fun EditorScreen(activity: ComponentActivity) {
 
         val e = state.edit
         var playing by remember { mutableStateOf(false) }
-        val clock = remember { mutableLongStateOf(0L) }
+        // The playhead survives rotation and other activity restarts: the new player seeks back
+        // once it has loaded the media (or gives up after about five seconds).
+        var resumeAt by rememberSaveable { mutableLongStateOf(0L) }
+        val clock = remember { mutableLongStateOf(resumeAt) }
         val position: () -> Long = remember { { clock.longValue } }
         LaunchedEffect(player) {
+            var waiting = if (resumeAt > 0) 50 else 0
             while (isActive) {
+                if (waiting > 0) {
+                    waiting--
+                    if (player.duration > 0) { live.seekTo(resumeAt.coerceAtMost(player.duration - 1)); waiting = 0 }
+                    delay(100)
+                    continue
+                }
                 playing = player.isPlaying
                 clock.longValue = player.currentPosition.coerceAtLeast(0)
+                resumeAt = clock.longValue
                 delay(if (playing) 40 else 120)
             }
         }
         LaunchedEffect(speed) { player.setPlaybackSpeed(speed) }
-        val frames by produceState<List<android.graphics.Bitmap>>(emptyList(), e?.source, e?.start, e?.end) {
+        val frames by produceState<List<android.graphics.Bitmap>>(emptyList(), e?.source, e?.clips) {
             value = emptyList()
             if (e != null) try { value = filmstrip(activity.applicationContext, e) }
             catch (cancelled: CancellationException) { throw cancelled }
@@ -336,6 +360,18 @@ internal fun EditorScreen(activity: ComponentActivity) {
             val pending = session != null
             libraryAction { if (pending && e != null) projects.save(id, e) }
         }
+        fun goHome() {
+            if (!enabled) return
+            live.pause()
+            selected = null
+            val id = projectId
+            val pending = session != null
+            home = true
+            libraryAction(dialog = false) { if (pending && e != null) projects.save(id, e) }
+        }
+        val showHome = e == null || home
+        LaunchedEffect(showHome) { if (showHome && homeList == null) libraryAction(dialog = false) {} }
+        BackHandler(home && e != null) { home = false }
         fun showTool(tool: Glyph) {
             if (!enabled || e == null) return
             if (state.preview != null) state.clearPreview()
@@ -343,19 +379,40 @@ internal fun EditorScreen(activity: ComponentActivity) {
         }
         BackHandler(selected != null) { selected = null }
         val actions = EditorActions(
-            projects = ::showProjects,
+            projects = ::goHome,
             info = { if (enabled) info = true },
-            undo = { history.undo()?.let { change(it, record = false) } },
+            undo = { state.edit?.let { now -> history.undo(now)?.let { change(it, record = false) } } },
+            redo = { state.edit?.let { now -> history.redo(now)?.let { change(it, record = false) } } },
+            split = {
+                val now = state.edit
+                if (enabled && now != null && state.preview == null) {
+                    val at = clock.longValue
+                    now.split(now.clipAt(at), at)?.let { change(it) }
+                }
+            },
+            delete = {
+                val now = state.edit
+                if (enabled && now != null && state.preview == null) {
+                    now.removeClip(now.clipAt(clock.longValue))?.let { next ->
+                        change(next)
+                        if (clock.longValue >= next.length) { live.seekTo(next.length - 1); clock.longValue = next.length - 1 }
+                    }
+                }
+            },
+            trim = { index, from, to ->
+                val now = state.edit
+                if (enabled && now != null && state.preview == null) now.trimClip(index, from, to)?.let { change(it) }
+            },
             export = { live.pause(); selected = null; exporting = true },
             add = { if (e == null) video.launch(arrayOf("video/*")) else confirmReplace = true },
             play = {
                 if (player.playWhenReady && player.playbackState != Player.STATE_ENDED) live.pause()
-                else {
-                    if (player.playbackState == Player.STATE_ENDED) player.seekTo(0)
-                    player.play()
-                }
+                else live.play()
             },
-            seek = { player.seekTo(it); clock.longValue = it },
+            seek = { live.seekTo(it); clock.longValue = it },
+            scrubStart = { live.beginScrub() },
+            scrub = { live.scrubTo(it); clock.longValue = it },
+            scrubEnd = { live.endScrub(it); clock.longValue = it },
             speed = { showTool(Glyph.Speed) }, fit = { fill = !fill },
             layer = { icon ->
                 if (enabled) {
@@ -391,20 +448,65 @@ internal fun EditorScreen(activity: ComponentActivity) {
             else -> null
         }
         val tool = selected
-        EditorScreen(e, projectName, saveLabel, canUndo, enabled, playing, speed, fill, position,
+        val trimClip = remember(tool) { e?.clipAt(clock.longValue) ?: 0 }
+        val updateBanner: (@Composable () -> Unit)? = update?.let { available -> {
+            UpdateBanner(available, open = {
+                runCatching {
+                    activity.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,
+                        available.page.toUri()))
+                }
+            }) { updates.dismiss(); update = null }
+        } }
+        val cards = remember(homeList, projectId, e != null) {
+            val clock = System.currentTimeMillis()
+            homeList?.groupBy { it.id }?.map { (id, versions) ->
+                val latest = versions.firstNotNullOfOrNull { it.edit }
+                ProjectCard(id, latest?.projectName?.ifBlank { "Untitled project" } ?: "Damaged project",
+                    android.text.format.DateUtils.getRelativeTimeSpanString(versions[0].file.lastModified(), clock,
+                        android.text.format.DateUtils.MINUTE_IN_MILLIS).toString(),
+                    latest?.length, latest?.clips?.size ?: 0, versions.size, id == projectId && e != null)
+            }
+        }
+        val covers by produceState(emptyMap<String, android.graphics.Bitmap>(), homeList) {
+            val found = mutableMapOf<String, android.graphics.Bitmap>()
+            homeList?.groupBy { it.id }?.forEach { (id, versions) ->
+                val latest = versions.firstNotNullOfOrNull { it.edit } ?: return@forEach
+                cover(activity.applicationContext, latest)?.let { found[id] = it; value = found.toMap() }
+            }
+        }
+        fun latestOf(id: String) = homeList?.firstOrNull { it.id == id && it.edit != null }?.edit
+        if (showHome) HomeScreen(cards, covers, enabled, if (state.busy || state.message.startsWith("Cannot") ||
+                state.message.startsWith("Could") || state.message.startsWith("Draft unreadable")) state.message else null,
+            HomeActions(
+                create = { if (enabled) video.launch(arrayOf("video/*")) },
+                open = { id ->
+                    val edit = latestOf(id)
+                    if (enabled && edit != null) {
+                        projectId = id
+                        state.transientUri = false
+                        resetHistory()
+                        change(edit, record = false)
+                        dirty = false
+                        session = null
+                        state.message = "Opened project"
+                        home = false
+                    }
+                },
+                resume = { home = false },
+                revisions = { id -> revisionsOf = id; library = homeList },
+                duplicate = { id -> latestOf(id)?.let { edit ->
+                    libraryAction(dialog = false) { projects.save(UUID.randomUUID().toString(), edit) } } },
+                delete = { id -> deleting = id },
+                settings = { showSettings = true },
+            ), updateBanner)
+        else EditorScreen(e, projectName, saveLabel, canUndo, enabled, playing, speed, fill, position,
             hidden, frames, wave, actions, state.preview != null, notice, selected ?: Glyph.Edit,
+            canRedo = canRedo, exportLabel = if (size >= 2160) "4K" else "${size}p",
             panel = if (tool != null && e != null) {{
                 QuickControls(tool, e, { change(it) }, { music.launch(arrayOf("audio/*")) },
-                    speed, { speed = it }, fill, actions.fit) { selected = null }
+                    speed, { speed = it }, fill, actions.fit, trimClip) { selected = null }
             }} else null,
-            banner = update?.let { available -> {
-                UpdateBanner(available, open = {
-                    runCatching {
-                        activity.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,
-                            available.page.toUri()))
-                    }
-                }) { updates.dismiss(); update = null }
-            } }) {
+            banner = updateBanner) {
             AndroidView(factory = { PlayerView(it).apply { useController = false } },
                 modifier = Modifier.fillMaxSize(), update = { view ->
                     view.player = player
@@ -446,9 +548,10 @@ internal fun EditorScreen(activity: ComponentActivity) {
         if (showSettings) {
             SettingsSheet(activity, account, updates, onDismiss = { showSettings = false },
                 onProjects = ::showProjects,
+                clearTemporary = { if (exporting) null else state.clearTemporary() },
                 onSample = if (DevTools.available) {{
                     state.busy = true
-                    state.message = "Creating sample clipâ€¦"
+                    state.message = "Creating sample clip…"
                     scope.launch {
                         val uri = try { DevTools.sampleClip(activity.applicationContext) }
                             catch (cancelled: CancellationException) { throw cancelled }

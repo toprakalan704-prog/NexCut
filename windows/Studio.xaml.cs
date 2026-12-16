@@ -29,6 +29,8 @@ public partial class Studio:Window
             Position(Player.Position.TotalSeconds);
         };
         Zoom.ValueChanged+=(_,_)=>ResizeTrack();
+        Lanes.SizeChanged+=(_,_)=>UpdatePlayhead();
+        Workspace.SizeChanged+=(_,e)=>{if(e.WidthChanged)FitPanels();};
         Mix.ValueChanged+=(_,_)=>{if(!refreshing&&model.Bed!=null&&job==null)Commit(model with{Mix=Mix.Value/100},Index);};
         Refresh(-1);
         Note(File.Exists(Local.Recovery)?"A local autosave is available. Select Recover before starting another edit.":"Local workspace   /   Ctrl+I to import");
@@ -72,13 +74,14 @@ public partial class Studio:Window
     void Position(double seconds){
         updating=true;Seek.Value=seconds;updating=false;
         Clock.Text=Time(Seek.Value)+"  /  "+Time(Seek.Maximum);
+        UpdatePlayhead();
     }
     void Pause(){timer.Stop();playing=false;Player.Pause();Play.Content="▶  Play";}
     void ResetPlayer(){
         Pause();Player.Close();Player.Source=null;
         if(preview!=null){try{File.Delete(preview);}catch(IOException){}preview=null;}
         Welcome.Visibility=Visibility.Visible;
-        Viewer.Text="Monitor";
+        Viewer.Text="Program monitor";
         Seek.Maximum=Current?.Length??0;
         Position(0);
         Hint.Text=Current?.Media.Name??"Start with a clip";
@@ -90,6 +93,7 @@ public partial class Studio:Window
     void Opened(object sender,RoutedEventArgs e){
         if(preview==null)return;
         Welcome.Visibility=Visibility.Collapsed;
+        if(Player.NaturalVideoWidth>0&&Player.NaturalVideoHeight>0){Frame.Width=Player.NaturalVideoWidth;Frame.Height=Player.NaturalVideoHeight;DrawGuides();}
         Seek.Maximum=model.Duration;
         Player.Position=TimeSpan.FromSeconds(startAfterRender);
         StartPlayer();
@@ -148,32 +152,123 @@ public partial class Studio:Window
         Bin.ItemsSource=model.Bin;
         Bin.SelectedIndex=Math.Clamp(bin,0,Math.Max(0,model.Bin.Length-1));
         DropHint.Visibility=model.Bin.Length==0?Visibility.Visible:Visibility.Collapsed;
-        Track.Items.Clear();
+        BinCount.Text=model.Bin.Length==0?"":$"  {model.Bin.Length} item{(model.Bin.Length==1?"":"s")}";
+        Track.Items.Clear();AudioLane.Children.Clear();clipThumbs.Clear();clipWaves.Clear();
         double time=0;
         foreach(var c in model.Clips){
-            var block=new StackPanel();
-            block.Children.Add(new TextBlock{Text=c.Media.Name,TextTrimming=TextTrimming.CharacterEllipsis,FontWeight=FontWeights.SemiBold});
-            block.Children.Add(new TextBlock{Text=$"{Time(time)[3..]}  ·  {Num(c.Length)}s",FontSize=12,Margin=new Thickness(0,4,0,0)});
-            block.Children.Add(new Border{Background=c.Media.Kind switch{"Audio"=>Brushes.CornflowerBlue,"Still"=>Brushes.Orchid,_=>Brushes.MediumAquamarine},Height=4,Margin=new Thickness(0,5,0,0)});
-            Track.Items.Add(new ListBoxItem{Content=block,ToolTip=c.Media.Name+"   "+Time(time)});
+            var thumb=new Border{Background=new SolidColorBrush(c.Media.Kind=="Audio"?Color.FromRgb(0x1B,0x3A,0x4A):Color.FromRgb(0x3A,0x2A,0x66))};
+            var label=new StackPanel{Margin=new Thickness(6,4,6,0),VerticalAlignment=VerticalAlignment.Top};
+            label.Children.Add(new TextBlock{Text=(c.Title!=""?"T  ":"")+c.Media.Name,TextTrimming=TextTrimming.CharacterEllipsis,FontWeight=FontWeights.SemiBold,Foreground=Brushes.White});
+            label.Children.Add(new TextBlock{Text=$"{Num(c.Length)} s"+(c.Rate!=1?$"  ·  {Num(c.Rate)}×":""),FontSize=11,Foreground=new SolidColorBrush(Color.FromArgb(220,255,255,255))});
+            var shade=new Border{Background=new LinearGradientBrush(Color.FromArgb(190,10,8,18),Color.FromArgb(0,10,8,18),90),Height=34,VerticalAlignment=VerticalAlignment.Top};
+            var block=new Grid{ClipToBounds=true};block.Children.Add(thumb);block.Children.Add(shade);block.Children.Add(label);
+            var item=new ListBoxItem{Content=block,ToolTip=$"{c.Media.Name}\nStarts {Time(time)}   ·   {Num(c.Length)} s"};
+            System.Windows.Automation.AutomationProperties.SetName(item,$"Clip {Track.Items.Count+1}: {c.Media.Name}, {Num(c.Length)} seconds");
+            Track.Items.Add(item);
+            clipThumbs.Add(thumb);
+            var wave=new System.Windows.Shapes.Path{Stretch=Stretch.Fill,Fill=(Brush)FindResource("Cyan"),Opacity=.8,Margin=new Thickness(0,4,0,4)};
+            AudioLane.Children.Add(new Border{Background=new SolidColorBrush(c.Media.Audio?Color.FromRgb(0x16,0x30,0x3B):Color.FromRgb(0x1E,0x1B,0x2A)),CornerRadius=new CornerRadius(4),
+                BorderBrush=(Brush)FindResource("Lane"),BorderThickness=new Thickness(0,0,1,0),ClipToBounds=true,
+                Child=c.Media.Audio?wave:new TextBlock{Text="no audio",FontSize=11,Foreground=Brushes.Gray,Margin=new Thickness(6,0,0,0),VerticalAlignment=VerticalAlignment.Center}});
+            clipWaves.Add(wave);
             time+=c.Length;
         }
         ResizeTrack();
         Track.SelectedIndex=Math.Min(index,model.Clips.Length-1);
         EmptyTrack.Visibility=model.Clips.Length==0?Visibility.Visible:Visibility.Collapsed;
-        Total.Text="Timeline   "+Time(time);
-        Bed.Text=model.Bed==null?"No soundtrack":$"♫  {model.Bed.Name}   /   {model.Mix:P0}";
-        if(model.Tracks.Length>0)Bed.Text+=$"    ·    Audio Lab: {model.Tracks.Length} layers";
+        Total.Text=Time(time);
+        Bed.Text=model.Bed==null?"No soundtrack":$"♫  {model.Bed.Name}   ·   {model.Mix:P0}";
+        if(model.Tracks.Length>0)Bed.Text+=$"    ·    Audio Lab: {model.Tracks.Length} layer{(model.Tracks.Length==1?"":"s")}";
+        BedWave.Data=null;
         Mix.Value=model.Mix*100;
         Mix.IsEnabled=RemoveBed.IsEnabled=model.Bed!=null;
-        UndoButton.IsEnabled=history.Count>0;RedoButton.IsEnabled=future.Count>0;
+        UndoButton.IsEnabled=UndoItem.IsEnabled=history.Count>0;RedoButton.IsEnabled=RedoItem.IsEnabled=future.Count>0;
+        _=LoadVisuals(++visualEpoch);
         Recovery.IsEnabled=File.Exists(Local.Recovery)||Local.Revisions().Any();Cancel.IsEnabled=job!=null;
         ResetPlayer();
         refreshing=false;LoadClip();
     }
+    readonly List<Border> clipThumbs=[];
+    readonly List<System.Windows.Shapes.Path> clipWaves=[];
+    int visualEpoch;
+    /// Widths are exactly proportional to clip length so the ruler, playhead and lanes line up.
     void ResizeTrack(){
-        for(int i=0;i<Track.Items.Count;i++)
-            ((ListBoxItem)Track.Items[i]).Width=Math.Clamp(80+model.Clips[i].Length*Zoom.Value,148,4000);
+        double px=Zoom.Value;
+        for(int i=0;i<Track.Items.Count;i++){
+            double w=Math.Max(1,model.Clips[i].Length*px);
+            ((ListBoxItem)Track.Items[i]).Width=w;
+            ((FrameworkElement)AudioLane.Children[i]).Width=w;
+        }
+        double total=model.Duration*px;
+        BedLane.Width=model.Bed==null?0:Math.Max(1,total);
+        BedLane.Visibility=model.Bed==null?Visibility.Hidden:Visibility.Visible;
+        Lanes.Width=total+40;
+        DrawRuler(total);
+        UpdatePlayhead();
+    }
+    void DrawRuler(double total){
+        Ruler.Children.Clear();
+        Ruler.Width=total+40;
+        if(model.Clips.Length==0)return;
+        double px=Zoom.Value,step=new[]{.5,1,2,5,10,15,30,60,120,300,600,1200}.First(x=>x*px>=72||x==1200);
+        var muted=(Brush)FindResource("Muted");
+        for(double t=0;t<=model.Duration+1e-6;t+=step){
+            double x=Math.Round(t*px);
+            Ruler.Children.Add(new System.Windows.Shapes.Line{X1=x+.5,X2=x+.5,Y1=14,Y2=22,Stroke=muted,StrokeThickness=1});
+            var label=new TextBlock{Text=t<3600?TimeSpan.FromSeconds(t).ToString(step<1?@"m\:ss\.f":@"m\:ss"):TimeSpan.FromSeconds(t).ToString(@"h\:mm\:ss"),FontSize=10,Foreground=muted};
+            Canvas.SetLeft(label,x+3);Canvas.SetTop(label,1);Ruler.Children.Add(label);
+            for(int k=1;k<4&&step*px>=40;k++){
+                double m=Math.Round((t+step*k/4)*px);
+                if(m>total)break;
+                Ruler.Children.Add(new System.Windows.Shapes.Line{X1=m+.5,X2=m+.5,Y1=18,Y2=22,Stroke=muted,StrokeThickness=1,Opacity=.5});
+            }
+        }
+    }
+    static System.Windows.Media.Imaging.BitmapImage Picture(string path){
+        var image=new System.Windows.Media.Imaging.BitmapImage();
+        image.BeginInit();image.CacheOption=System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
+        image.DecodePixelHeight=96;image.UriSource=new Uri(path);image.EndInit();image.Freeze();
+        return image;
+    }
+    static Geometry WaveSlice(double[] peaks,double from,double to){
+        int a=(int)Math.Clamp(from*peaks.Length,0,peaks.Length-1),b=(int)Math.Clamp(to*peaks.Length,a+1,peaks.Length);
+        var g=new StreamGeometry();
+        using(var ctx=g.Open()){
+            double Level(double v)=>Math.Max(.02,Math.Sqrt(v));
+            ctx.BeginFigure(new Point(0,0),true,true);
+            for(int i=a;i<b;i++)ctx.LineTo(new Point(i-a,-Level(peaks[i])),false,false);
+            for(int i=b-1;i>=a;i--)ctx.LineTo(new Point(i-a,Level(peaks[i])),false,false);
+            // Invisible bounds so quiet audio stays small instead of being stretched to the lane height.
+            ctx.BeginFigure(new Point(0,-1),false,false);ctx.LineTo(new Point(0,1),false,false);
+        }
+        g.Freeze();return g;
+    }
+    /// Thumbnails and waveforms load in the background; a newer Refresh abandons older work.
+    async Task LoadVisuals(int epoch){
+        if(!Engine.VisualsEnabled)return;
+        var clips=model.Clips;var bed=model.Bed;
+        try{
+            for(int i=0;i<clips.Length&&epoch==visualEpoch;i++){
+                var c=clips[i];
+                if(await Engine.Thumbnail(c.Media,c.In+(c.Out-c.In)*.25,CancellationToken.None) is string png&&epoch==visualEpoch){
+                    var pic=Picture(png);
+                    double tile=64*pic.PixelWidth/Math.Max(1.0,pic.PixelHeight);
+                    clipThumbs[i].Background=new ImageBrush(pic){TileMode=TileMode.Tile,ViewportUnits=BrushMappingMode.Absolute,Viewport=new Rect(0,0,tile,64),Stretch=Stretch.UniformToFill};
+                }
+                if(await Engine.Waveform(c.Media,CancellationToken.None) is double[] peaks&&epoch==visualEpoch)
+                    clipWaves[i].Data=WaveSlice(peaks,c.In/c.Media.Seconds,c.Out/c.Media.Seconds);
+            }
+            if(bed!=null&&epoch==visualEpoch&&await Engine.Waveform(bed,CancellationToken.None) is double[] music&&epoch==visualEpoch)
+                BedWave.Data=WaveSlice(music,0,Math.Min(1,model.Duration/bed.Seconds));
+        }catch(Exception ex) when(ex is IOException or InvalidDataException or TimeoutException or UnauthorizedAccessException){
+            if(epoch==visualEpoch)Note("Timeline thumbnails unavailable: "+ex.Message);
+        }
+    }
+    async void BinThumbLoaded(object s,RoutedEventArgs e){
+        if(!Engine.VisualsEnabled||s is not Image{Tag:Source src} img||img.Source!=null||src.Kind=="Audio")return;
+        try{
+            if(await Engine.Thumbnail(src,Math.Min(1,src.Seconds/4),CancellationToken.None) is string png&&ReferenceEquals(img.Tag,src))img.Source=Picture(png);
+        }catch(Exception ex) when(ex is IOException or InvalidDataException or TimeoutException or UnauthorizedAccessException){}
     }
     internal bool HasUnappliedInspectorChanges(){
         if(Current is not Clip c)return false;
@@ -183,7 +278,7 @@ public partial class Studio:Window
                Art.SelectedIndex!=c.Art||rotation!=c.Turns;
     }
     internal void UpdateInspectorState(){
-        if(loadingClip||ApplyButton==null)return;
+        if(loadingClip||ApplyButton==null||Track==null)return;
         bool modified=HasUnappliedInspectorChanges();
         ApplyButton.Content=modified?"Apply *":"Apply";
     }
@@ -201,6 +296,9 @@ public partial class Studio:Window
         loadingClip=true;
         try{
             Fields.IsEnabled=Current!=null;
+            Fields.Visibility=ApplyButton.Visibility=Current!=null?Visibility.Visible:Visibility.Collapsed;
+            InspectorEmpty.Visibility=Current!=null?Visibility.Collapsed:Visibility.Visible;
+            ClipName.Text=Current is Clip shown?$"Clip {Index+1} of {model.Clips.Length}   ·   {shown.Media.Name}":"";
             if(preview==null){
                 Seek.Maximum=Current?.Length??0;
                 Position(0);
@@ -234,12 +332,14 @@ public partial class Studio:Window
         Local.Save(next,Local.Recovery);
         history.Add(model);if(history.Count>60)history.RemoveAt(0);future.Clear();
         model=next;dirty=true;Refresh(index);Note("Autosaved   /   Apply inspector changes before preview or export");
+        SaveNote($"Autosaved {DateTime.Now:HH:mm}   ·   not saved to a project file");
     }
     void Travel(List<Project> from,List<Project> to){
         if(from.Count==0)return;
         Local.Save(from[^1],Local.Recovery);
         to.Add(model);model=from[^1];from.RemoveAt(from.Count-1);
         dirty=true;Refresh(Math.Max(0,Index));Note("Autosaved");
+        SaveNote($"Autosaved {DateTime.Now:HH:mm}   ·   not saved to a project file");
     }
     void Undo(object s,RoutedEventArgs e)=>Try(()=>Travel(history,future));
     void Redo(object s,RoutedEventArgs e)=>Try(()=>Travel(future,history));
@@ -308,10 +408,11 @@ public partial class Studio:Window
         var dialog=new SaveFileDialog{Filter="NexCut project|*.nexcut",FileName="Untitled.nexcut"};
         if(dialog.ShowDialog(this)!=true)return;
         Local.Save(model,dialog.FileName);dirty=false;Note("Saved   /   "+dialog.FileName);
+        SaveNote($"Saved {DateTime.Now:HH:mm}   ·   {Path.GetFileName(dialog.FileName)}");
     });
     void NewProject(object s,RoutedEventArgs e)=>Try(()=>{
         if(!CanReplace())return;
-        history.Clear();future.Clear();model=Project.Empty;dirty=false;Refresh(-1);Note("New project");
+        history.Clear();future.Clear();model=Project.Empty;dirty=false;Refresh(-1);Note("New project");SaveNote("New project");
     });
     async Task OpenFile(string path){
         if(job!=null||!CanReplace())return;
@@ -325,10 +426,11 @@ public partial class Studio:Window
                 return locate.ShowDialog(this)==true?locate.FileName:null;
             }).Task);
             model=next;history.Clear();future.Clear();dirty=path==Local.Recovery||Local.Revisions().Contains(path);Refresh(0);Note("Opened   /   "+path);
+            SaveNote(dirty?"Recovered draft   ·   not saved to a project file":$"Opened   ·   {Path.GetFileName(path)}");
         });
     }
     void Recover(object s,RoutedEventArgs e)=>Try(()=>{
-        var menu=new ContextMenu{PlacementTarget=Recovery};
+        var menu=new ContextMenu{PlacementTarget=FileMenu,Placement=System.Windows.Controls.Primitives.PlacementMode.Bottom};
         foreach(var path in Local.Revisions().Prepend(Local.Recovery).Where(File.Exists)){
             var entry=new MenuItem{Header=(path==Local.Recovery?"Current autosave":"Revision")+"   ·   "+File.GetLastWriteTime(path).ToString("MMM d, HH:mm:ss.fff")};
             entry.Click+=async (_,_)=>await OpenFile(path);
@@ -343,9 +445,90 @@ public partial class Studio:Window
     }
     void Theme(object s,RoutedEventArgs e){
         light=!light;
-        foreach(var (key,a,b) in new[]{("Ground","#0D1015","#E3E9ED"),("Panel","#171C24","#FFFFFF"),("Field","#242C38","#EAF1F5"),("Ink","#F1F5FA","#16202A"),("Muted","#A4B3C6","#435567")})
+        foreach(var (key,a,b) in new[]{("Ground","#11111B","#ECEAF2"),("Panel","#1A1726","#FFFFFF"),("Field","#2A2440","#E4E0EE"),
+                                       ("Ink","#F4F3F7","#1C1530"),("Muted","#B3ADC6","#565070"),("Lane","#15131F","#F3F1F8"),("SectionInk","#F2C36F","#6B3FC4")})
             Resources[key]=new SolidColorBrush((Color)ColorConverter.ConvertFromString(light?b:a));
+        ThemeToggle.IsChecked=light;
     }
+    void ExitApp(object s,RoutedEventArgs e)=>Close();
+    void About(object s,RoutedEventArgs e){
+        var version=typeof(Studio).Assembly.GetCustomAttributes(typeof(System.Reflection.AssemblyInformationalVersionAttribute),false)
+            .OfType<System.Reflection.AssemblyInformationalVersionAttribute>().FirstOrDefault()?.InformationalVersion??"";
+        MessageBox.Show(this,$"NexCut Studio {version}\n\nFree, local-first video editing. No ads, no subscriptions, no watermarks and no required account. Your media stays on this PC.",
+            "About NexCut Studio",MessageBoxButton.OK,MessageBoxImage.Information);
+    }
+    double mediaWidth=280,inspectorWidth=310;
+    /// Keeps the preview usable on small screens: side panels shrink before the monitor does.
+    void FitPanels(){
+        double room=Workspace.ActualWidth-12-12-360;
+        double media=MediaToggle.IsChecked?mediaWidth:0,inspector=InspectorToggle.IsChecked?inspectorWidth:0;
+        if(room<=0||media+inspector<=room){
+            if(MediaToggle.IsChecked)MediaColumn.Width=new GridLength(mediaWidth);
+            if(InspectorToggle.IsChecked)InspectorColumn.Width=new GridLength(inspectorWidth);
+            return;
+        }
+        double scale=room/(media+inspector);
+        if(MediaToggle.IsChecked)MediaColumn.Width=new GridLength(Math.Max(190,media*scale));
+        if(InspectorToggle.IsChecked)InspectorColumn.Width=new GridLength(Math.Max(230,inspector*scale));
+    }
+    void TogglePanels(object s,RoutedEventArgs e){
+        if(MediaToggle.IsChecked!=(MediaColumn.ActualWidth>0)){
+            if(MediaToggle.IsChecked)MediaColumn.Width=new GridLength(mediaWidth);
+            else{mediaWidth=Math.Max(200,MediaColumn.ActualWidth);MediaColumn.Width=new GridLength(0);}
+        }
+        if(InspectorToggle.IsChecked!=(InspectorColumn.ActualWidth>0)){
+            if(InspectorToggle.IsChecked)InspectorColumn.Width=new GridLength(inspectorWidth);
+            else{inspectorWidth=Math.Max(240,InspectorColumn.ActualWidth);InspectorColumn.Width=new GridLength(0);}
+        }
+        MediaPanel.Visibility=MediaSplit.Visibility=MediaToggle.IsChecked?Visibility.Visible:Visibility.Collapsed;
+        InspectorPanel.Visibility=InspectorSplit.Visibility=InspectorToggle.IsChecked?Visibility.Visible:Visibility.Collapsed;
+    }
+    void ToggleGuides(object s,RoutedEventArgs e){
+        Guides.Visibility=GuidesToggle.IsChecked?Visibility.Visible:Visibility.Collapsed;
+        DrawGuides();
+    }
+    /// Action-safe (90%) and title-safe (80%) frames, rule-of-thirds lines and a centre mark, sized to the video frame.
+    void DrawGuides(){
+        Guides.Children.Clear();
+        double w=Frame.Width,h=Frame.Height,t=Math.Max(1,h/360);
+        var ink=new SolidColorBrush(Color.FromArgb(150,255,255,255));ink.Freeze();
+        void Box(double inset,Brush brush,DoubleCollection? dash=null){
+            var r=new System.Windows.Shapes.Rectangle{Width=w*(1-2*inset),Height=h*(1-2*inset),Stroke=brush,StrokeThickness=t,StrokeDashArray=dash};
+            Canvas.SetLeft(r,w*inset);Canvas.SetTop(r,h*inset);Guides.Children.Add(r);
+        }
+        void Line(double x1,double y1,double x2,double y2)=>Guides.Children.Add(new System.Windows.Shapes.Line{X1=x1,Y1=y1,X2=x2,Y2=y2,Stroke=ink,StrokeThickness=t,StrokeDashArray=[4,4]});
+        Box(.05,ink);Box(.10,(Brush)FindResource("Gold"),[6,4]);
+        Line(w/3,0,w/3,h);Line(2*w/3,0,2*w/3,h);Line(0,h/3,w,h/3);Line(0,2*h/3,w,2*h/3);
+        double c=h/30;
+        Guides.Children.Add(new System.Windows.Shapes.Line{X1=w/2-c,Y1=h/2,X2=w/2+c,Y2=h/2,Stroke=ink,StrokeThickness=t});
+        Guides.Children.Add(new System.Windows.Shapes.Line{X1=w/2,Y1=h/2-c,X2=w/2,Y2=h/2+c,Stroke=ink,StrokeThickness=t});
+    }
+    void PreviousClip(object s,RoutedEventArgs e){if(Current!=null&&Index>0)Track.SelectedIndex=Index-1;}
+    void NextClip(object s,RoutedEventArgs e){if(Current!=null&&Index<model.Clips.Length-1)Track.SelectedIndex=Index+1;}
+    double Offset(int i)=>model.Clips.Take(i).Sum(c=>c.Length);
+    double TimelineTime=>preview!=null?Seek.Value:Index>=0?Offset(Index)+Seek.Value:0;
+    void RulerClick(object s,MouseButtonEventArgs e){
+        if(job!=null||model.Clips.Length==0)return;
+        double t=Math.Clamp(e.GetPosition(Ruler).X/Zoom.Value,0,model.Duration);
+        if(preview!=null){Seek.Value=t;return;}
+        int i=0;
+        while(i<model.Clips.Length-1&&t>=Offset(i+1))i++;
+        if(i!=Index)Track.SelectedIndex=i;
+        Seek.Value=Math.Clamp(t-Offset(i),0,Seek.Maximum);
+    }
+    void FitTimeline(object s,RoutedEventArgs e){
+        if(model.Duration<=0)return;
+        Zoom.Value=Math.Clamp((TimelineScroll.ViewportWidth-24)/model.Duration,Zoom.Minimum,Zoom.Maximum);
+    }
+    void UpdatePlayhead(){
+        bool show=model.Clips.Length>0;
+        Playhead.Visibility=PlayheadCap.Visibility=show?Visibility.Visible:Visibility.Collapsed;
+        if(!show)return;
+        double x=Math.Round(TimelineTime*Zoom.Value);
+        Canvas.SetLeft(Playhead,x-1);Canvas.SetLeft(PlayheadCap,x);
+        Playhead.Height=Lanes.ActualHeight;
+    }
+    void SaveNote(string text)=>SaveState.Text=text;
     void OpenAccount(object s,RoutedEventArgs e){
         if(job!=null){Status.Text="Account is available after the current job finishes.";return;}
         new AccountWindow{Owner=this}.ShowDialog();
@@ -377,6 +560,7 @@ public partial class Studio:Window
                 case Key.L:OpenAudio(s,e);break;
                 case Key.D:Browse(s,e);break;
                 case Key.K:EditCredit(s,e);break;
+                case Key.N:NewProject(s,e);break;
                 case Key.I:Import(s,e);break; case Key.O:Open(s,e);break;case Key.S:Save(s,e);break;
                 case Key.Z:Undo(s,e);break;case Key.Y:Redo(s,e);break;case Key.E:Export(s,e);break;default:return;
             }
@@ -384,8 +568,15 @@ public partial class Studio:Window
             if(e.Key==Key.Left)Earlier(s,e);
             else if(e.Key==Key.Right)Later(s,e);
             else return;
-        }else if(e.Key==Key.Space)Toggle(s,e);
-        else if(e.Key==Key.S)Split(s,e);else if(e.Key==Key.Delete)Remove(s,e);else return;
+        }else if(Keyboard.Modifiers==ModifierKeys.Shift){
+            if(e.Key==Key.Z)FitTimeline(s,e);else return;
+        }else if(Keyboard.Modifiers!=ModifierKeys.None)return;
+        else if(e.Key==Key.Space)Toggle(s,e);
+        else if(e.Key==Key.S)Split(s,e);else if(e.Key==Key.Delete)Remove(s,e);
+        else if(e.Key==Key.P)PreviewEdit(s,e);
+        else if(e.Key==Key.G){GuidesToggle.IsChecked=!GuidesToggle.IsChecked;ToggleGuides(s,e);}
+        else if(e.Key==Key.PageUp)PreviousClip(s,e);else if(e.Key==Key.PageDown)NextClip(s,e);
+        else return;
         e.Handled=true;
     }
 }

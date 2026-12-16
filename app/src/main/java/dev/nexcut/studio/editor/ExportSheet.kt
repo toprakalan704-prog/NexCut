@@ -162,7 +162,7 @@ private fun ChoiceRow(choices: List<Choice>) {
         choices.forEach { c ->
             val shape = RoundedCornerShape(12.dp)
             Column(Modifier.weight(1f).heightIn(min = 52.dp).clip(shape)
-                .background(if (c.selected) Color(0xFF2A2140) else Background)
+                .background(if (c.selected) DeepPurple else Background)
                 .border(if (c.selected) 2.dp else 1.dp, if (c.selected) Primary else Outline, shape)
                 .clickable(enabled = c.enabled && !c.selected, role = Role.RadioButton, onClick = c.pick)
                 .semantics { selected = c.selected; if (!c.enabled) disabled() }

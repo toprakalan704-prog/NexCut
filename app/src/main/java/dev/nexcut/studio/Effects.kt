@@ -112,7 +112,9 @@ class TitleArt(context: Context) {
 }
 
 /** Export overlay. Re-renders only when the number of visible characters changes. */
-class TitleOverlay(private val art: TitleArt, private val edit: Edit, private val width: Int, private val height: Int) : BitmapOverlay() {
+/** [offsetMs] is where this clip starts on the timeline, so the title animation runs on timeline time. */
+class TitleOverlay(private val art: TitleArt, private val edit: Edit, private val width: Int, private val height: Int,
+                   private val offsetMs: Long = 0) : BitmapOverlay() {
     private var first = C.TIME_UNSET
     private var shown = -1
     private var bitmap: Bitmap? = null
@@ -120,7 +122,7 @@ class TitleOverlay(private val art: TitleArt, private val edit: Edit, private va
 
     private fun frameAt(us: Long): TitleFrame {
         if (first == C.TIME_UNSET) first = us
-        return TitleMotion.at(edit.titleAnimation, edit.title.length, (us - first) / 1000)
+        return TitleMotion.at(edit.titleAnimation, edit.title.length, offsetMs + (us - first) / 1000)
     }
 
     override fun getBitmap(presentationTimeUs: Long): Bitmap {
