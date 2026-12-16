@@ -1,3 +1,23 @@
+# NexCut Studio 0.5.0-dev · Rev 3 workspace · not released
+
+- New workspace layout:
+  - menu bar with shortcuts shown;
+  - quick undo/redo and a save-state indicator in the title bar;
+  - resizable media and inspector panels that can be hidden;
+  - a grouped inspector with an empty state.
+- Timeline lanes:
+  - V1 with clip thumbnails, A1 with each clip's audio waveform, A2 with the soundtrack;
+  - a time ruler you can click to seek, and a gold playhead;
+  - clip widths proportional to duration, with Fit (`Shift+Z`).
+- Preview: the frame follows the video's aspect ratio, and safe-area and rule-of-thirds guides can be turned on (`G`).
+- New shortcuts:
+  - `Ctrl+N` new project, `P` render preview;
+  - Page Up / Page Down for the previous or next clip;
+  - single-letter shortcuts no longer fire with Shift or Ctrl held.
+- Brand colours (gold `#F2C36F`, purple `#8545E8`) replace the old mint accents. The light theme uses a darker purple for labels to keep contrast.
+- Thumbnails and waveforms are made locally by the restricted media worker and cached for 30 days.
+- No change to the project format, export pipeline or encoder selection.
+
 # NexCut Mobile 0.2.0-alpha02-rev2 · Box debug build, not released
 
 - versionCode 9.

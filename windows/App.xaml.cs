@@ -50,6 +50,7 @@ public partial class App:Application
             if(!first){Shutdown(2);return;}
             Directory.CreateDirectory(Local.Root);
             ClearCache();
+            try{Engine.PruneVisuals();}catch(UnauthorizedAccessException){}
             await Engine.Verify();
             ShutdownMode=ShutdownMode.OnMainWindowClose;
             Launch();

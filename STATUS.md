@@ -1,3 +1,45 @@
+# 16 December 2026 · Rev 3 foundation (branch claude/rev3-foundation)
+
+Built on `ani/rev2-stabilize` (826f11e, Mobile 0.2.0-alpha02-rev2). The uncommitted website contact-email change was preserved. Feature freeze respected: no sign-in, cloud, Supabase or Cloudflare work.
+
+## Completed and tested
+- **NexCut Studio workspace redesign (Windows)**. The layout is new, not a re-skin:
+  - menu bar (File, Edit, View, Tools, Help), with every item wired to an existing command;
+  - quick undo/redo and a save-state indicator;
+  - resizable media and inspector panels that can be hidden, and shrink on narrow windows so the preview stays usable;
+  - media list with thumbnails;
+  - inspector grouped into Trim, Speed and audio, Picture and Title, with an empty state when no clip is selected;
+  - preview frame sized to the video, with optional safe-area guides (`G`);
+  - multi-lane timeline:
+    - V1 thumbnails, A1 clip waveforms, A2 soundtrack waveform;
+    - a ruler you can click to seek;
+    - a gold playhead, and clip widths exactly proportional to duration.
+- Thumbnails and waveforms come from `windows/Visuals.cs`. They use the existing restricted worker and private `.nexcut-*` staging, are cached under `%LOCALAPPDATA%\NexCut\Studio\visuals` (pruned at 30 days or 3,000 files), and never leave the PC.
+- Brand tokens live in `windows/App.xaml` and `design/BRAND.md`.
+- **Evidence (Windows 11 x64, this laptop):**
+  - `dotnet build -c Release`: 0 warnings, 0 errors.
+  - `windows/Test.ps1` in a fresh folder: passed, 121 PASS lines, A/V offset within ±30 ms. It covers edit, recover, audio, frame accuracy, profile and Media Hub window checks against the new layout.
+  - New test-only `--window-shot` check: thumbnails and waveforms loaded from fixture media.
+  - Clean `Build.ps1` with Inno Setup produced `NexCut-Setup-0.5.0-dev-x64.exe` (126 MB). `VerifyRelease.ps1` passed, including the check that no test methods ship.
+  - Screenshots in `docs/renders/windows/`: before at 1440 px; after at 1024, 1440 and 1920 px, with a preview, and in the light theme with guides.
+
+## Not changed on purpose
+- Snapping, free clip positioning, keyframes and extra video tracks: the engine renders one sequential track, so these controls were left out rather than faked.
+- Audio Lab, Export, Media Hub, Review and Account dialogs keep their older styling. Next step: move them onto the App.xaml tokens.
+
+## Not started this session
+- Android redesign to the new mock-ups (home screen, editor panels, tablet layouts).
+- Hardware-encoder validation on AMD and NVIDIA (the driver here is too old for NVENC 13.1, and there is no AMD device).
+- Physical-device testing for Android.
+
+## Decisions for the owner
+1. One brand symbol for both apps: the N mark (Studio now) or gold scissors (Android rev2 icon).
+2. `site/release.config.json` now contains a personal Gmail address as the public contact. It will appear on the privacy, terms and delete-account pages once deployed. Consider a dedicated address.
+3. Whether to merge `ani/rev2-stabilize` and this branch into PR toprakalan704-prog/NexCut#1, or open a separate PR.
+
+## Files changed
+`windows/Studio.xaml`, `windows/Studio.xaml.cs`, `windows/Visuals.cs` (new), `windows/App.xaml`, `windows/App.xaml.cs`, `windows/WindowChecks.cs` (test-only), `README.md`, `STATUS.md`, `CHANGELOG.md`, `design/BRAND.md` (new), `docs/renders/windows/*` (new).
+
 # 15 December 2026 · 0.5.0-dev and 0.1.0-alpha03 hardening
 
 - **Public status website**: Live static site deployed on Vercel at `https://nexcutstudio.vercel.app/` with zero analytics, cookies or public binary download links. All application builds remain private development artifacts (Windows unsigned, Android debug-signed/unsigned release).

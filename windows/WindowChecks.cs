@@ -135,6 +135,26 @@ public partial class Studio
             using var output=File.Create(At(file));
             png.Save(output);
         }
+        if(mode=="--window-shot"){
+            // Workspace screenshots with real thumbnails and waveforms (test builds only).
+            Engine.VisualsEnabled=true;
+            await win.LoadFiles([At("test.mp4"),At("card.png"),At("bed.wav")]);
+            win.Bin.SelectedIndex=0;win.Add(win,new());
+            win.Bin.SelectedIndex=2;win.Soundtrack(win,new());
+            win.Track.SelectedIndex=1;win.Caption.Text="Field test";win.Apply(win,new());
+            win.Track.SelectedIndex=0;
+            for(int i=0;i<300&&(win.BedWave.Data==null||win.clipThumbs.Any(t=>t.Background is not ImageBrush));i++)await Task.Delay(100);
+            Require(win.BedWave.Data!=null&&win.clipThumbs.All(t=>t.Background is ImageBrush),"timeline thumbnails and waveforms");
+            win.FitTimeline(win,new());win.Seek.Value=4;
+            foreach(var (w,h) in new[]{(1440,900),(1920,1080),(1024,700)}){
+                win.Width=w;win.Height=h;await Task.Delay(400);
+                Snapshot($"studio-{w}.png");
+            }
+            win.GuidesToggle.IsChecked=true;win.ToggleGuides(win,new());win.Theme(win,new());
+            win.Width=1440;win.Height=900;await Task.Delay(400);
+            Snapshot("studio-light-guides.png");
+            win.Close();return;
+        }
         if(mode=="--window-edit"){
             await win.LoadFiles([At("test.mp4"),At("card.png"),At("bed.wav")]);
             win.StartAt.Text="1";win.EndAt.Text="11";win.Fade.Text="0.15";win.Caption.Text="NexCut   /   Field test";
