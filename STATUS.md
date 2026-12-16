@@ -36,7 +36,13 @@ Built on `ani/rev2-stabilize` (826f11e, Mobile 0.2.0-alpha02-rev2). The uncommit
 - **Gaps:** no physical-device test; the render tests use Robolectric, not a real phone.
 
 ## Live-site privacy issue found 16 December
-The production deployment at nexcutstudio.vercel.app came from a local folder deploy on 15 December, not from Git, and it publishes the owner's personal address on its public pages. Fixing it needs the owner's approval for a production change.
+The production deployment at nexcutstudio.vercel.app came from a local folder deploy on 15 December, not from Git, and it published the owner's personal address on its public pages.
+- **Fixed with the owner's approval:** production was rolled back to the 14 December build from `main` (dpl_9rM8AE6g…). Before the rollback, every page of that build was checked and none contains an email address.
+- **Checked after the rollback, as an anonymous visitor:**
+  - `/`, `/android`, `/windows` and `/guide` return 200 and contain no email address;
+  - `/privacy`, `/terms` and `/delete-account` return 404, because that build predates them.
+- **Still containing the address:** the former production deployment (`nexcutstudio-h8ykkzjq8-…`) and one preview from a local folder deploy (`nexcutstudio-fovr8wjgi-…`). Both are behind Vercel sign-in, so anonymous visitors are redirected. They were left unchanged by request.
+- **Consequences:** the redesigned site and its policy pages are offline until a Git-built production release, which needs a non-personal contact address. Rolled back means Vercel will not auto-promote new `main` builds until production is promoted again.
 
 ## Not changed on purpose
 - Snapping, free clip positioning, keyframes and extra video tracks: the engine renders one sequential track, so these controls were left out rather than faked.
