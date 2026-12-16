@@ -13,7 +13,7 @@ Brief: `Claude_Opus_5.5_Prompt.md` with the owner's reference pack (6 Alight Mot
 - Android:
   - `:core:test :app:testDebugUnitTest`: 82 tests, 0 failures. New: `EditorLayoutTest`, `StorageTest`, `NoticesTest`.
   - Renders: before images are in `docs/renders/android/before-*.png`, after images in `docs/renders/*.png`. Portrait renders are unchanged.
-  - `verify.ps1` in a clean worktree: see the result line below.
+  - `verify.ps1` in a clean worktree at 836bb43: passed (core and app tests, renders, lint, debug and release builds, bundle). Permissions: INTERNET plus the dynamic-receiver permission only. Test APK `nexcut-0.2.0-alpha03-rev4-TEST-debug.apk`, SHA-256 AF9D7903…7A4B (gitignored).
 - Windows (Studio code unchanged): `windows/Test.ps1` in a fresh folder exited 0 with 128 PASS lines; A/V offsets −20 to +30 ms.
 
 ## Not done or not verified
