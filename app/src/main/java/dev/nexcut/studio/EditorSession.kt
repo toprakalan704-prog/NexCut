@@ -379,6 +379,19 @@ internal fun EditorScreen(activity: ComponentActivity) {
                     now.split(now.clipAt(at), at)?.let { change(it) }
                 }
             },
+            delete = {
+                val now = state.edit
+                if (enabled && now != null && state.preview == null) {
+                    now.removeClip(now.clipAt(clock.longValue))?.let { next ->
+                        change(next)
+                        if (clock.longValue >= next.length) { live.seekTo(next.length - 1); clock.longValue = next.length - 1 }
+                    }
+                }
+            },
+            trim = { index, from, to ->
+                val now = state.edit
+                if (enabled && now != null && state.preview == null) now.trimClip(index, from, to)?.let { change(it) }
+            },
             export = { live.pause(); selected = null; exporting = true },
             add = { if (e == null) video.launch(arrayOf("video/*")) else confirmReplace = true },
             play = {
@@ -477,7 +490,7 @@ internal fun EditorScreen(activity: ComponentActivity) {
             ), updateBanner)
         else EditorScreen(e, projectName, saveLabel, canUndo, enabled, playing, speed, fill, position,
             hidden, frames, wave, actions, state.preview != null, notice, selected ?: Glyph.Edit,
-            canRedo = canRedo,
+            canRedo = canRedo, exportLabel = if (size >= 2160) "4K" else "${size}p",
             panel = if (tool != null && e != null) {{
                 QuickControls(tool, e, { change(it) }, { music.launch(arrayOf("audio/*")) },
                     speed, { speed = it }, fill, actions.fit, trimClip) { selected = null }

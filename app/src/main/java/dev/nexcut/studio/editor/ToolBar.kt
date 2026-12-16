@@ -51,7 +51,8 @@ enum class Glyph(val path: String, val solid: Boolean = false) {
     Close("M6 6L18 18 M18 6L6 18"),
     Star("M12 3L14.6 8.9L21 9.5L16.2 13.7L17.6 20L12 16.7L6.4 20L7.8 13.7L3 9.5L9.4 8.9Z"),
     Redo("M15 5L20 10L15 15 M20 10H9C1 10 1 20 9 20H14"),
-    Split("M12 2V22 M9 6H3V18H9 M15 6H21V18H15")
+    Split("M12 2V22 M9 6H3V18H9 M15 6H21V18H15"),
+    Delete("M4 7H20 M9 7V4H15V7 M6 7L7 20H17L18 7 M10 11V16 M14 11V16")
 }
 
 @Composable

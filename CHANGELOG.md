@@ -7,10 +7,15 @@
   - a menu on each card: open, earlier versions, duplicate, delete;
   - the open project is outlined in gold, and Back from Home returns to it;
   - the editor's back arrow now goes to Home instead of opening the projects dialog.
-- Editor:
-  - colours now follow the brand: gold Export, gold selected clip and playhead, cyan music waveform, purple title lane;
-  - Layers is collapsed by default, so the timeline sits higher;
+- Editor, laid out like the mockups:
+  - header: project name, an export size chip (opens the export sheet) and a gold Export button;
+  - transport: time on the left, previous / play / next in the centre, playback speed on the right;
+  - timeline edit bar: Split, Delete clip, Undo, Redo and zoom;
+  - lane headers for text, video and music, which show or hide each layer in the preview (replacing the Layers list);
+  - the clip under the playhead has gold trim handles: drag either end and release to apply, as one undo step. Screen readers get "one second earlier/later" actions;
+  - brand colours: gold selection and playhead, cyan music waveform, purple title lane;
   - the tool bar reads Trim, Text, Audio, Speed, Fit.
+- Delete clip removes the clip under the playhead; the last clip cannot be deleted (core `removeClip`, with tests).
 - Removed two controls that did not do what they said:
   - the disabled Captions "Soon" tool;
   - "Add clip", which replaced the whole video. Use New project on Home.

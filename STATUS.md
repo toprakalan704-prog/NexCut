@@ -29,6 +29,7 @@ Built on `ani/rev2-stabilize` (826f11e, Mobile 0.2.0-alpha02-rev2). The uncommit
   - a new Home screen (project library with covers, an open-project marker, and open, earlier versions, duplicate and delete);
   - the editor in brand colours, with Layers collapsed by default;
   - two misleading controls removed: Captions "Soon" and "Add clip", which replaced the video.
+- **Editor layout from the mockups (third pass):** size chip and Export in the header; time, transport and speed in one row; an edit bar (Split, Delete clip, Undo, Redo, zoom); lane headers with show/hide; draggable trim handles on the selected clip; core `Edit.removeClip` with `RemoveClipTest`. Renders: `editor*.png`, including `editor-tablet.png`.
 - **Contact email guard:** `site/scripts/build.mjs` refuses personal webmail addresses and never prints them. A public address can come from `NEXCUT_CONTACT_EMAIL`. The owner's local `release.config.json` edit stays uncommitted.
 - **Evidence:**
   - `verify.ps1` passed in a clean worktree: core and app unit tests, render tests, lint for debug and release, debug and release builds, bundle, and the permission allow-list (INTERNET only).

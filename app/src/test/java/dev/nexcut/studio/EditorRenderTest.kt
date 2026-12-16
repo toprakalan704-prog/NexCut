@@ -69,6 +69,7 @@ class EditorRenderTest {
     }
     // Split clips: cut marks on the timeline, Split in the transport row and an active Redo next to Undo.
     @Test @Config(qualifiers = "w360dp-h720dp-hdpi") fun split() = render("editor-split", 1f, clips = true)
+    @Test @Config(qualifiers = "w800dp-h1280dp-mdpi") fun tablet() = render("editor-tablet", 1f, clips = true)
 
     private fun render(name: String, fontScale: Float, empty: Boolean = false, clips: Boolean = false) {
         val controller = Robolectric.buildActivity(ComponentActivity::class.java).setup()

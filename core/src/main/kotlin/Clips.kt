@@ -54,3 +54,9 @@ fun Edit.withClips(list: List<Clip>): Edit {
     require(list.isNotEmpty())
     return copy(start = list[0].start, end = list[0].end, extraClips = list.drop(1))
 }
+
+/** Removes clip [index] from the timeline. Returns null for the last remaining clip. Other clips keep their frames. */
+fun Edit.removeClip(index: Int): Edit? {
+    if (index !in clips.indices || clips.size < 2) return null
+    return withClips(clips.filterIndexed { i, _ -> i != index })
+}

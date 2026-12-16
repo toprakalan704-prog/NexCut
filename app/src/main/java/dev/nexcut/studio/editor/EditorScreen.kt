@@ -34,6 +34,7 @@ internal data class EditorActions(
     val scrubStart: () -> Unit = {}, val scrub: (Long) -> Unit = seek,
     val scrubEnd: (Long) -> Unit = seek,
     val redo: () -> Unit = {}, val split: () -> Unit = {},
+    val delete: () -> Unit = {}, val trim: (Int, Long, Long) -> Unit = { _, _, _ -> },
 )
 
 @Composable
@@ -42,7 +43,7 @@ internal fun EditorScreen(
     playing: Boolean, speed: Float, fill: Boolean, position: () -> Long,
     hidden: Set<Glyph>, frames: List<Bitmap>, wave: Wave?, actions: EditorActions,
     rendered: Boolean = false, notice: String? = null, selected: Glyph = Glyph.Edit,
-    canRedo: Boolean = false,
+    canRedo: Boolean = false, exportLabel: String = "1080p",
     panel: (@Composable () -> Unit)? = null,
     banner: (@Composable () -> Unit)? = null,
     video: @Composable () -> Unit
@@ -55,7 +56,7 @@ internal fun EditorScreen(
         val previewHeight = minOf(maxWidth * 9 / 16,
             if (compact) (maxHeight - 180.dp).coerceAtLeast(72.dp) else maxHeight * .36f)
         Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-            if (!full) Header(name, saved, canUndo && enabled, canRedo && enabled, edit != null, actions)
+            if (!full) Header(name, saved, edit != null && enabled, exportLabel, actions)
             if (!full && banner != null) banner()
             if (edit == null) {
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(24.dp),
@@ -83,10 +84,7 @@ internal fun EditorScreen(
                     .clickable(onClick = actions.fit), contentAlignment = Alignment.Center) {
                     BadgeText(if (fill) "Fill" else "Fit")
                 }
-                Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-                    .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(.62f))))
-                    .padding(start = 11.dp), verticalAlignment = Alignment.CenterVertically) {
-                    TimeReadout(position, edit.length, Modifier.weight(1f))
+                Box(Modifier.align(Alignment.BottomEnd)) {
                     ActionIcon(Glyph.Full, if (full) "Exit fullscreen" else "Fullscreen") { full = !full }
                 }
             }
@@ -98,9 +96,18 @@ internal fun EditorScreen(
                     if (notice != null) Text(notice, Modifier.padding(horizontal = 16.dp, vertical = 6.dp), color = Lavender)
                     if (panel != null) panel()
                     else {
-                        LayersList(edit, hidden, actions.layer, actions.tool)
+                        // Derived so the playhead clock does not recompose the whole editor on every tick.
+                        val canSplit by remember(edit, position) {
+                            derivedStateOf { position().let { at -> edit.split(edit.clipAt(at), at) != null } }
+                        }
                         Timeline(edit, position, actions.seek, frames, wave,
-                            actions.scrubStart, actions.scrub, actions.scrubEnd)
+                            actions.scrubStart, actions.scrub, actions.scrubEnd,
+                            TimelineTools(
+                                canSplit = canSplit, split = actions.split,
+                                canDelete = edit.clips.size > 1, delete = actions.delete,
+                                canUndo = canUndo, undo = actions.undo, canRedo = canRedo, redo = actions.redo,
+                                trim = actions.trim, hidden = hidden, toggle = actions.layer,
+                                editable = enabled && !rendered))
                         Spacer(Modifier.height(if (large) 16.dp else 2.dp))
                     }
                 }
@@ -113,7 +120,11 @@ internal fun EditorScreen(
 @Composable
 private fun TimeReadout(position: () -> Long, length: Long, modifier: Modifier) {
     val elapsed by remember(position) { derivedStateOf { clockTime(position()) } }
-    Text("$elapsed / ${clockTime(length)}", modifier, color = Color.White, fontSize = 13.sp)
+    val total = clockTime(length)
+    Text(androidx.compose.ui.text.buildAnnotatedString {
+        append(elapsed)
+        pushStyle(androidx.compose.ui.text.SpanStyle(color = Muted)); append(" / $total"); pop()
+    }, modifier.semantics { contentDescription = "$elapsed of $total" }, color = Ink, fontSize = 13.sp)
 }
 
 @Composable
@@ -123,9 +134,9 @@ private fun BadgeText(label: String) {
 }
 
 @Composable
-private fun Header(name: String, saved: String, undo: Boolean, redo: Boolean, ready: Boolean, actions: EditorActions) {
+private fun Header(name: String, saved: String, ready: Boolean, exportLabel: String, actions: EditorActions) {
     val large = LocalDensity.current.fontScale > 1.3f
-    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = 3.dp, end = 13.dp),
+    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = 3.dp, end = 8.dp),
         verticalAlignment = Alignment.CenterVertically) {
         ActionIcon(Glyph.Back, "Back to home", action = actions.projects)
         Column(Modifier.weight(1f).heightIn(min = 44.dp).clickable(onClick = actions.info)
@@ -134,13 +145,22 @@ private fun Header(name: String, saved: String, undo: Boolean, redo: Boolean, re
             Text(saved, color = Muted, fontSize = 12.sp, lineHeight = 16.sp, maxLines = if (large) 2 else 1,
                 overflow = TextOverflow.Ellipsis)
         }
-        ActionIcon(Glyph.Undo, "Undo", undo, actions.undo)
-        ActionIcon(Glyph.Redo, "Redo", redo, actions.redo)
+        // The size chip and Export both open the export sheet; the chip shows the current output size.
+        if (!large) Box(Modifier.heightIn(min = 44.dp).clickable(enabled = ready, onClick = actions.export)
+            .semantics { contentDescription = "Export size $exportLabel. Change in export settings" },
+            contentAlignment = Alignment.Center) {
+            Row(Modifier.border(1.dp, Outline, RoundedCornerShape(8.dp)).padding(start = 10.dp, end = 4.dp, top = 5.dp, bottom = 5.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Text(exportLabel, color = if (ready) Ink else Muted, fontSize = 13.sp)
+                Mark(Glyph.Down, 16, Muted)
+            }
+        }
+        Spacer(Modifier.width(6.dp))
         Box(Modifier.heightIn(min = 44.dp).clickable(enabled = ready, onClick = actions.export),
             contentAlignment = Alignment.Center) {
             Text("Export", color = if (ready) OnGold else Muted, fontWeight = FontWeight.Bold,
                 modifier = Modifier.background(if (ready) Gold else Outline, RoundedCornerShape(8.dp))
-                    .padding(horizontal = if (large) 9.dp else 17.dp, vertical = 8.dp))
+                    .padding(horizontal = if (large) 9.dp else 15.dp, vertical = 8.dp))
         }
         ActionIcon(Glyph.More, "Settings and account", action = actions.settings)
     }
@@ -149,23 +169,22 @@ private fun Header(name: String, saved: String, undo: Boolean, redo: Boolean, re
 @Composable
 private fun Playback(playing: Boolean, speed: Float, position: () -> Long, edit: Edit, editable: Boolean, actions: EditorActions) {
     val length = edit.length
-    val canSplit by remember(edit, position) {
-        derivedStateOf { position().let { at -> edit.split(edit.clipAt(at), at) != null } }
-    }
-    BoxWithConstraints(Modifier.fillMaxWidth().heightIn(min = 60.dp), contentAlignment = Alignment.Center) {
-        Box(Modifier.align(Alignment.CenterStart).padding(start = if (maxWidth > 410.dp && LocalDensity.current.fontScale < 1.3f) maxWidth / 6 else 8.dp)) {
-            ActionIcon(Glyph.Split, "Split clip at playhead", editable && canSplit, actions.split)
-        }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+    // With large text the time gets its own line so it never runs under the transport buttons.
+    val stacked = LocalDensity.current.fontScale > 1.3f
+    if (stacked) TimeReadout(position, length, Modifier.fillMaxWidth().padding(top = 4.dp).wrapContentWidth())
+    Box(Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
+        if (!stacked) TimeReadout(position, length, Modifier.align(Alignment.CenterStart))
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             ActionIcon(Glyph.Prev, "Back five seconds") { actions.seek((position()-5000).coerceAtLeast(0)) }
-            Box(Modifier.size(48.dp).clip(CircleShape).background(Action).clickable(onClick = actions.play)
+            Box(Modifier.size(52.dp).clip(CircleShape).background(Action).clickable(onClick = actions.play)
                 .semantics { contentDescription = if (playing) "Pause" else "Play" }, contentAlignment = Alignment.Center) {
-                Mark(if (playing) Glyph.Pause else Glyph.Play, 28, Color.White)
+                Mark(if (playing) Glyph.Pause else Glyph.Play, 26, Color.White)
             }
             ActionIcon(Glyph.Next, "Forward five seconds") { actions.seek((position()+5000).coerceAtMost(length - 1)) }
         }
-        Box(Modifier.align(Alignment.CenterEnd).padding(end = if (maxWidth > 410.dp && LocalDensity.current.fontScale < 1.3f) maxWidth / 6 else 8.dp).heightIn(min = 44.dp)
-            .clickable(onClick = actions.speed), contentAlignment = Alignment.Center) {
+        Box(Modifier.align(Alignment.CenterEnd).heightIn(min = 44.dp)
+            .clickable(onClick = actions.speed).semantics { contentDescription = "Playback speed ${speed}x" },
+            contentAlignment = Alignment.Center) {
             Text(speed.toString().removeSuffix(".0")+"x", modifier = Modifier.background(Raised, RoundedCornerShape(8.dp))
                 .padding(horizontal = 10.dp, vertical = 5.dp), fontSize = 14.sp)
         }
