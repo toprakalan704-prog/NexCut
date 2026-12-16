@@ -548,6 +548,7 @@ internal fun EditorScreen(activity: ComponentActivity) {
         if (showSettings) {
             SettingsSheet(activity, account, updates, onDismiss = { showSettings = false },
                 onProjects = ::showProjects,
+                clearTemporary = { if (exporting) null else state.clearTemporary() },
                 onSample = if (DevTools.available) {{
                     state.busy = true
                     state.message = "Creating sample clip…"
