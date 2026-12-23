@@ -21,7 +21,6 @@ public partial class AudioLab:Window
     Clip Selected=>LayerIndex>=0?model.Tracks[LayerIndex].Audio:model.Clips[Channels.SelectedIndex];
     public AudioLab(Studio owner,Project project,int index,int threadCount,Action<Project> changed){
         model=project;apply=changed;threads=threadCount;
-        Resources.MergedDictionaries.Add(owner.Resources);
         InitializeComponent();
         Owner=owner;
         Sources.ItemsSource=model.Bin.Where(s=>s.Audio).ToArray();
@@ -167,8 +166,8 @@ public partial class AudioLab:Window
         }
         await WriteAudio(p,picker.FileName,false);
     }
-    async void ExportMix(object s,RoutedEventArgs e)=>await Save(model,"NexCut Mix");
-    async void Extract(object s,RoutedEventArgs e)=>await Save(new Project([Selected.Media],[Selected]),"NexCut Solo");
+    async void ExportMix(object s,RoutedEventArgs e)=>await Save(model,"Cutvia mix");
+    async void Extract(object s,RoutedEventArgs e)=>await Save(new Project([Selected.Media],[Selected]),"Cutvia solo");
     void StopJob(object s,RoutedEventArgs e)=>job?.Cancel();
     void Done(object s,RoutedEventArgs e)=>Close();
     void OnKey(object s,KeyEventArgs e){

@@ -15,7 +15,7 @@ public record Source(string Path, string Kind, double Seconds, int Width, int He
 
 public record Clip(Source Media, double In, double Out, double Rate=1, double Gain=1,
     double Fade=0, int Crop=0, int Turns=0, string Title="", bool Mono=false, bool Dip=false,
-    Tone? Sound=null, int Art=0)
+    Tone? Sound=null, int Art=0, int Look=0, int Brightness=0, int Contrast=0, int Saturation=0)
 {
     public double Length => (Out-In)/Rate;
     public static Clip From(Source source) => new(source,0,source.Kind=="Still"?5:source.Seconds);
@@ -23,6 +23,7 @@ public record Clip(Source Media, double In, double Out, double Rate=1, double Ga
     {
         Sound?.Check();
         if(Art is <0 or >2)throw new InvalidDataException("Unknown overlay.");
+        if(Look<0||Look>=Grade.Looks.Length||new[]{Brightness,Contrast,Saturation}.Any(v=>v is <-100 or >100))throw new InvalidDataException("Color values must be between −100 and +100.");
         if (!(In>=0 && Out<=Media.Seconds+.001 && Out-In>=.10 && Rate>=.5 && Rate<=2 &&
               Gain>=0 && Gain<=2 && Fade>=0 && Fade<=Length/2 && Crop is >=0 and <=40 &&
               Turns is >=0 and <4 && Title is {Length: <=120} && !Title.Any(char.IsControl)))
@@ -137,6 +138,16 @@ static class Local
             File.Move(tmp,path,true);
         } finally { File.Delete(tmp); }
     }
+    /// Writes a project that came back from the home cloud. Media may be missing, so only its shape is checked here.
+    public static async Task SaveText(string json,string path,CancellationToken token)
+    {
+        if(!path.EndsWith(".nexcut",StringComparison.OrdinalIgnoreCase))throw new IOException("Use .nexcut for projects.");
+        try{if(JsonSerializer.Deserialize<Project>(json) is not {Bin:not null,Clips:not null})throw new JsonException();}
+        catch(JsonException){throw new InvalidDataException("This backup could not be read.");}
+        var tmp=Path.Combine(DirectoryFor(path),$".{Guid.NewGuid():N}.tmp");
+        try{await File.WriteAllTextAsync(tmp,json,token);File.Move(tmp,path,true);}
+        finally{File.Delete(tmp);}
+    }
     internal static IEnumerable<string> Revisions()=>Directory.EnumerateFiles(Root,"revision-*.nexcut")
         .Where(f=>System.Text.RegularExpressions.Regex.IsMatch(Path.GetFileName(f),@"^revision-[0-9]{18}-[A-F0-9]{64}\.nexcut$"))
         .OrderDescending();
@@ -144,14 +155,14 @@ static class Local
     {
         DirectoryFor(path);
         if(!path.EndsWith(".nexcut",StringComparison.OrdinalIgnoreCase)||new FileInfo(path).Length>2_000_000)
-            throw new InvalidDataException("Select a valid NexCut project under 2 MB.");
+            throw new InvalidDataException("Select a valid Cutvia project under 2 MB.");
         var bytes=await File.ReadAllBytesAsync(path,token);
         if(Path.GetDirectoryName(path)==Root && Revisions().Contains(path) &&
             !Path.GetFileNameWithoutExtension(path).EndsWith(Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(bytes)),StringComparison.Ordinal))
             throw new InvalidDataException("Damaged recovery revision. Choose another save.");
         using var doc=JsonDocument.Parse(bytes);
         if(!doc.RootElement.TryGetProperty("Version",out var version)||version.GetInt32() is not (1 or 2))
-            throw new InvalidDataException("Unknown project version. Open with the matching NexCut version.");
+            throw new InvalidDataException("Unknown project version. Open with the matching Cutvia version.");
         var p=JsonSerializer.Deserialize<Project>(bytes) ?? throw new InvalidDataException();
         if(p.Version==1)p=p with{Version=2,Layers=null,Room=0,Clips=p.Clips.Select(c=>c with{Sound=null,Art=0}).ToArray()};
         if(relink!=null){

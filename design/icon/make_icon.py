@@ -9,7 +9,7 @@ Outputs (paths relative to the repository root):
   design/icon/cutvia-icon.svg, site/mark.svg                                    full tile
   design/icon/cutvia-icon.xaml                                                  full tile for Build-Ico.ps1
   windows/Mark.xaml                                                             mark geometry for WPF
-  windows/NexCut.ico                                                            when cairosvg and Pillow exist
+  windows/Cutvia.ico                                                            when cairosvg and Pillow exist
 
 Run:  python design/icon/make_icon.py
 Coordinates use a 24-unit grid for the mark and a 108-unit square (the Android grid) for tiles.
@@ -129,11 +129,11 @@ def main():
         import cairosvg
         from PIL import Image
     except ImportError:
-        print("Icons written. Install cairosvg and Pillow (or run Build-Ico.ps1) to refresh windows/NexCut.ico.")
+        print("Icons written. Install cairosvg and Pillow (or run Build-Ico.ps1) to refresh windows/Cutvia.ico.")
         return
     sizes = [16, 20, 24, 32, 40, 48, 64, 128, 256]
     images = [Image.open(io.BytesIO(cairosvg.svg2png(bytestring=svg.encode(), output_width=s, output_height=s))) for s in sizes]
-    images[-1].save(ROOT / "windows/NexCut.ico", sizes=[(s, s) for s in sizes], append_images=images[:-1])
+    images[-1].save(ROOT / "windows/Cutvia.ico", sizes=[(s, s) for s in sizes], append_images=images[:-1])
 
 
 if __name__ == "__main__":

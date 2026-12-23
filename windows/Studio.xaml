@@ -1,63 +1,17 @@
 <Window x:Class="NexCut.Studio" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
- Title="NexCut Studio" Width="1440" Height="900" MinWidth="1024" MinHeight="680" WindowStartupLocation="CenterScreen"
- Background="{DynamicResource Ground}" Foreground="{DynamicResource Ink}" FontFamily="Segoe UI" FontSize="13"
+ Title="Cutvia Studio" Width="1440" Height="900" MinWidth="1024" MinHeight="680" WindowStartupLocation="CenterScreen"
+ Background="{DynamicResource Ground}" Foreground="{DynamicResource Ink}" FontFamily="{StaticResource BodyFont}" FontSize="13"
  UseLayoutRounding="True" TextOptions.TextFormattingMode="Display"
  AllowDrop="True" Drop="OnDrop" PreviewKeyDown="Keys" Closing="Leaving">
  <Window.Resources>
-  <!-- Theme surface keys: swapped by Theme(). Brand accents come from App.xaml. -->
-  <SolidColorBrush x:Key="Ground" Color="#11111B"/>
-  <SolidColorBrush x:Key="Panel" Color="#1A1726"/>
-  <SolidColorBrush x:Key="Field" Color="#2A2440"/>
-  <SolidColorBrush x:Key="Ink" Color="#F4F3F7"/>
-  <SolidColorBrush x:Key="Muted" Color="#B3ADC6"/>
-  <SolidColorBrush x:Key="Lane" Color="#15131F"/>
-  <SolidColorBrush x:Key="SectionInk" Color="#F2C36F"/>
-  <Style TargetType="Button">
-   <Setter Property="Foreground" Value="{DynamicResource Ink}"/><Setter Property="Background" Value="{DynamicResource Field}"/>
-   <Setter Property="Padding" Value="11,6"/><Setter Property="Margin" Value="2"/><Setter Property="Cursor" Value="Hand"/>
-   <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
-    <Border x:Name="Edge" BorderThickness="1" BorderBrush="Transparent" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}" CornerRadius="6">
-     <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" RecognizesAccessKey="True"/>
-    </Border>
-    <ControlTemplate.Triggers>
-     <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Edge" Property="BorderBrush" Value="{StaticResource PurpleSoft}"/></Trigger>
-     <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Edge" Property="BorderBrush" Value="{StaticResource Cyan}"/></Trigger>
-     <Trigger Property="IsPressed" Value="True"><Setter TargetName="Edge" Property="Opacity" Value=".8"/></Trigger>
-     <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value=".4"/></Trigger>
-    </ControlTemplate.Triggers>
-   </ControlTemplate></Setter.Value></Setter>
-  </Style>
-  <Style x:Key="Primary" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-   <Setter Property="Background" Value="{StaticResource Gold}"/><Setter Property="Foreground" Value="{StaticResource OnGold}"/><Setter Property="FontWeight" Value="SemiBold"/>
-  </Style>
-  <Style x:Key="Accent" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-   <Setter Property="Background" Value="{StaticResource Purple}"/><Setter Property="Foreground" Value="White"/><Setter Property="FontWeight" Value="SemiBold"/>
-  </Style>
-  <Style x:Key="Quiet" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-   <Setter Property="Background" Value="Transparent"/><Setter Property="Padding" Value="8,5"/>
-  </Style>
-  <Style TargetType="TextBox"><Setter Property="Background" Value="{DynamicResource Field}"/><Setter Property="Foreground" Value="{DynamicResource Ink}"/><Setter Property="CaretBrush" Value="{DynamicResource Ink}"/><Setter Property="Padding" Value="7,5"/><Setter Property="BorderThickness" Value="1"/><Setter Property="BorderBrush" Value="#3B3456"/><Setter Property="Margin" Value="2,2,2,8"/></Style>
-  <Style TargetType="CheckBox"><Setter Property="Foreground" Value="{DynamicResource Ink}"/><Setter Property="Margin" Value="3,5"/></Style>
-  <Style x:Key="Sub" TargetType="TextBlock"><Setter Property="Foreground" Value="{DynamicResource Muted}"/><Setter Property="FontSize" Value="12"/><Setter Property="Margin" Value="3,3"/></Style>
-  <Style x:Key="Head" TargetType="TextBlock"><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="FontSize" Value="14"/><Setter Property="Margin" Value="3,4,3,8"/><Setter Property="VerticalAlignment" Value="Center"/></Style>
-  <Style x:Key="Section" TargetType="TextBlock"><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="FontSize" Value="11"/><Setter Property="Foreground" Value="{DynamicResource SectionInk}"/><Setter Property="Margin" Value="3,12,3,4"/></Style>
-  <Style TargetType="ListBox"><Setter Property="Background" Value="Transparent"/><Setter Property="BorderThickness" Value="0"/><Setter Property="Foreground" Value="{DynamicResource Ink}"/></Style>
-  <Style TargetType="ListBoxItem">
-   <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem"><Border Name="B" Padding="6" Margin="1,2" Background="{DynamicResource Field}" BorderBrush="Transparent" BorderThickness="2" CornerRadius="6"><ContentPresenter/></Border>
-    <ControlTemplate.Triggers>
-     <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="B" Property="BorderBrush" Value="#4D4470"/></Trigger>
-     <Trigger Property="IsSelected" Value="True"><Setter TargetName="B" Property="BorderBrush" Value="{StaticResource Purple}"/></Trigger>
-    </ControlTemplate.Triggers>
-   </ControlTemplate></Setter.Value></Setter>
-  </Style>
-  <!-- Timeline clips: proportional width set in code, gold outline when selected. -->
+  <!-- Timeline clips: proportional width set in code, green outline when selected. -->
   <Style x:Key="ClipItem" TargetType="ListBoxItem">
    <Setter Property="Padding" Value="0"/><Setter Property="Cursor" Value="Hand"/>
    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem">
-    <Border Name="B" Margin="0" Background="#3A2A66" BorderBrush="#5A3FA0" BorderThickness="1" CornerRadius="4" ClipToBounds="True"><ContentPresenter/></Border>
+    <Border Name="B" Margin="0" Background="#16365F" BorderBrush="#2F5D9B" BorderThickness="1" CornerRadius="4" ClipToBounds="True"><ContentPresenter/></Border>
     <ControlTemplate.Triggers>
-     <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="B" Property="BorderBrush" Value="{StaticResource PurpleSoft}"/></Trigger>
-     <Trigger Property="IsSelected" Value="True"><Setter TargetName="B" Property="BorderBrush" Value="{StaticResource Gold}"/><Setter TargetName="B" Property="BorderThickness" Value="2"/></Trigger>
+     <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="B" Property="BorderBrush" Value="{StaticResource NavySoft}"/></Trigger>
+     <Trigger Property="IsSelected" Value="True"><Setter TargetName="B" Property="BorderBrush" Value="{StaticResource Brand}"/><Setter TargetName="B" Property="BorderThickness" Value="2"/></Trigger>
     </ControlTemplate.Triggers>
    </ControlTemplate></Setter.Value></Setter>
   </Style>
@@ -69,11 +23,11 @@
     <Border Name="Bd" Background="Transparent" CornerRadius="4" Padding="8,5">
      <Grid>
       <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-      <TextBlock Name="Check" Width="20" Text="✓" Opacity="0" Foreground="{StaticResource Gold}" VerticalAlignment="Center"/>
+      <TextBlock Name="Check" Width="20" Text="✓" Opacity="0" Foreground="{StaticResource Brand}" VerticalAlignment="Center"/>
       <ContentPresenter Grid.Column="1" ContentSource="Header" RecognizesAccessKey="True" VerticalAlignment="Center"/>
       <TextBlock Grid.Column="2" Name="Gesture" Text="{TemplateBinding InputGestureText}" Margin="28,0,0,0" Foreground="{DynamicResource Muted}" VerticalAlignment="Center"/>
       <Popup Name="PART_Popup" IsOpen="{Binding IsSubmenuOpen,RelativeSource={RelativeSource TemplatedParent}}" Placement="Bottom" AllowsTransparency="True" Focusable="False" PopupAnimation="Fade">
-       <Border Background="{DynamicResource Panel}" BorderBrush="#3B3456" BorderThickness="1" CornerRadius="6" Padding="4" MinWidth="240">
+       <Border Background="{DynamicResource Panel}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="6" Padding="4" MinWidth="240">
         <StackPanel IsItemsHost="True" KeyboardNavigation.DirectionalNavigation="Cycle"/>
        </Border>
       </Popup>
@@ -88,7 +42,7 @@
    </ControlTemplate></Setter.Value></Setter>
   </Style>
   <Style TargetType="ContextMenu"><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ContextMenu">
-   <Border Background="{DynamicResource Panel}" BorderBrush="#3B3456" BorderThickness="1" CornerRadius="6" Padding="4"><StackPanel IsItemsHost="True"/></Border>
+   <Border Background="{DynamicResource Panel}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="6" Padding="4"><StackPanel IsItemsHost="True"/></Border>
   </ControlTemplate></Setter.Value></Setter></Style>
   <Style TargetType="GridSplitter"><Setter Property="Background" Value="Transparent"/><Setter Property="Focusable" Value="False"/></Style>
  </Window.Resources>
@@ -99,8 +53,8 @@
   <!-- Title bar: brand, menus, quick actions, save state, export -->
   <DockPanel Background="{DynamicResource Panel}" LastChildFill="False">
    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="14,0,10,0">
-    <Canvas Width="24" Height="24"><Path Data="{StaticResource MarkGold}" Fill="{StaticResource Gold}"/><Path Data="{StaticResource MarkPurple}" Fill="{StaticResource Purple}"/></Canvas>
-    <TextBlock Text="NexCut" FontSize="16" FontWeight="Bold" Margin="9,0,4,0" VerticalAlignment="Center"/><TextBlock Text="Studio" FontSize="16" Foreground="{DynamicResource Muted}" VerticalAlignment="Center"/>
+    <Canvas Width="24" Height="24"><Path Data="{StaticResource MarkLeft}" Fill="{DynamicResource Ink}"/><Path Data="{StaticResource MarkRight}" Fill="{StaticResource Brand}"/></Canvas>
+    <TextBlock Text="Cutvia" FontFamily="{StaticResource HeadFont}" FontSize="18" FontWeight="ExtraBold" Margin="8,0,5,0" VerticalAlignment="Center"/><TextBlock Text="Studio" FontFamily="{StaticResource HeadFont}" FontWeight="Bold" FontSize="18" Foreground="{DynamicResource Muted}" VerticalAlignment="Center"/>
    </StackPanel>
    <Menu Margin="6,0">
     <MenuItem Header="_File" Name="FileMenu">
@@ -122,6 +76,7 @@
      <MenuItem Header="_Split at playhead" InputGestureText="S" Click="Split"/>
      <MenuItem Header="Move clip _earlier" InputGestureText="Alt+Left" Click="Earlier"/>
      <MenuItem Header="Move clip _later" InputGestureText="Alt+Right" Click="Later"/>
+     <MenuItem Header="_Duplicate clip" InputGestureText="D" Click="Duplicate"/>
      <MenuItem Header="Re_move clip" InputGestureText="Delete" Click="Remove"/>
      <Separator/>
      <MenuItem Header="_Apply inspector changes" InputGestureText="Ctrl+Enter" Click="Apply"/>
@@ -141,8 +96,8 @@
     </MenuItem>
     <MenuItem Header="_Help">
      <MenuItem Header="_Keyboard shortcuts" InputGestureText="F1" Click="ShowShortcuts"/>
-     <MenuItem Header="_Account (optional)…" Click="OpenAccount"/>
-     <MenuItem Header="_About NexCut Studio" Click="About"/>
+     <MenuItem Header="Account and _home cloud…" Click="OpenAccount"/>
+     <MenuItem Header="_About Cutvia Studio" Click="About"/>
     </MenuItem>
    </Menu>
    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="4,0">
@@ -187,8 +142,8 @@
       <ListBox Name="Bin" AutomationProperties.Name="Media bin" MouseDoubleClick="Add" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
        <ListBox.ItemTemplate><DataTemplate>
         <DockPanel>
-         <Border DockPanel.Dock="Left" Width="64" Height="36" CornerRadius="3" Background="#0B0A12" Margin="0,0,8,0" ClipToBounds="True">
-          <Grid><TextBlock Foreground="{StaticResource Cyan}" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="14" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets">
+         <Border DockPanel.Dock="Left" Width="64" Height="36" CornerRadius="3" Background="#03060C" Margin="0,0,8,0" ClipToBounds="True">
+          <Grid><TextBlock Foreground="{StaticResource Sky}" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="14" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets">
             <TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Text" Value="&#xE714;"/><Style.Triggers>
              <DataTrigger Binding="{Binding Kind}" Value="Audio"><Setter Property="Text" Value="&#xE8D6;"/></DataTrigger>
              <DataTrigger Binding="{Binding Kind}" Value="Still"><Setter Property="Text" Value="&#xEB9F;"/></DataTrigger>
@@ -215,16 +170,16 @@
       <Slider Name="Seek" AutomationProperties.Name="Position" Margin="0,10,0,2" ValueChanged="Scrub" IsMoveToPointEnabled="True"/>
       <Grid>
        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-       <TextBlock Name="Clock" FontFamily="Consolas" VerticalAlignment="Center" FontSize="13" Margin="4" HorizontalAlignment="Left" TextTrimming="CharacterEllipsis"/>
+       <TextBlock Name="Clock" Typography.NumeralAlignment="Tabular" VerticalAlignment="Center" FontSize="13" Margin="4" HorizontalAlignment="Left" TextTrimming="CharacterEllipsis"/>
        <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Center">
         <Button Style="{StaticResource Quiet}" Content="&#xE892;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="13" Click="PreviousClip" ToolTip="Previous clip · Page Up" AutomationProperties.Name="Previous clip"/>
-        <Button Name="Play" Style="{StaticResource Accent}" Content="▶  Play" MinWidth="92" AutomationProperties.Name="Play or pause preview" Click="Toggle" ToolTip="Space"/>
+        <Button Name="Play" Style="{StaticResource Primary}" Content="▶  Play" MinWidth="92" AutomationProperties.Name="Play or pause preview" Click="Toggle" ToolTip="Space"/>
         <Button Style="{StaticResource Quiet}" Content="&#xE893;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="13" Click="NextClip" ToolTip="Next clip · Page Down" AutomationProperties.Name="Next clip"/>
         <Button Style="{StaticResource Quiet}" Content="&#xE71A;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="13" Click="Stop" ToolTip="Stop" AutomationProperties.Name="Stop preview"/>
        </StackPanel>
       </Grid>
      </StackPanel>
-     <Border Name="Screen" Background="#07060C" Margin="0,4,0,0" CornerRadius="6" ClipToBounds="True">
+     <Border Name="Screen" Background="Black" Margin="0,4,0,0" CornerRadius="6" ClipToBounds="True">
       <Grid>
        <Viewbox Stretch="Uniform">
         <Grid Name="Frame" Width="1920" Height="1080">
@@ -232,11 +187,17 @@
          <Canvas Name="Guides" Visibility="Collapsed" IsHitTestVisible="False"/>
         </Grid>
        </Viewbox>
+       <!-- Facts about the preview, on top of the picture and never exported. -->
+       <StackPanel Name="Hud" Orientation="Horizontal" VerticalAlignment="Top" Margin="8" IsHitTestVisible="False" Visibility="Collapsed">
+        <Border Background="#B805080F" CornerRadius="6" Padding="8,4" Margin="0,0,6,0"><TextBlock Name="HudSize" Foreground="White" FontSize="12" FontWeight="SemiBold"/></Border>
+        <Border Background="#B805080F" CornerRadius="6" Padding="8,4" Margin="0,0,6,0"><TextBlock Name="HudClip" Foreground="White" FontSize="12" FontWeight="SemiBold"/></Border>
+        <Border Name="HudLookBadge" Background="#B805080F" CornerRadius="6" Padding="8,4"><TextBlock Name="HudLook" Foreground="{StaticResource Brand}" FontSize="12" FontWeight="SemiBold"/></Border>
+       </StackPanel>
        <StackPanel Name="Welcome" VerticalAlignment="Center" HorizontalAlignment="Center">
         <Canvas Width="48" Height="48" HorizontalAlignment="Center"><Canvas.RenderTransform><ScaleTransform ScaleX="2" ScaleY="2"/></Canvas.RenderTransform>
-         <Path Data="{StaticResource MarkGold}" Fill="{StaticResource Gold}"/><Path Data="{StaticResource MarkPurple}" Fill="{StaticResource Purple}"/></Canvas>
-        <TextBlock Name="Hint" Text="Start with a clip" Foreground="White" FontSize="20" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="6,16,6,6"/>
-        <TextBlock Name="More" Text="Import media or open a saved project" TextWrapping="Wrap" TextAlignment="Center" Foreground="#B3ADC6" Margin="10,0"/>
+         <Path Data="{StaticResource MarkLeft}" Fill="White"/><Path Data="{StaticResource MarkRight}" Fill="{StaticResource Brand}"/></Canvas>
+        <TextBlock Name="Hint" Text="Start with a clip" Foreground="White" FontFamily="{StaticResource HeadFont}" FontSize="20" FontWeight="Bold" HorizontalAlignment="Center" Margin="6,14,6,4"/>
+        <TextBlock Name="More" Text="Import media or open a saved project" TextWrapping="Wrap" TextAlignment="Center" Foreground="#A3B3CC" Margin="10,0"/>
        </StackPanel>
       </Grid>
      </Border>
@@ -254,33 +215,48 @@
        <StackPanel Margin="0,0,6,0">
         <StackPanel Name="Fields" PreviewKeyDown="InspectorKeys">
          <TextBlock Name="ClipName" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Margin="3,0,3,2"/>
-         <TextBlock Text="TRIM" Style="{StaticResource Section}"/>
+         <TextBlock Text="Trim" Style="{StaticResource Section}"/>
          <UniformGrid Columns="2">
           <StackPanel><TextBlock Text="In · seconds" Style="{StaticResource Sub}"/><TextBox Name="StartAt" AutomationProperties.Name="In seconds" TextChanged="InspectorEdited"/></StackPanel>
           <StackPanel><TextBlock Text="Out · seconds" Style="{StaticResource Sub}"/><TextBox Name="EndAt" AutomationProperties.Name="Out seconds" TextChanged="InspectorEdited"/></StackPanel>
          </UniformGrid>
-         <TextBlock Text="SPEED AND AUDIO" Style="{StaticResource Section}"/>
+         <TextBlock Text="Speed and audio" Style="{StaticResource Section}"/>
          <UniformGrid Columns="2">
           <StackPanel><TextBlock Text="Speed · 0.5–2×" Style="{StaticResource Sub}"/><TextBox Name="Rate" AutomationProperties.Name="Speed" TextChanged="InspectorEdited"/></StackPanel>
           <StackPanel><TextBlock Text="Volume · %" Style="{StaticResource Sub}"/><TextBox Name="Gain" AutomationProperties.Name="Volume percent" TextChanged="InspectorEdited"/></StackPanel>
           <StackPanel><TextBlock Text="Audio fades · s" Style="{StaticResource Sub}"/><TextBox Name="Fade" AutomationProperties.Name="Fade duration" TextChanged="InspectorEdited"/></StackPanel>
          </UniformGrid>
-         <TextBlock Text="PICTURE" Style="{StaticResource Section}"/>
+         <TextBlock Text="Picture" Style="{StaticResource Section}"/>
          <UniformGrid Columns="2">
           <StackPanel><TextBlock Text="Center crop · %" Style="{StaticResource Sub}"/><TextBox Name="Crop" AutomationProperties.Name="Crop percent" ToolTip="Remove 0–40% across each dimension" TextChanged="InspectorEdited"/></StackPanel>
           <StackPanel><TextBlock Text="Rotation" Style="{StaticResource Sub}"/><Button Name="Rotate" AutomationProperties.Name="Rotate clip 90 degrees" Click="Turn" Content="↻ 0°" Margin="2,2,2,8"/></StackPanel>
          </UniformGrid>
+         <TextBlock Text="Color" Style="{StaticResource Section}"/>
+         <ComboBox Name="LookBox" AutomationProperties.Name="Color look" Margin="2,2,2,6" SelectionChanged="InspectorEdited"/>
+         <Grid Margin="3,0,0,4">
+          <Grid.ColumnDefinitions><ColumnDefinition Width="72"/><ColumnDefinition Width="*"/><ColumnDefinition Width="36"/></Grid.ColumnDefinitions>
+          <Grid.RowDefinitions><RowDefinition Height="26"/><RowDefinition Height="26"/><RowDefinition Height="26"/></Grid.RowDefinitions>
+          <TextBlock Text="Brightness" FontSize="12" Foreground="{DynamicResource Muted}" VerticalAlignment="Center"/>
+          <Slider Name="Bright" Grid.Column="1" Minimum="-100" Maximum="100" LargeChange="10" TickFrequency="1" IsSnapToTickEnabled="True" VerticalAlignment="Center" AutomationProperties.Name="Brightness" ValueChanged="InspectorEdited"/>
+          <TextBlock Grid.Column="2" Text="{Binding ElementName=Bright,Path=Value,StringFormat=0}" FontSize="12" TextAlignment="Right" VerticalAlignment="Center"/>
+          <TextBlock Grid.Row="1" Text="Contrast" FontSize="12" Foreground="{DynamicResource Muted}" VerticalAlignment="Center"/>
+          <Slider Name="Contrast" Grid.Row="1" Grid.Column="1" Minimum="-100" Maximum="100" LargeChange="10" TickFrequency="1" IsSnapToTickEnabled="True" VerticalAlignment="Center" AutomationProperties.Name="Contrast" ValueChanged="InspectorEdited"/>
+          <TextBlock Grid.Row="1" Grid.Column="2" Text="{Binding ElementName=Contrast,Path=Value,StringFormat=0}" FontSize="12" TextAlignment="Right" VerticalAlignment="Center"/>
+          <TextBlock Grid.Row="2" Text="Saturation" FontSize="12" Foreground="{DynamicResource Muted}" VerticalAlignment="Center"/>
+          <Slider Name="Satur" Grid.Row="2" Grid.Column="1" Minimum="-100" Maximum="100" LargeChange="10" TickFrequency="1" IsSnapToTickEnabled="True" VerticalAlignment="Center" AutomationProperties.Name="Saturation" ValueChanged="InspectorEdited"/>
+          <TextBlock Grid.Row="2" Grid.Column="2" Text="{Binding ElementName=Satur,Path=Value,StringFormat=0}" FontSize="12" TextAlignment="Right" VerticalAlignment="Center"/>
+         </Grid>
          <CheckBox Name="Mono" Content="Black and white" Click="InspectorEdited"/>
          <CheckBox Name="Dip" Content="Dip to black at both ends" Click="InspectorEdited"/>
          <ComboBox Name="Art" AutomationProperties.Name="Comic overlay" Padding="6" Margin="2,6,2,4" SelectedIndex="0" SelectionChanged="InspectorEdited">
           <ComboBoxItem Content="No comic overlay"/><ComboBoxItem Content="Speed lines"/><ComboBoxItem Content="Impact · first 0.3 s"/>
          </ComboBox>
-         <TextBlock Text="TITLE" Style="{StaticResource Section}"/>
+         <TextBlock Text="Title" Style="{StaticResource Section}"/>
          <TextBlock Text="Lower third · up to 120 characters" Style="{StaticResource Sub}"/>
          <TextBox Name="Caption" MaxLength="120" AutomationProperties.Name="Title" TextChanged="InspectorEdited"/>
         </StackPanel>
-        <TextBlock Text="ENCODER" Style="{StaticResource Section}"/>
-        <CheckBox Name="Accel" Content="Hardware encoder if available" ToolTip="NexCut test-encodes with the hardware encoder first and falls back to software if it fails." IsChecked="True"/>
+        <TextBlock Text="Encoder" Style="{StaticResource Section}"/>
+        <CheckBox Name="Accel" Content="Hardware encoder if available" ToolTip="Cutvia test-encodes with the hardware encoder first and falls back to software if it fails." IsChecked="True"/>
         <TextBlock Text="Encoder threads · 1–8" Style="{StaticResource Sub}"/>
         <Slider Name="Threads" Minimum="1" Maximum="8" Value="4" TickFrequency="1" IsSnapToTickEnabled="True" TickPlacement="BottomRight" AutoToolTipPlacement="TopLeft" AutomationProperties.Name="Encoder threads"/>
        </StackPanel>
@@ -297,12 +273,13 @@
    <DockPanel>
     <DockPanel DockPanel.Dock="Top" LastChildFill="False" Margin="0,0,0,4">
      <Button Content="✂ Split" Click="Split" ToolTip="Split at the playhead · S"/>
+     <Button Content="Duplicate" Click="Duplicate" ToolTip="Duplicate clip · D"/>
      <Button Content="◀" AutomationProperties.Name="Move clip earlier" ToolTip="Move clip earlier · Alt+Left" Click="Earlier"/>
      <Button Content="▶" AutomationProperties.Name="Move clip later" ToolTip="Move clip later · Alt+Right" Click="Later"/>
      <Button Content="Remove" AutomationProperties.Name="Remove selected clip" ToolTip="Remove clip · Delete" Click="Remove"/>
      <Border Width="1" Background="{DynamicResource Field}" Margin="6,4"/>
      <Button Content="Audio Lab" Click="OpenAudio" ToolTip="Mix, inspect and export audio · Ctrl+L"/>
-     <TextBlock Name="Total" Style="{StaticResource Head}" Margin="14,0,0,0" FontFamily="Consolas" FontWeight="Normal"/>
+     <TextBlock Name="Total" Style="{StaticResource Head}" Margin="14,0,0,0" FontFamily="{StaticResource BodyFont}" FontSize="13" FontWeight="SemiBold" Typography.NumeralAlignment="Tabular"/>
      <Button DockPanel.Dock="Right" Content="Fit" Click="FitTimeline" ToolTip="Fit the whole timeline · Shift+Z"/>
      <Slider DockPanel.Dock="Right" Name="Zoom" Width="140" Minimum="4" Maximum="240" Value="24" VerticalAlignment="Center" AutomationProperties.Name="Timeline zoom" ToolTip="Pixels per second"/>
      <TextBlock DockPanel.Dock="Right" Style="{StaticResource Sub}" Text="Zoom" VerticalAlignment="Center" Margin="12,0,4,0"/>
@@ -325,14 +302,14 @@
          <ListBox.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ListBox.ItemsPanel>
         </ListBox>
         <StackPanel Name="AudioLane" Orientation="Horizontal" Height="34" Margin="0,0,0,3"/>
-        <Border Name="BedLane" Height="34" HorizontalAlignment="Left" Background="#16303B" CornerRadius="4" ClipToBounds="True">
-         <Grid><Path Name="BedWave" Stretch="Fill" Fill="{StaticResource Cyan}" Opacity=".75" Margin="0,3"/>
+        <Border Name="BedLane" Height="34" HorizontalAlignment="Left" Background="#12294A" CornerRadius="4" ClipToBounds="True">
+         <Grid><Path Name="BedWave" Stretch="Fill" Fill="{StaticResource Sky}" Opacity=".75" Margin="0,3"/>
           <TextBlock Name="Bed" Style="{StaticResource Sub}" Foreground="White" Margin="8,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/></Grid>
         </Border>
        </StackPanel>
        <Canvas IsHitTestVisible="False">
-        <Rectangle Name="Playhead" Width="2" Height="160" Fill="{StaticResource Gold}" Visibility="Collapsed"/>
-        <Path Name="PlayheadCap" Data="M-6,0 L6,0 0,8Z" Fill="{StaticResource Gold}" Visibility="Collapsed"/>
+        <Rectangle Name="Playhead" Width="2" Height="160" Fill="{StaticResource Brand}" Visibility="Collapsed"/>
+        <Path Name="PlayheadCap" Data="M-6,0 L6,0 0,8Z" Fill="{StaticResource Brand}" Visibility="Collapsed"/>
        </Canvas>
       </Grid>
      </ScrollViewer>
@@ -345,20 +322,20 @@
   <DockPanel Grid.Row="4" Margin="12,0">
    <Button Name="Cancel" Content="Cancel" AutomationProperties.Name="Cancel active job" Click="Abort" DockPanel.Dock="Right" Padding="10,1" Margin="2,3"/>
    <Button Name="Suspend" Content="Pause" AutomationProperties.Name="Pause or resume download" Click="PauseTransfer" Visibility="Collapsed" DockPanel.Dock="Right" Padding="10,1" Margin="2,3"/>
-   <ProgressBar Name="Progress" DockPanel.Dock="Right" Width="170" Height="5" Maximum="1" Foreground="{StaticResource Purple}" Background="{DynamicResource Field}" BorderThickness="0" Margin="8,0"/>
+   <ProgressBar Name="Progress" DockPanel.Dock="Right" Width="170" Height="5" Maximum="1" Foreground="{StaticResource Navy}" Background="{DynamicResource Field}" BorderThickness="0" Margin="8,0"/>
    <TextBlock Name="Status" AutomationProperties.LiveSetting="Polite" Style="{StaticResource Sub}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text,RelativeSource={RelativeSource Self}}"/>
   </DockPanel>
  </Grid>
 
  <Border Name="ShortcutPanel" Visibility="Collapsed" Background="#B0000000" KeyboardNavigation.TabNavigation="Cycle">
-  <Border Background="{DynamicResource Panel}" CornerRadius="14" Padding="30" Width="560" HorizontalAlignment="Center" VerticalAlignment="Center">
+  <Border Background="{DynamicResource Panel}" CornerRadius="14" Padding="24" Width="560" HorizontalAlignment="Center" VerticalAlignment="Center">
    <StackPanel>
-    <TextBlock FontSize="22" FontWeight="SemiBold" Text="Keyboard shortcuts"/>
+    <TextBlock Style="{StaticResource Title}" Text="Keyboard shortcuts"/>
     <TextBlock Margin="0,8,0,18" Foreground="{DynamicResource Muted}" Text="Apply inspector changes before switching clips." TextWrapping="Wrap"/>
     <Grid>
      <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-     <TextBlock LineHeight="26" Text="New project&#10;Import media&#10;Open project&#10;Save project as&#10;Undo / Redo&#10;Play or pause&#10;Render timeline preview&#10;Previous / next clip&#10;Apply inspector changes&#10;Split at playhead&#10;Move clip earlier / later&#10;Remove selected clip&#10;Safe area guides&#10;Fit timeline&#10;Audio Lab&#10;Media Hub&#10;Project credits&#10;Export MP4&#10;Cancel an active job"/>
-     <TextBlock Grid.Column="1" FontWeight="SemiBold" Foreground="{StaticResource Gold}" LineHeight="26" TextAlignment="Right" Text="Ctrl + N&#10;Ctrl + I&#10;Ctrl + O&#10;Ctrl + S&#10;Ctrl + Z / Ctrl + Y&#10;Space&#10;P&#10;Page Up / Page Down&#10;Ctrl + Enter&#10;S&#10;Alt + Left / Right&#10;Delete&#10;G&#10;Shift + Z&#10;Ctrl + L&#10;Ctrl + D&#10;Ctrl + K&#10;Ctrl + E&#10;Esc"/>
+     <TextBlock LineHeight="24" Text="New project&#10;Import media&#10;Open project&#10;Save project as&#10;Undo / Redo&#10;Play or pause&#10;Render timeline preview&#10;Previous / next clip&#10;Apply inspector changes&#10;Split at playhead&#10;Move clip earlier / later&#10;Duplicate clip&#10;Remove selected clip&#10;Safe area guides&#10;Fit timeline&#10;Audio Lab&#10;Media Hub&#10;Project credits&#10;Export MP4&#10;Cancel an active job"/>
+     <TextBlock Grid.Column="1" FontWeight="SemiBold" Foreground="{StaticResource Brand}" LineHeight="24" TextAlignment="Right" Text="Ctrl + N&#10;Ctrl + I&#10;Ctrl + O&#10;Ctrl + S&#10;Ctrl + Z / Ctrl + Y&#10;Space&#10;P&#10;Page Up / Page Down&#10;Ctrl + Enter&#10;S&#10;Alt + Left / Right&#10;D&#10;Delete&#10;G&#10;Shift + Z&#10;Ctrl + L&#10;Ctrl + D&#10;Ctrl + K&#10;Ctrl + E&#10;Esc"/>
     </Grid>
     <Button Name="CloseShortcuts" Content="Close   ·   Esc" HorizontalAlignment="Right" Style="{StaticResource Primary}" Margin="0,18,0,0" Click="HideShortcuts"/>
    </StackPanel>

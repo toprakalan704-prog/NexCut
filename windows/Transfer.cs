@@ -106,7 +106,7 @@ internal sealed class Transfer
                 if(media&&(u.Authority!=start.Authority||Ext(u)!=Ext(start)))throw new InvalidDataException("Media redirect changed origin or type.");
                 using var client=Client(u,media);
                 using var req=new HttpRequestMessage(HttpMethod.Get,u);
-                req.Headers.UserAgent.ParseAdd("NexCutStudio/0.4");
+                req.Headers.UserAgent.ParseAdd("CutviaStudio/0.6");
                 if(total>0){req.Headers.Range=new(total,null);req.Headers.IfRange=new RangeConditionHeaderValue(tag!);}
                 using var res=await client.SendAsync(req,HttpCompletionOption.ResponseHeadersRead,ct);
                 if((int)res.StatusCode is 301 or 302 or 303 or 307 or 308){

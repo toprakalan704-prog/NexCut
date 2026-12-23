@@ -33,9 +33,10 @@ fun Edit.composition(context: Context, mode: VideoMode): Composition {
         val effects = mutableListOf<Effect>()
         // Lower frame rates drop frames evenly. Higher rates than the source are never offered.
         if (mode.outputFps < mode.sourceFps - 0.5) effects.add(FrameDropEffect.createDefaultFrameDropEffect(mode.outputFps.toFloat()))
+        // Before scaling, so the bars around a fitted video stay black.
+        effects.addAll(colorEffects(ColorMath.matrix(this).takeUnless { ColorMath.isNeutral(this) }))
         effects.add(Presentation.createForWidthAndHeight(mode.width, mode.height,
             if (canvas.ratio != null && fillCanvas) Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP else Presentation.LAYOUT_SCALE_TO_FIT))
-        effects.addAll(colorEffects(ColorMath.matrix(this).takeUnless { ColorMath.isNeutral(this) }))
         // Drawn after scaling so text is sharp at the export size and matches the preview layout.
         if (title.isNotBlank()) effects.add(OverlayEffect(listOf(
             TitleOverlay(TitleArt(context), this, mode.width, mode.height, clipStart(index)))))

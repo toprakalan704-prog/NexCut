@@ -1,0 +1,61 @@
+name: Checks
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - uses: gradle/actions/setup-gradle@v4
+      - run: ./gradlew :core:test :app:testDebugUnitTest :app:assembleDebug
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    defaults:
+      run: { shell: pwsh }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: 10.0.x }
+      - name: Release build
+        run: dotnet build windows -c Release -warnaserror
+      - name: Test build
+        run: dotnet build windows -c Release -p:StudioTests=true -warnaserror
+      - name: FFmpeg 9.1 (pinned by hash)
+        run: |
+          Invoke-WebRequest https://github.com/GyanD/codexffmpeg/releases/download/9.1/ffmpeg-9.1-essentials_build.zip -OutFile $env:RUNNER_TEMP/ff.zip
+          Expand-Archive $env:RUNNER_TEMP/ff.zip $env:RUNNER_TEMP/ff
+          $bin = (Get-ChildItem $env:RUNNER_TEMP/ff -Recurse -Filter ffmpeg.exe).Directory.FullName
+          if ((Get-FileHash "$bin/ffmpeg.exe").Hash -ne 'ED8F66CB877087A96F5BBB40A2944F0E764F2AD8870D5CB647360D912E62BC07') { throw 'Unexpected FFmpeg' }
+          $tools = New-Item -ItemType Directory -Force windows/bin/Release/net10.0-windows/win-x64/tools
+          Copy-Item "$bin/ffmpeg.exe", "$bin/ffprobe.exe" $tools
+      - name: Screenshots of the real app
+        run: |
+          $run = (New-Item -ItemType Directory "$env:RUNNER_TEMP/shots").FullName
+          $app = Resolve-Path windows/bin/Release/net10.0-windows/win-x64/Cutvia.exe
+          $ff = Resolve-Path windows/bin/Release/net10.0-windows/win-x64/tools/ffmpeg.exe
+          Push-Location $run
+          & $ff -v error -f lavfi -i "mandelbrot=s=1280x720:r=30" -f lavfi -i "sine=frequency=330:sample_rate=48000" -t 12 -c:v libx264 -preset ultrafast -pix_fmt yuv420p -c:a aac test.mp4
+          & $ff -v error -f lavfi -i 'sine=frequency=220:duration=30' bed.wav
+          & $ff -v error -f lavfi -i 'color=c=teal:s=640x360' -frames:v 1 card.png
+          Pop-Location
+          $p = Start-Process $app -ArgumentList "--window-shot `"$run`"" -PassThru
+          if (!$p.WaitForExit(120000)) { $p.Kill(); throw 'Timed out' }
+          Get-Content "$run/window.log", "$run/check.log" -ErrorAction SilentlyContinue
+          if ($p.ExitCode) { throw "Exit $($p.ExitCode)" }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-screens
+          path: ${{ runner.temp }}/shots/*.png

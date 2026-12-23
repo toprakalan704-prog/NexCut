@@ -1,44 +1,60 @@
 <Window x:Class="NexCut.AccountWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
- Title="Account · NexCut Studio" Width="520" SizeToContent="Height" ResizeMode="NoResize" WindowStartupLocation="CenterOwner"
- Background="#121016" Foreground="#F3F0F7" FontFamily="Segoe UI" FontSize="14" Closing="Leaving">
- <Window.Resources>
-  <Style TargetType="Button">
-   <Setter Property="Padding" Value="16,9"/><Setter Property="Margin" Value="0,0,10,0"/><Setter Property="Background" Value="#2A2534"/>
-   <Setter Property="Foreground" Value="White"/><Setter Property="Cursor" Value="Hand"/>
-   <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
-    <Border x:Name="Surface" Background="{TemplateBinding Background}" CornerRadius="8" Padding="{TemplateBinding Padding}" BorderThickness="2" BorderBrush="Transparent">
-     <ContentPresenter HorizontalAlignment="Center" RecognizesAccessKey="True"/>
-    </Border>
-    <ControlTemplate.Triggers>
-     <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Surface" Property="Opacity" Value=".85"/></Trigger>
-     <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Surface" Property="BorderBrush" Value="#C9B6FF"/></Trigger>
-     <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Surface" Property="Opacity" Value=".45"/></Trigger>
-    </ControlTemplate.Triggers>
-   </ControlTemplate></Setter.Value></Setter>
-  </Style>
- </Window.Resources>
- <StackPanel Margin="28,24">
-  <TextBlock Text="Account" FontSize="24" FontWeight="SemiBold"/>
-  <TextBlock Name="Intro" TextWrapping="Wrap" Foreground="#BDB7C9" Margin="0,8,0,18"
-   Text="Optional. Editing and export work the same without an account. Signing in only keeps your Google name and email for future account perks, like restoring a purchase."/>
-  <Border Background="#1E1A24" BorderBrush="#393542" BorderThickness="1" CornerRadius="14" Padding="18">
+ Title="Home cloud · Cutvia Studio" Width="540" SizeToContent="Height" MaxHeight="720" ResizeMode="NoResize" WindowStartupLocation="CenterOwner"
+ Background="{DynamicResource Ground}" Foreground="{DynamicResource Ink}" FontFamily="{StaticResource BodyFont}" FontSize="14" Closing="Leaving">
+ <StackPanel Margin="24,20">
+  <TextBlock Text="Account and home cloud" Style="{StaticResource Title}"/>
+  <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,6,0,14"
+   Text="Optional. Backs up projects to your own PC or laptop. Only the edits and file names are saved, never your media."/>
+  <Border Background="{DynamicResource Panel}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="12" Padding="16">
    <StackPanel>
-    <StackPanel Name="SignedIn" Visibility="Collapsed" Margin="0,0,0,14">
-     <TextBlock Name="NameLabel" FontWeight="SemiBold" FontSize="16"/>
-     <TextBlock Name="EmailLabel" Foreground="#BDB7C9"/>
+    <StackPanel Name="ServerPart">
+     <TextBlock Text="Server address" Style="{StaticResource Sub}"/>
+     <DockPanel>
+      <Button Name="ConnectButton" DockPanel.Dock="Right" Content="Connect" Style="{StaticResource Accent}" Margin="6,2,2,8" Click="Connect"/>
+      <TextBox Name="ServerBox" AutomationProperties.Name="Server address" MaxLength="200" ToolTip="https://your-pc.example.com, or http://127.0.0.1:8787 on the PC that runs it"/>
+     </DockPanel>
     </StackPanel>
-    <WrapPanel>
-     <Button Name="SignInButton" Content="Sign in with Google" Background="#7646D6" FontWeight="SemiBold" Click="SignIn"
-      AutomationProperties.HelpText="Opens your web browser to sign in with Google"/>
-     <Button Name="SignOutButton" Content="Sign out" Click="SignOut" Visibility="Collapsed"/>
-     <Button Name="DeleteButton" Content="Delete account…" Foreground="#FF8A8A" Click="Delete" Visibility="Collapsed"/>
-    </WrapPanel>
-    <ProgressBar Name="Busy" IsIndeterminate="True" Height="4" Margin="0,14,0,0" Visibility="Collapsed" Foreground="#9B7DFF" Background="#2A2534" BorderThickness="0"/>
-    <TextBlock Name="Message" TextWrapping="Wrap" Foreground="#C9B6FF" Margin="0,12,0,0" AutomationProperties.LiveSetting="Polite"/>
+    <StackPanel Name="SignInPart" Visibility="Collapsed">
+     <Button Name="GoogleButton" Content="Continue with Google" Padding="12,9" Click="SignInGoogle"/>
+     <Button Name="MicrosoftButton" Content="Continue with Microsoft" Padding="12,9" Click="SignInMicrosoft"/>
+     <StackPanel Name="EmailPart" Margin="0,8,0,0">
+      <TextBlock Text="Email" Style="{StaticResource Sub}"/>
+      <DockPanel>
+       <Button DockPanel.Dock="Right" Content="Send code" Margin="6,2,2,8" Click="SendCode"/>
+       <TextBox Name="EmailBox" AutomationProperties.Name="Email" MaxLength="254"/>
+      </DockPanel>
+      <DockPanel Name="CodePart" Visibility="Collapsed">
+       <Button DockPanel.Dock="Right" Content="Sign in" Style="{StaticResource Primary}" Margin="6,2,2,8" Click="VerifyCode"/>
+       <TextBox Name="CodeBox" AutomationProperties.Name="6-digit code" MaxLength="6"/>
+      </DockPanel>
+     </StackPanel>
+    </StackPanel>
+    <StackPanel Name="SignedInPart" Visibility="Collapsed">
+     <DockPanel>
+      <Button DockPanel.Dock="Right" Content="Sign out" Click="SignOut"/>
+      <TextBlock Name="EmailLabel" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+     </DockPanel>
+     <TextBlock Text="Name for the open project" Style="{StaticResource Sub}" Margin="3,10,3,3"/>
+     <DockPanel>
+      <Button Name="BackUpButton" DockPanel.Dock="Right" Content="Back up" Style="{StaticResource Primary}" Margin="6,2,2,8" Click="BackUp"/>
+      <TextBox Name="NameBox" AutomationProperties.Name="Project name" MaxLength="120"/>
+     </DockPanel>
+     <TextBlock Name="ListLabel" Style="{StaticResource Sub}"/>
+     <ListBox Name="List" MaxHeight="190" AutomationProperties.Name="Backed-up projects" ScrollViewer.HorizontalScrollBarVisibility="Disabled" SelectionChanged="Picked">
+      <ListBox.ItemTemplate><DataTemplate>
+       <DockPanel><TextBlock DockPanel.Dock="Right" Text="{Binding Saved,StringFormat={}{0:MMM d HH:mm} UTC}" Foreground="{DynamicResource Muted}" Margin="10,0,0,0"/><TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis"/></DockPanel>
+      </DataTemplate></ListBox.ItemTemplate>
+     </ListBox>
+     <WrapPanel Margin="0,4,0,0">
+      <Button Name="RestoreButton" Content="Save a copy to this PC…" Click="Restore"/>
+      <Button Name="RemoveButton" Content="Remove" Click="RemoveOne"/>
+      <Button Content="Delete all cloud data…" Foreground="{StaticResource Danger}" Style="{StaticResource Quiet}" Click="DeleteAll"/>
+     </WrapPanel>
+    </StackPanel>
+    <ProgressBar Name="Busy" IsIndeterminate="True" Height="4" Margin="0,12,0,0" Visibility="Collapsed"/>
+    <TextBlock Name="Message" TextWrapping="Wrap" Foreground="{DynamicResource SectionInk}" Margin="3,10,0,0" AutomationProperties.LiveSetting="Polite"/>
    </StackPanel>
   </Border>
-  <TextBlock TextWrapping="Wrap" Foreground="#BDB7C9" FontSize="12" Margin="0,16,0,0"
-   Text="Your projects and media stay on this PC and are never uploaded. Sign-in opens your default browser. No ads, no tracking."/>
-  <Button Content="Close" HorizontalAlignment="Right" Margin="0,18,0,0" IsCancel="True" Click="CloseWindow"/>
+  <Button Content="Close" HorizontalAlignment="Right" Margin="0,14,0,0" Padding="16,7" IsCancel="True" Click="CloseWindow"/>
  </StackPanel>
 </Window>

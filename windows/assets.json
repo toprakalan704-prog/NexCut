@@ -4,10 +4,10 @@
     "id": 1,
     "seed": 1448,
     "duration": "Full clip",
-    "author": "NexCut Studio project, generated with Codex",
+    "author": "Cutvia Studio project, generated with Codex",
     "source": "windows/Comic.cs",
     "license": "Original project material. Public redistribution terms undecided.",
-    "attribution": "Record NexCut Studio in the project provenance.",
+    "attribution": "Record Cutvia Studio in the project provenance.",
     "permittedUse": "Local editing and testing in this project. Confirm terms before public release."
   },
   {
@@ -15,10 +15,10 @@
     "id": 2,
     "seed": 1449,
     "duration": "First 0.30 s",
-    "author": "NexCut Studio project, generated with Codex",
+    "author": "Cutvia Studio project, generated with Codex",
     "source": "windows/Comic.cs",
     "license": "Original project material. Public redistribution terms undecided.",
-    "attribution": "Record NexCut Studio in the project provenance.",
+    "attribution": "Record Cutvia Studio in the project provenance.",
     "permittedUse": "Local editing and testing in this project. Confirm terms before public release."
   }
 ]

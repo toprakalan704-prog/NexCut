@@ -24,6 +24,7 @@ public partial class Studio:Window
     public Studio()
     {
         InitializeComponent();
+        LookBox.ItemsSource=Grade.Looks.Select((name,i)=>i==0?"No look":name);LookBox.SelectedIndex=0;
         timer.Tick+=(_,_)=>{
             if(!playing)return;
             Position(Player.Position.TotalSeconds);
@@ -38,7 +39,7 @@ public partial class Studio:Window
     void Note(string text)=>Status.Text=text;
     void Error(Exception e){
         Note(e.Message);
-        if(!closing)MessageBox.Show(this,e.Message,"NexCut Studio",MessageBoxButton.OK,MessageBoxImage.Warning);
+        if(!closing)MessageBox.Show(this,e.Message,"Cutvia Studio",MessageBoxButton.OK,MessageBoxImage.Warning);
     }
     void Try(Action action){if(job==null)try{action();}catch(Exception ex){Error(ex);}}
     async Task Work(string label,Func<CancellationToken,Task> run){
@@ -73,8 +74,21 @@ public partial class Studio:Window
     }
     void Position(double seconds){
         updating=true;Seek.Value=seconds;updating=false;
+        UpdateHud();
         Clock.Text=Time(Seek.Value)+"  /  "+Time(Seek.Maximum);
         UpdatePlayhead();
+    }
+    /// Badges on the preview: rendered size, clip number and color look at the playhead.
+    void UpdateHud(){
+        Hud.Visibility=preview!=null&&Welcome.Visibility!=Visibility.Visible?Visibility.Visible:Visibility.Collapsed;
+        if(Hud.Visibility!=Visibility.Visible||model.Clips.Length==0)return;
+        int i=0;double left=Seek.Value;
+        while(i<model.Clips.Length-1&&left>=model.Clips[i].Length)left-=model.Clips[i++].Length;
+        var c=model.Clips[i];
+        HudSize.Text=$"{Frame.Width:0}×{Frame.Height:0} preview";
+        HudClip.Text=$"Clip {i+1}/{model.Clips.Length}";
+        HudLook.Text=c.Look>0?Grade.Looks[c.Look]:"Adjusted";
+        HudLookBadge.Visibility=Grade.Neutral(c)?Visibility.Collapsed:Visibility.Visible;
     }
     void Pause(){timer.Stop();playing=false;Player.Pause();Play.Content="▶  Play";}
     void ResetPlayer(){
@@ -141,7 +155,7 @@ public partial class Studio:Window
             var options=new ExportDialog(info,model.Duration,Accel.IsChecked==true,ct){Owner=this};
             if(options.ShowDialog()!=true)return;
             var settings=options.Selection;
-            var dialog=new SaveFileDialog{Filter="MP4 video|*.mp4",FileName="NexCut.mp4",OverwritePrompt=false};
+            var dialog=new SaveFileDialog{Filter="MP4 video|*.mp4",FileName="Cutvia.mp4",OverwritePrompt=false};
             if(dialog.ShowDialog(this)==true)
                 await Render(dialog.FileName,settings.Size,Accel.IsChecked==true,ct,settings);
         });
@@ -156,18 +170,18 @@ public partial class Studio:Window
         Track.Items.Clear();AudioLane.Children.Clear();clipThumbs.Clear();clipWaves.Clear();
         double time=0;
         foreach(var c in model.Clips){
-            var thumb=new Border{Background=new SolidColorBrush(c.Media.Kind=="Audio"?Color.FromRgb(0x1B,0x3A,0x4A):Color.FromRgb(0x3A,0x2A,0x66))};
+            var thumb=new Border{Background=new SolidColorBrush(c.Media.Kind=="Audio"?Color.FromRgb(0x12,0x29,0x4A):Color.FromRgb(0x16,0x36,0x5F))};
             var label=new StackPanel{Margin=new Thickness(6,4,6,0),VerticalAlignment=VerticalAlignment.Top};
             label.Children.Add(new TextBlock{Text=(c.Title!=""?"T  ":"")+c.Media.Name,TextTrimming=TextTrimming.CharacterEllipsis,FontWeight=FontWeights.SemiBold,Foreground=Brushes.White});
             label.Children.Add(new TextBlock{Text=$"{Num(c.Length)} s"+(c.Rate!=1?$"  ·  {Num(c.Rate)}×":""),FontSize=11,Foreground=new SolidColorBrush(Color.FromArgb(220,255,255,255))});
-            var shade=new Border{Background=new LinearGradientBrush(Color.FromArgb(190,10,8,18),Color.FromArgb(0,10,8,18),90),Height=34,VerticalAlignment=VerticalAlignment.Top};
+            var shade=new Border{Background=new LinearGradientBrush(Color.FromArgb(190,5,8,15),Color.FromArgb(0,5,8,15),90),Height=34,VerticalAlignment=VerticalAlignment.Top};
             var block=new Grid{ClipToBounds=true};block.Children.Add(thumb);block.Children.Add(shade);block.Children.Add(label);
             var item=new ListBoxItem{Content=block,ToolTip=$"{c.Media.Name}\nStarts {Time(time)}   ·   {Num(c.Length)} s"};
             System.Windows.Automation.AutomationProperties.SetName(item,$"Clip {Track.Items.Count+1}: {c.Media.Name}, {Num(c.Length)} seconds");
             Track.Items.Add(item);
             clipThumbs.Add(thumb);
-            var wave=new System.Windows.Shapes.Path{Stretch=Stretch.Fill,Fill=(Brush)FindResource("Cyan"),Opacity=.8,Margin=new Thickness(0,4,0,4)};
-            AudioLane.Children.Add(new Border{Background=new SolidColorBrush(c.Media.Audio?Color.FromRgb(0x16,0x30,0x3B):Color.FromRgb(0x1E,0x1B,0x2A)),CornerRadius=new CornerRadius(4),
+            var wave=new System.Windows.Shapes.Path{Stretch=Stretch.Fill,Fill=(Brush)FindResource("Sky"),Opacity=.8,Margin=new Thickness(0,4,0,4)};
+            AudioLane.Children.Add(new Border{Background=new SolidColorBrush(c.Media.Audio?Color.FromRgb(0x12,0x29,0x4A):Color.FromRgb(0x0E,0x17,0x28)),CornerRadius=new CornerRadius(4),
                 BorderBrush=(Brush)FindResource("Lane"),BorderThickness=new Thickness(0,0,1,0),ClipToBounds=true,
                 Child=c.Media.Audio?wave:new TextBlock{Text="no audio",FontSize=11,Foreground=Brushes.Gray,Margin=new Thickness(6,0,0,0),VerticalAlignment=VerticalAlignment.Center}});
             clipWaves.Add(wave);
@@ -275,10 +289,11 @@ public partial class Studio:Window
         return StartAt.Text!=Num(c.In)||EndAt.Text!=Num(c.Out)||Rate.Text!=Num(c.Rate)||
                Gain.Text!=Num(c.Gain*100)||Fade.Text!=Num(c.Fade)||Crop.Text!=c.Crop.ToString()||
                Caption.Text!=c.Title||(Mono.IsChecked==true)!=c.Mono||(Dip.IsChecked==true)!=c.Dip||
-               Art.SelectedIndex!=c.Art||rotation!=c.Turns;
+               Art.SelectedIndex!=c.Art||rotation!=c.Turns||LookBox.SelectedIndex!=c.Look||
+               (int)Bright.Value!=c.Brightness||(int)Contrast.Value!=c.Contrast||(int)Satur.Value!=c.Saturation;
     }
     internal void UpdateInspectorState(){
-        if(loadingClip||ApplyButton==null||Track==null)return;
+        if(loadingClip||!IsInitialized)return;
         bool modified=HasUnappliedInspectorChanges();
         ApplyButton.Content=modified?"Apply *":"Apply";
     }
@@ -312,23 +327,24 @@ public partial class Studio:Window
             }
             if(Current is not Clip c){
                 foreach(var box in new[]{StartAt,EndAt,Rate,Gain,Fade,Crop,Caption})box.Clear();
-                Art.SelectedIndex=0;Mono.IsChecked=Dip.IsChecked=false;return;
+                Art.SelectedIndex=LookBox.SelectedIndex=0;Bright.Value=Contrast.Value=Satur.Value=0;Mono.IsChecked=Dip.IsChecked=false;return;
             }
             Track.ScrollIntoView(Track.SelectedItem);
             StartAt.Text=Num(c.In);EndAt.Text=Num(c.Out);Rate.Text=Num(c.Rate);
             Gain.Text=Num(c.Gain*100);Fade.Text=Num(c.Fade);Crop.Text=c.Crop.ToString();
             Caption.Text=c.Title;Mono.IsChecked=c.Mono;Dip.IsChecked=c.Dip;
+            LookBox.SelectedIndex=c.Look;Bright.Value=c.Brightness;Contrast.Value=c.Contrast;Satur.Value=c.Saturation;
             Art.SelectedIndex=c.Art;rotation=c.Turns;Rotate.Content=$"↻ {rotation*90}°";
         }finally{
             loadingClip=false;
             UpdateInspectorState();
         }
     }
-    bool CanReplace()=>!dirty||MessageBox.Show(this,"Replace the current edit? Save a project copy first if you want to keep it.","NexCut Studio",MessageBoxButton.YesNo)==MessageBoxResult.Yes;
+    bool CanReplace()=>!dirty||MessageBox.Show(this,"Replace the current edit? Save a project copy first if you want to keep it.","Cutvia Studio",MessageBoxButton.YesNo)==MessageBoxResult.Yes;
     void Commit(Project next,int index){
         next.Check();
         if(model==Project.Empty && File.Exists(Local.Recovery) && !dirty &&
-           MessageBox.Show(this,"Replace the existing recovery draft with this edit? Choose No to recover it first.","NexCut Studio",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
+           MessageBox.Show(this,"Replace the existing recovery draft with this edit? Choose No to recover it first.","Cutvia Studio",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;
         Local.Save(next,Local.Recovery);
         history.Add(model);if(history.Count>60)history.RemoveAt(0);future.Clear();
         model=next;dirty=true;Refresh(index);Note("Autosaved   /   Apply inspector changes before preview or export");
@@ -349,7 +365,8 @@ public partial class Studio:Window
         double Read(TextBox box)=>double.TryParse(box.Text.Replace(',','.'),NumberStyles.Float,CultureInfo.InvariantCulture,out var d)&&double.IsFinite(d)?d:throw new InvalidDataException("Enter a number for "+System.Windows.Automation.AutomationProperties.GetName(box));
         var clips=model.Clips.ToArray();
         clips[Index]=c with{In=Read(StartAt),Out=Read(EndAt),Fade=Read(Fade),Gain=Read(Gain)/100,
-            Crop=int.Parse(Crop.Text),Turns=rotation,Rate=Read(Rate),Title=Caption.Text,Mono=Mono.IsChecked==true,Dip=Dip.IsChecked==true,Art=Art.SelectedIndex};
+            Crop=(int)Read(Crop),Turns=rotation,Rate=Read(Rate),Title=Caption.Text,Mono=Mono.IsChecked==true,Dip=Dip.IsChecked==true,Art=Art.SelectedIndex,
+            Look=LookBox.SelectedIndex,Brightness=(int)Bright.Value,Contrast=(int)Contrast.Value,Saturation=(int)Satur.Value};
         Commit(model with{Clips=clips},Index);
     });
     void Split(object s,RoutedEventArgs e)=>Try(()=>{
@@ -363,6 +380,9 @@ public partial class Studio:Window
         if(i<0||j<0||j>=model.Clips.Length)return;
         var clips=model.Clips.ToArray();(clips[i],clips[j])=(clips[j],clips[i]);
         Commit(model with{Clips=clips},j);
+    });
+    void Duplicate(object s,RoutedEventArgs e)=>Try(()=>{
+        if(Current is Clip c)Commit(model with{Clips=[..model.Clips.Take(Index+1),c,..model.Clips.Skip(Index+1)]},Index+1);
     });
     void Earlier(object s,RoutedEventArgs e)=>Move(-1);
     void Later(object s,RoutedEventArgs e)=>Move(1);
@@ -405,27 +425,27 @@ public partial class Studio:Window
         if(e.Data.GetData(DataFormats.FileDrop) is string[] files)await LoadFiles(files);
     }
     void Save(object s,RoutedEventArgs e)=>Try(()=>{
-        var dialog=new SaveFileDialog{Filter="NexCut project|*.nexcut",FileName="Untitled.nexcut"};
+        var dialog=new SaveFileDialog{Filter="Cutvia project|*.nexcut",FileName=projectName+".nexcut"};
         if(dialog.ShowDialog(this)!=true)return;
-        Local.Save(model,dialog.FileName);dirty=false;Note("Saved   /   "+dialog.FileName);
+        Local.Save(model,dialog.FileName);dirty=false;projectName=Path.GetFileNameWithoutExtension(dialog.FileName);Note("Saved   /   "+dialog.FileName);
         SaveNote($"Saved {DateTime.Now:HH:mm}   ·   {Path.GetFileName(dialog.FileName)}");
     });
     void NewProject(object s,RoutedEventArgs e)=>Try(()=>{
         if(!CanReplace())return;
-        history.Clear();future.Clear();model=Project.Empty;dirty=false;Refresh(-1);Note("New project");SaveNote("New project");
+        history.Clear();future.Clear();model=Project.Empty;dirty=false;projectName="Untitled";Refresh(-1);Note("New project");SaveNote("New project");
     });
     async Task OpenFile(string path){
         if(job!=null||!CanReplace())return;
         await Work("Verifying project sources…",async ct=>{
             var next=await Local.Open(path,ct,(missing,_)=>Dispatcher.InvokeAsync(()=>{
                 if(closing||!IsActive)return (string?)null;
-                if(MessageBox.Show(this,$"Missing source file: {missing.Name}\n\nLocate the moved media file to relink this project?","Relink Media · NexCut Studio",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)
+                if(MessageBox.Show(this,$"Missing source file: {missing.Name}\n\nLocate the moved media file to relink this project?","Relink Media · Cutvia Studio",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)
                     return null;
                 var ext=Path.GetExtension(missing.Path);
                 var locate=new OpenFileDialog{Title=$"Locate {missing.Name}",FileName=missing.Name,Filter=$"Matching media (*{ext})|*{ext}|All supported media|*.mp4;*.mov;*.m4a;*.wav;*.flac;*.mp3;*.jpg;*.jpeg;*.png"};
                 return locate.ShowDialog(this)==true?locate.FileName:null;
             }).Task);
-            model=next;history.Clear();future.Clear();dirty=path==Local.Recovery||Local.Revisions().Contains(path);Refresh(0);Note("Opened   /   "+path);
+            model=next;history.Clear();future.Clear();dirty=path==Local.Recovery||Local.Revisions().Contains(path);projectName=dirty?"Untitled":Path.GetFileNameWithoutExtension(path);Refresh(0);Note("Opened   /   "+path);
             SaveNote(dirty?"Recovered draft   ·   not saved to a project file":$"Opened   ·   {Path.GetFileName(path)}");
         });
     }
@@ -440,22 +460,22 @@ public partial class Studio:Window
     });
     async void Open(object s,RoutedEventArgs e){
         if(job!=null)return;
-        var dialog=new OpenFileDialog{Filter="NexCut project|*.nexcut"};
+        var dialog=new OpenFileDialog{Filter="Cutvia project|*.nexcut"};
         if(dialog.ShowDialog(this)==true)await OpenFile(dialog.FileName);
     }
     void Theme(object s,RoutedEventArgs e){
         light=!light;
-        foreach(var (key,a,b) in new[]{("Ground","#11111B","#ECEAF2"),("Panel","#1A1726","#FFFFFF"),("Field","#2A2440","#E4E0EE"),
-                                       ("Ink","#F4F3F7","#1C1530"),("Muted","#B3ADC6","#565070"),("Lane","#15131F","#F3F1F8"),("SectionInk","#F2C36F","#6B3FC4")})
-            Resources[key]=new SolidColorBrush((Color)ColorConverter.ConvertFromString(light?b:a));
+        foreach(var (key,a,b) in new[]{("Ground","#05080F","#E6ECF4"),("Panel","#0B1424","#FFFFFF"),("Field","#17253F","#E3EAF4"),("Line","#2B4066","#B9C7DB"),
+                                       ("Ink","#F6F9FD","#0B1424"),("Muted","#A3B3CC","#4A5B76"),("Lane","#080E1A","#F1F5FA"),("SectionInk","#9BEBCB","#0F6B45")})
+            Application.Current.Resources[key]=new SolidColorBrush((Color)ColorConverter.ConvertFromString(light?b:a));
         ThemeToggle.IsChecked=light;
     }
     void ExitApp(object s,RoutedEventArgs e)=>Close();
     void About(object s,RoutedEventArgs e){
         var version=typeof(Studio).Assembly.GetCustomAttributes(typeof(System.Reflection.AssemblyInformationalVersionAttribute),false)
             .OfType<System.Reflection.AssemblyInformationalVersionAttribute>().FirstOrDefault()?.InformationalVersion??"";
-        MessageBox.Show(this,$"NexCut Studio {version}\n\nFree, local-first video editing. No ads, no subscriptions, no watermarks and no required account. Your media stays on this PC.",
-            "About NexCut Studio",MessageBoxButton.OK,MessageBoxImage.Information);
+        MessageBox.Show(this,$"Cutvia Studio {version}\n\nFree, local-first video editing. No ads, no subscriptions, no watermarks and no required account. Your media stays on this PC.",
+            "About Cutvia Studio",MessageBoxButton.OK,MessageBoxImage.Information);
     }
     double mediaWidth=280,inspectorWidth=310;
     /// Keeps the preview usable on small screens: side panels shrink before the monitor does.
@@ -497,7 +517,7 @@ public partial class Studio:Window
             Canvas.SetLeft(r,w*inset);Canvas.SetTop(r,h*inset);Guides.Children.Add(r);
         }
         void Line(double x1,double y1,double x2,double y2)=>Guides.Children.Add(new System.Windows.Shapes.Line{X1=x1,Y1=y1,X2=x2,Y2=y2,Stroke=ink,StrokeThickness=t,StrokeDashArray=[4,4]});
-        Box(.05,ink);Box(.10,(Brush)FindResource("Gold"),[6,4]);
+        Box(.05,ink);Box(.10,(Brush)FindResource("Brand"),[6,4]);
         Line(w/3,0,w/3,h);Line(2*w/3,0,2*w/3,h);Line(0,h/3,w,h/3);Line(0,2*h/3,w,2*h/3);
         double c=h/30;
         Guides.Children.Add(new System.Windows.Shapes.Line{X1=w/2-c,Y1=h/2,X2=w/2+c,Y2=h/2,Stroke=ink,StrokeThickness=t});
@@ -528,10 +548,11 @@ public partial class Studio:Window
         Canvas.SetLeft(Playhead,x-1);Canvas.SetLeft(PlayheadCap,x);
         Playhead.Height=Lanes.ActualHeight;
     }
+    string projectName="Untitled";
     void SaveNote(string text)=>SaveState.Text=text;
     void OpenAccount(object s,RoutedEventArgs e){
         if(job!=null){Status.Text="Account is available after the current job finishes.";return;}
-        new AccountWindow{Owner=this}.ShowDialog();
+        new AccountWindow(model,projectName){Owner=this}.ShowDialog();
     }
     IInputElement? previousFocus;
     void ShowShortcuts(object s,RoutedEventArgs e){
@@ -573,6 +594,7 @@ public partial class Studio:Window
         }else if(Keyboard.Modifiers!=ModifierKeys.None)return;
         else if(e.Key==Key.Space)Toggle(s,e);
         else if(e.Key==Key.S)Split(s,e);else if(e.Key==Key.Delete)Remove(s,e);
+        else if(e.Key==Key.D)Duplicate(s,e);
         else if(e.Key==Key.P)PreviewEdit(s,e);
         else if(e.Key==Key.G){GuidesToggle.IsChecked=!GuidesToggle.IsChecked;ToggleGuides(s,e);}
         else if(e.Key==Key.PageUp)PreviousClip(s,e);else if(e.Key==Key.PageDown)NextClip(s,e);

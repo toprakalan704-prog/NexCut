@@ -18,7 +18,7 @@ static partial class Engine
             ("ffprobe","DF0199F606FAA88E9AD192732A7C3987ACFB647663534C297772E17730611A08")}) {
             using var file=File.OpenRead(Path.Combine(Tools,name+".exe"));
             if(Convert.ToHexString(await SHA256.HashDataAsync(file))!=hash)
-                throw new IOException("Media tool integrity check failed. Rebuild NexCut.");
+                throw new IOException("Media tool integrity check failed. Reinstall Cutvia Studio.");
         }
     }
     static string N(double n)=>n.ToString("0.######",CultureInfo.InvariantCulture);
@@ -120,7 +120,13 @@ static partial class Engine
                 var v=s.Kind=="Audio"?$"color=c=0x182735:s={width}x{height}:r={fps}:d={len}":$"[{i}:V:0]setpts=(PTS-STARTPTS)/{N(c.Rate)}";
                 if(c.Crop>0) v+=$",crop=trunc(iw*{N(1-c.Crop/100d)}/2)*2:trunc(ih*{N(1-c.Crop/100d)}/2)*2";
                 for(int t=0;t<c.Turns;t++)v+=",transpose=clock";
-                v+=$",scale={width}:{height}:force_original_aspect_ratio=decrease:force_divisible_by=2,pad={width}:{height}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps={fps},format=yuv420p,tpad=stop_mode=clone:stop_duration=1,trim=duration={len},setpts=PTS-STARTPTS";
+                string color="";
+                if(!Grade.Neutral(c)&&s.Kind!="Audio"){
+                    // Before the padding, so black bars stay black.
+                    await File.WriteAllTextAsync(Path.Combine(work,$"look{i}.cube"),Grade.Cube(c),token);
+                    color=$",format=gbrp,lut3d=file=look{i}.cube:interp=tetrahedral";
+                }
+                v+=$",scale={width}:{height}:force_original_aspect_ratio=decrease:force_divisible_by=2{color},pad={width}:{height}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps={fps},format=yuv420p,tpad=stop_mode=clone:stop_duration=1,trim=duration={len},setpts=PTS-STARTPTS";
                 if(c.Mono)v+=",hue=s=0";
                 if(c.Art!=0){
                     filters.Add(v+$"[canvas{i}]");

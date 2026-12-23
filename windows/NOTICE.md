@@ -1,5 +1,5 @@
 # Local evaluation only
-NexCut Studio has no public license yet. Do not redistribute this development build. The Windows desktop runtime is Microsoft .NET 10.0.16. See LICENSE.txt and ThirdPartyNotices.txt.
+Cutvia Studio has no public license yet. Do not redistribute this development build. The Windows desktop runtime is Microsoft .NET 10.0.16. See LICENSE.txt and ThirdPartyNotices.txt.
 FFmpeg and FFprobe 9.1 run as separate processes. The Gyan essentials build includes GPL components (including x264). See FFmpeg-GPL.txt and FFmpeg-build.txt. Upstream commit 74e4393595. Before external distribution obtain and supply all required corresponding source, patches and build scripts for the exact binaries and enabled libraries. Resolve patent, codec and licensing obligations, including H.264 and AAC. The bundled notices alone do not satisfy a public release review.
 Local test setup uses Inno Setup 7.1.1. Review its distribution terms before release. No production signing or endorsement by vendors.
 Media Hub uses Microsoft.Web.WebView2 1.0.4314.35 with the separately installed Evergreen Runtime, plus AngleSharp 1.11.1. See WebView2-LICENSE.txt, WebView2-NOTICE.txt and AngleSharp-MIT.txt.

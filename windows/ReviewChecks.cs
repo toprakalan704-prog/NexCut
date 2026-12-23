@@ -53,7 +53,7 @@ public partial class Studio
                             review.DialogResult=false;finished=true;return;
                         }
                         review.Format.SelectedIndex=1;
-                        review.Creator.Text="NexCut Studio";
+                        review.Creator.Text="Cutvia Studio";
                         review.License.Text="Original recording";
                         review.Uses.Text="Owned test tone · Local editing and export";
                         review.Rights.IsChecked=true;

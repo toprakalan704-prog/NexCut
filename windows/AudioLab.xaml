@@ -1,11 +1,11 @@
 <Window x:Class="NexCut.AudioLab" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
- Title="Audio Lab   ·   NexCut Studio" Width="1010" Height="752" MinWidth="855" MinHeight="635" WindowStartupLocation="CenterOwner"
- Background="{DynamicResource Ground}" Foreground="{DynamicResource Ink}" FontSize="14" Closing="Leaving" PreviewKeyDown="OnKey">
+ Title="Audio Lab   ·   Cutvia Studio" Width="1010" Height="752" MinWidth="855" MinHeight="635" WindowStartupLocation="CenterOwner"
+ Background="{DynamicResource Ground}" Foreground="{DynamicResource Ink}" FontFamily="{StaticResource BodyFont}" FontSize="14" Closing="Leaving" PreviewKeyDown="OnKey">
  <Grid Margin="18">
   <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
   <DockPanel Grid.Row="0" Margin="0,0,0,10">
    <Button DockPanel.Dock="Right" Content="Done" AutomationProperties.Name="Close Audio Lab" Click="Done" VerticalAlignment="Center"/>
-   <TextBlock Text="Audio Lab" FontSize="24" FontWeight="SemiBold" VerticalAlignment="Center"/>
+   <TextBlock Text="Audio Lab" Style="{StaticResource Title}" VerticalAlignment="Center"/>
    <TextBlock Name="Summary" Margin="15,0" VerticalAlignment="Center" Foreground="{DynamicResource Muted}"/>
   </DockPanel>
   <Grid Name="Controls" Grid.Row="1">
@@ -32,7 +32,7 @@
       <StackPanel><TextBlock Text="Tempo · 0.5–2×" Style="{DynamicResource Sub}"/><TextBox Name="Tempo" AutomationProperties.Name="Tempo multiplier"/></StackPanel>
       <StackPanel><TextBlock Text="Fade in / out · s" Style="{DynamicResource Sub}"/><TextBox Name="Fades" AutomationProperties.Name="Fade length"/></StackPanel>
      </UniformGrid>
-     <TextBlock Text="Pitch · semitones     /     Equalizer · dB     /     Range −12 to +12" Style="{DynamicResource Sub}"/>
+     <TextBlock Text="Pitch in semitones and equalizer in dB, −12 to +12" Style="{DynamicResource Sub}"/>
      <UniformGrid Columns="4">
       <StackPanel><TextBlock Text="Pitch" Style="{DynamicResource Sub}"/><TextBox Name="Pitch" AutomationProperties.Name="Pitch semitones"/></StackPanel>
       <StackPanel><TextBlock Text="Bass · 120 Hz" Style="{DynamicResource Sub}"/><TextBox Name="Bass" AutomationProperties.Name="Low shelf"/></StackPanel>
@@ -51,11 +51,11 @@
   </Grid>
   <Border Grid.Row="2" CornerRadius="10" Background="{DynamicResource Panel}" Padding="12" Margin="0,12,0,8">
    <StackPanel>
-    <Grid Background="#0D141E" Height="94" MouseLeftButtonDown="SeekWave" Name="Scope">
-     <Border VerticalAlignment="Center" Height="1" Background="#394557"/>
-     <Path Name="Wave" Stretch="Fill" Fill="#71DCC7" Margin="0,4"/>
-     <TextBlock Name="WaveHint" Text="Render the mix to inspect its waveform" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="#BBC9D9"/>
-     <Border Name="CursorLine" Width="2" HorizontalAlignment="Left" Background="#FFCC77"/>
+    <Grid Background="{DynamicResource Lane}" Height="94" MouseLeftButtonDown="SeekWave" Name="Scope">
+     <Border VerticalAlignment="Center" Height="1" Background="{DynamicResource Line}"/>
+     <Path Name="Wave" Stretch="Fill" Fill="{StaticResource Sky}" Margin="0,4"/>
+     <TextBlock Name="WaveHint" Text="Render the mix to inspect its waveform" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource Muted}"/>
+     <Border Name="CursorLine" Width="2" HorizontalAlignment="Left" Background="{StaticResource Brand}"/>
     </Grid>
     <MediaElement Name="Monitor" Height="0" LoadedBehavior="Manual" UnloadedBehavior="Close" MediaEnded="Ended" MediaFailed="Failed"/>
     <DockPanel Margin="0,6,0,0">
@@ -63,7 +63,7 @@
      <Button Content="▶ Play" Name="Play" AutomationProperties.Name="Play or pause audio mix" Click="Toggle"/>
      <Button Content="Export mix" DockPanel.Dock="Right" Name="MixFile" AutomationProperties.Name="Export audio mix file" Click="ExportMix" Style="{DynamicResource Primary}"/>
      <Button Content="Extract solo" DockPanel.Dock="Right" Name="Solo" AutomationProperties.Name="Extract solo track audio" Click="Extract" ToolTip="Export only the selected edited sound without master reverb or other tracks"/>
-     <TextBlock Name="Position" VerticalAlignment="Center" FontFamily="Consolas" Margin="10,0"/>
+     <TextBlock Name="Position" VerticalAlignment="Center" Typography.NumeralAlignment="Tabular" Margin="10,0"/>
     </DockPanel>
    </StackPanel>
   </Border>
