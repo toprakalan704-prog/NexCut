@@ -304,7 +304,8 @@
         <StackPanel Name="AudioLane" Orientation="Horizontal" Height="34" Margin="0,0,0,3"/>
         <Border Name="BedLane" Height="34" HorizontalAlignment="Left" Background="#12294A" CornerRadius="4" ClipToBounds="True">
          <Grid><Path Name="BedWave" Stretch="Fill" Fill="{StaticResource Sky}" Opacity=".75" Margin="0,3"/>
-          <TextBlock Name="Bed" Style="{StaticResource Sub}" Foreground="White" Margin="8,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/></Grid>
+          <Border Background="#E60B1B33" CornerRadius="4" Padding="7,2" Margin="5,0" HorizontalAlignment="Left" VerticalAlignment="Center">
+           <TextBlock Name="Bed" Style="{StaticResource Sub}" Foreground="White" TextTrimming="CharacterEllipsis"/></Border></Grid>
         </Border>
        </StackPanel>
        <Canvas IsHitTestVisible="False">

@@ -137,6 +137,7 @@ public partial class Studio
             png.Save(output);
         }
         if(mode=="--window-shot"){
+            if(12.5.ToString("0.0")!="12.5")throw new Exception("Number format depends on the PC language");
             // Workspace screenshots with real thumbnails and waveforms (test builds only).
             Engine.VisualsEnabled=true;
             await win.LoadFiles([At("Nightfall.mp4"),At("Harbour.mp4"),At("Evening.wav")]);

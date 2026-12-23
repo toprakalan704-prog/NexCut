@@ -146,7 +146,7 @@ public partial class Studio:Window
         var sw=Stopwatch.StartNew();
         var enc=await Engine.Render(model,path,height,hw,(int)Threads.Value,new Progress<double>(x=>{
             if(job?.Token!=ct)return;
-            Progress.IsIndeterminate=false;Progress.Value=x;Note($"Rendering {height}p   /   {x:P0}");
+            Progress.IsIndeterminate=false;Progress.Value=x;Note($"Rendering {height}p   /   {x*100:0}%");
         }),ct,settings);
         Note($"{(height==360?"Preview ready":"Saved "+path)}   /   {enc}   /   {sw.Elapsed.TotalSeconds:0.0}s");
     }
@@ -193,7 +193,7 @@ public partial class Studio:Window
         Track.SelectedIndex=Math.Min(index,model.Clips.Length-1);
         EmptyTrack.Visibility=model.Clips.Length==0?Visibility.Visible:Visibility.Collapsed;
         Total.Text=Time(time);
-        Bed.Text=model.Bed==null?"No soundtrack":$"♫  {model.Bed.Name}   ·   {model.Mix:P0}";
+        Bed.Text=model.Bed==null?"No soundtrack":$"♫  {model.Bed.Name}   ·   {model.Mix*100:0}%";
         if(model.Tracks.Length>0)Bed.Text+=$"    ·    Audio Lab: {model.Tracks.Length} layer{(model.Tracks.Length==1?"":"s")}";
         BedWave.Data=null;
         Mix.Value=model.Mix*100;

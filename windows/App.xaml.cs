@@ -5,10 +5,11 @@ public partial class App:Application
     /// Windows 11 version 26H2. Setup.iss checks the same number.
     const int MinimumBuild=26300;
     Mutex? instance;
+    /// Same number format on every PC. Set here because a change made inside the async OnStartup is undone when it returns.
+    public App()=>CultureInfo.CurrentCulture=CultureInfo.DefaultThreadCurrentCulture=CultureInfo.InvariantCulture;
     protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
-        CultureInfo.CurrentCulture=CultureInfo.InvariantCulture;
         ShutdownMode=ShutdownMode.OnExplicitShutdown;
         try{
 #if STUDIO_TESTS
