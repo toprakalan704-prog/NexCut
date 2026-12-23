@@ -67,6 +67,9 @@ public partial class Studio
             win.PreviewEdit(win,new());
             for(int n=0;n<600&&!win.playing;n++)await Task.Delay(20);
             if(!win.playing)throw new Exception("Counter preview did not start");
+            // "playing" can be set a moment before the video has its size on screen.
+            for(int n=0;n<200&&(win.Player.ActualWidth<1||win.Player.ActualHeight<1);n++)await Task.Delay(10);
+            if(win.Player.ActualWidth<1||win.Player.ActualHeight<1)throw new Exception("Counter preview has no size");
             var ids=new HashSet<int>();
             int samples=0;
             var clock=Stopwatch.StartNew();
