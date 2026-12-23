@@ -20,6 +20,9 @@ internal class LivePreview(private val context: Context, private val report: (St
     // Only the video player handles audio focus; the music player follows it.
     val video = ExoPlayer.Builder(context).build().apply {
         setAudioAttributes(mediaAttributes, true)
+        // The player decides when it first opens a video whether effects are possible. Asking for them up front
+        // means a look or canvas can change at any time without reopening the video.
+        setVideoEffects(emptyList())
     }
     private val song = ExoPlayer.Builder(context).build().apply {
         setAudioAttributes(mediaAttributes, false)
@@ -68,7 +71,7 @@ internal class LivePreview(private val context: Context, private val report: (St
     fun bind(edit: Edit?, rendered: File?) {
         val live = edit?.previewMix(null)
         val next = edit?.previewMix(rendered?.toURI()?.toString())
-        applyColor(if (edit == null || rendered != null || ColorMath.isNeutral(edit)) null else ColorMath.matrix(edit))
+        applyLook(edit.takeIf { rendered == null })
         val old = current
         if (old == next && music == live?.music && musicVolume == (live?.musicVolume ?: 0f)) return
         current = next
@@ -122,18 +125,28 @@ internal class LivePreview(private val context: Context, private val report: (St
         if (changedVideo || changedMusic) sync(true)
     }
 
-    private var color: FloatArray? = null
+    private var look: List<Any?> = emptyList()
 
-    /** Same color effect as the export. Players without one keep the plain, cheaper video path. */
-    private fun applyColor(next: FloatArray?) {
-        if (next.contentEquals(color)) return
-        val switched = (next == null) != (color == null)
-        color = next
-        video.setVideoEffects(colorEffects(next))
-        if (video.mediaItemCount == 0) return
-        // The effect path is chosen when the renderer starts, so switching it on or off needs a fresh start.
-        if (switched) { video.stop(); video.prepare() }
-        else if (!video.playWhenReady) video.seekTo(video.currentPosition)
+    /** The same color and canvas effects as the export, so the preview shows the picture that will be saved. */
+    private fun applyLook(edit: Edit?) {
+        val color = edit?.takeUnless { ColorMath.isNeutral(it) }?.let(ColorMath::matrix)
+        val ratio = edit?.canvas?.ratio
+        val next = if (color == null && ratio == null) emptyList() else listOf(color?.toList(), ratio, ratio != null && edit.fillCanvas)
+        if (next == look) return
+        look = next
+        video.setVideoEffects(colorEffects(color) + canvasEffects(ratio, edit?.fillCanvas == true))
+        // Playing video picks the change up with its next frame. A paused one needs its frame drawn again.
+        if (video.mediaItemCount > 0 && !video.playWhenReady) redraw()
+    }
+
+    private var nudged = false
+
+    /** The player ignores a seek to where it already is, so this moves one millisecond away, and back the next time. */
+    private fun redraw() {
+        val at = video.currentPosition
+        val back = nudged || video.duration in 1..at + 1
+        nudged = !back
+        video.seekTo((if (back) at - 1 else at + 1).coerceAtLeast(0))
     }
 
     private fun songHasMusic() = song.mediaItemCount > 0

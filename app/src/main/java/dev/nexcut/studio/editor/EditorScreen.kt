@@ -123,7 +123,7 @@ internal fun EditorScreen(
                         canUndo = canUndo, undo = actions.undo, canRedo = canRedo, redo = actions.redo,
                         add = actions.tool,
                         trim = actions.trim, hidden = hidden, toggle = actions.layer,
-                        editable = enabled && !rendered))
+                        editable = enabled && !rendered), low = layout == EditorLayout.Side)
             }
             // Preview sized to its pane: as wide as fits, never taller than the space above the transport row.
             val stage: @Composable (Modifier) -> Unit = { modifier ->
@@ -251,8 +251,10 @@ private fun SafeGuides() {
 }
 
 @Composable
-private fun Header(name: String, saved: String, ready: Boolean, exportLabel: String, actions: EditorActions) {
+private fun Header(name: String, saved: String, ready: Boolean, exportLabel: String, actions: EditorActions) = BoxWithConstraints {
     val large = LocalDensity.current.fontScale > 1.3f
+    // On a narrow phone with larger text the size chip gives its place to the project name. Export shows the size too.
+    val chip = maxWidth / LocalDensity.current.fontScale >= 350.dp
     Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = 3.dp, end = 8.dp),
         verticalAlignment = Alignment.CenterVertically) {
         ActionIcon(Glyph.Back, "Back to home", action = actions.projects)
@@ -263,7 +265,7 @@ private fun Header(name: String, saved: String, ready: Boolean, exportLabel: Str
                 overflow = TextOverflow.Ellipsis)
         }
         // The size chip and Export both open the export sheet; the chip shows the current output size.
-        if (!large) Box(Modifier.heightIn(min = 44.dp).clickable(enabled = ready, onClick = actions.export)
+        if (chip) Box(Modifier.heightIn(min = 44.dp).clickable(enabled = ready, onClick = actions.export)
             .semantics { contentDescription = "Export size $exportLabel. Change in export settings" },
             contentAlignment = Alignment.Center) {
             Row(Modifier.border(1.dp, Outline, RoundedCornerShape(8.dp)).padding(start = 10.dp, end = 4.dp, top = 5.dp, bottom = 5.dp),

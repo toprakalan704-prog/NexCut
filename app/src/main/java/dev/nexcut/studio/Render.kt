@@ -24,6 +24,11 @@ private fun gainProcessor(percent: Int): AudioProcessor {
 internal fun colorEffects(matrix: FloatArray?): List<Effect> =
     if (matrix == null) emptyList() else listOf(RgbMatrix { _, _ -> matrix })
 
+/** Shapes the preview like the export: crops to fill the canvas, or fits the whole video with black bars. */
+internal fun canvasEffects(ratio: Float?, fill: Boolean): List<Effect> =
+    if (ratio == null) emptyList() else listOf(Presentation.createForAspectRatio(ratio,
+        if (fill) Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP else Presentation.LAYOUT_SCALE_TO_FIT))
+
 fun Edit.composition(context: Context, mode: VideoMode): Composition {
     // One item per clip, played back to back. Every clip gets the same effects; the title keeps timeline time.
     val items = clips.mapIndexed { index, part ->

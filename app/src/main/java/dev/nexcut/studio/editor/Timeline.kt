@@ -52,9 +52,9 @@ internal data class TimelineTools(
     val add: (Glyph) -> Unit = {},
 )
 
-private val TitleLane = 40.dp
-private val VideoLane = 64.dp
-private val AudioLane = 48.dp
+private val TitleHeight = 40.dp
+private val VideoHeight = 64.dp
+private val AudioHeight = 48.dp
 private val LaneGap = 4.dp
 /** Shortest clip the trim handles allow; easier to grab again than the engine's minimum. */
 private const val MIN_TRIM_MS = MIN_CLIP_MS * 5
@@ -63,7 +63,11 @@ private const val MIN_TRIM_MS = MIN_CLIP_MS * 5
 internal fun Timeline(edit: Edit, position: () -> Long, seek: (Long) -> Unit,
                       frames: List<Bitmap>, wave: Wave?,
                       scrubStart: () -> Unit = {}, scrub: (Long) -> Unit = seek,
-                      scrubEnd: (Long) -> Unit = seek, tools: TimelineTools = TimelineTools()) {
+                      scrubEnd: (Long) -> Unit = seek, tools: TimelineTools = TimelineTools(), low: Boolean = false) {
+    // A phone on its side has little height: slimmer tracks keep the music track above the tool bar.
+    val TitleLane = if (low) 28.dp else TitleHeight
+    val VideoLane = if (low) 48.dp else VideoHeight
+    val AudioLane = if (low) 32.dp else AudioHeight
     var zoom by rememberSaveable { mutableFloatStateOf(1f) }
     val length = edit.length
     val density = LocalDensity.current
@@ -147,7 +151,7 @@ internal fun Timeline(edit: Edit, position: () -> Long, seek: (Long) -> Unit,
                         }
                     } else AddLane(Glyph.Text, "Add text", TitleLane, tools)
                     Spacer(Modifier.height(LaneGap))
-                    VideoTrack(edit, position, frames, shape, width, tools)
+                    VideoTrack(edit, position, frames, shape, width, VideoLane, tools)
                     Spacer(Modifier.height(LaneGap))
                     if (edit.audio == null) AddLane(Glyph.Audio, "Add music", AudioLane, tools)
                     else {
@@ -234,7 +238,7 @@ private fun LaneHeader(icon: Glyph, label: String, height: Dp, tint: Color, tool
  */
 @Composable
 private fun VideoTrack(edit: Edit, position: () -> Long, frames: List<Bitmap>,
-                       shape: RoundedCornerShape, width: Dp, tools: TimelineTools) {
+                       shape: RoundedCornerShape, width: Dp, height: Dp, tools: TimelineTools) {
     val density = LocalDensity.current
     val length = edit.length
     val selected by remember(edit, position) { derivedStateOf { edit.clipAt(position()) } }
@@ -250,7 +254,7 @@ private fun VideoTrack(edit: Edit, position: () -> Long, frames: List<Bitmap>,
     val pending = moving
     val newFrom = if (pending?.first == 0) from + (target(0, pending.second) - clip.start) / msPerPx else from
     val newTo = if (pending?.first == 1) to + (target(1, pending.second) - clip.end) / msPerPx else to
-    Box(Modifier.fillMaxWidth().height(VideoLane)) {
+    Box(Modifier.fillMaxWidth().height(height)) {
         Row(Modifier.fillMaxSize().clip(shape).background(SurfaceColor)) {
             if (frames.isEmpty()) Text("Video", Modifier.padding(8.dp), fontSize = 12.sp)
             frames.forEach { Image(it.asImageBitmap(), null, Modifier.weight(1f).fillMaxHeight(), contentScale = ContentScale.Crop) }

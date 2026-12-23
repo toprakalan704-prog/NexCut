@@ -81,7 +81,7 @@ internal fun ExportOptions(choices: ExportChoices, settings: ExportSettings, len
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Stat(ExportPlan.sizeLabel(rec.size), choices.dims(rec.size), Modifier.weight(1f))
                     Stat("${ExportPlan.outputFps(rec, choices.facts).roundToInt()} fps", "H.264", Modifier.weight(1f))
-                    Stat("~${choices.estimate(rec, lengthMs)}", "Estimated", Modifier.weight(1f))
+                    Stat(choices.estimate(rec, lengthMs), "At most", Modifier.weight(1f))
                 }
                 Text("Picked from your clip and this phone's encoder. Plays almost everywhere.", color = Muted, fontSize = 13.sp)
             }
@@ -125,7 +125,7 @@ internal fun ExportOptions(choices: ExportChoices, settings: ExportSettings, len
 
         Row(verticalAlignment = Alignment.CenterVertically) {
             Section("Quality", Modifier.weight(1f))
-            Text("${ExportPlan.qualityLabel(settings.quality)} · ~${choices.estimate(settings, lengthMs)}", color = Mint, fontSize = 14.sp)
+            Text("${ExportPlan.qualityLabel(settings.quality)} · up to ${choices.estimate(settings, lengthMs)}", color = Mint, fontSize = 14.sp)
         }
         Slider(settings.quality.toFloat(), { change(settings.copy(quality = it.roundToInt())) }, enabled = enabled,
             valueRange = 0f..100f, modifier = Modifier.semantics { contentDescription = "Quality" })

@@ -560,7 +560,8 @@ internal fun EditorScreen(activity: ComponentActivity) {
             AndroidView(factory = { PlayerView(it).apply { useController = false; setShutterBackgroundColor(android.graphics.Color.BLACK) } },
                 modifier = Modifier.fillMaxSize(), update = { view ->
                     view.player = player
-                    view.resizeMode = if (e?.canvas?.ratio != null && e.fillCanvas && state.preview == null) AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+                    // With a canvas the player already draws a frame of that shape, and the box around it has it too.
+                    view.resizeMode = if (e?.canvas?.ratio != null && state.preview == null) AspectRatioFrameLayout.RESIZE_MODE_FILL
                         else AspectRatioFrameLayout.RESIZE_MODE_FIT
                 }, onRelease = { it.player = null })
         }
@@ -635,7 +636,8 @@ internal fun EditorScreen(activity: ComponentActivity) {
                 Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)
                     .padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("Export", style = MaterialTheme.typography.titleLarge)
-                    if (notice != null || state.job != null) Text(state.message)
+                    // The part below already says that the preview is ready, so only other news is repeated here.
+                    if (state.job != null || notice != null && !state.message.startsWith("Preview ready")) Text(state.message)
                     if (state.busy) LinearProgressIndicator() else {
                         if(state.job!=null) {
                             val pct = state.progress
@@ -658,7 +660,7 @@ internal fun EditorScreen(activity: ComponentActivity) {
                                 live.pause(); state.prepare(e, settings)
                             }
                         } else {
-                            Text("Preview ready. Play it in the editor, then save.", color = Muted)
+                            if (!state.message.startsWith("MP4 saved")) Text("Preview ready. Play it in the editor, then save.", color = Muted)
                             Button({ export.launch("Cutvia.mp4") }, enabled = enabled,
                                 modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = OnAccent)) { Text("Save MP4") }

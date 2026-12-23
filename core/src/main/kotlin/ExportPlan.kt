@@ -76,7 +76,7 @@ object ExportPlan {
         val rate = bitrate(settings.size, fps, settings.hevc, settings.quality)
         val fpsText = if (kotlin.math.abs(fps - fps.roundToInt()) < 0.05) "${fps.roundToInt()}" else "%.2f".format(java.util.Locale.US, fps)
         return "$width×$height · $fpsText fps · MP4 · ${if (settings.hevc) "HEVC" else "H.264"} · " +
-            "~${formatBytes(estimateBytes(rate, lengthMs))}"
+            "up to ${formatBytes(estimateBytes(rate, lengthMs))}"
     }
 
     /**
