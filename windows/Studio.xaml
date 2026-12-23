@@ -131,7 +131,7 @@
      <StackPanel DockPanel.Dock="Bottom" Margin="0,6,0,0">
       <UniformGrid Columns="2">
        <Button Content="Add to timeline" Click="Add" ToolTip="Or double-click an item"/>
-       <Button Content="Use as soundtrack" Click="Soundtrack"/>
+       <Button Content="Use as music" Click="Soundtrack" ToolTip="Play the selected audio under the whole timeline"/>
       </UniformGrid>
       <UniformGrid Columns="2">
        <Button Name="RemoveBed" Click="ClearBed" Content="Remove music" ToolTip="Remove the soundtrack"/>
@@ -169,7 +169,7 @@
      <StackPanel DockPanel.Dock="Bottom">
       <Slider Name="Seek" AutomationProperties.Name="Position" Margin="0,10,0,2" ValueChanged="Scrub" IsMoveToPointEnabled="True"/>
       <Grid>
-       <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+       <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
        <TextBlock Name="Clock" Typography.NumeralAlignment="Tabular" VerticalAlignment="Center" FontSize="13" Margin="4" HorizontalAlignment="Left" TextTrimming="CharacterEllipsis"/>
        <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Center">
         <Button Style="{StaticResource Quiet}" Content="&#xE892;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="13" Click="PreviousClip" ToolTip="Previous clip · Page Up" AutomationProperties.Name="Previous clip"/>

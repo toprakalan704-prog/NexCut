@@ -164,7 +164,9 @@ public partial class Studio
             for(int i=0;i<600&&win.job!=null;i++)await Task.Delay(100);
             Require(win.preview!=null&&File.Exists(win.preview),"graded preview render");
             File.Copy(win.preview!,At("graded.mp4"));
-            await Task.Delay(1500);Snapshot("preview.png");
+            for(int i=0;i<200&&win.Welcome.Visibility==Visibility.Visible;i++)await Task.Delay(100);
+            Log("Preview player: "+(win.Welcome.Visibility==Visibility.Visible?"did not open here. ":"open. ")+win.Status.Text);
+            await Task.Delay(1000);Snapshot("preview.png");
             win.GuidesToggle.IsChecked=true;win.ToggleGuides(win,new());win.Theme(win,new());
             win.Width=1440;win.Height=900;await Task.Delay(400);
             Snapshot("studio-light-guides.png");

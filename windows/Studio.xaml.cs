@@ -20,7 +20,7 @@ public partial class Studio:Window
     int Index=>Track.SelectedIndex;
     Clip? Current=>Index>=0&&Index<model.Clips.Length?model.Clips[Index]:null;
     static string Num(double d)=>d.ToString("0.###",CultureInfo.InvariantCulture);
-    static string Time(double d)=>TimeSpan.FromSeconds(d).ToString(@"hh\:mm\:ss\.ff");
+    static string Time(double d)=>TimeSpan.FromSeconds(d).ToString(d>=3600?@"h\:mm\:ss\.ff":@"m\:ss\.ff");
     public Studio()
     {
         InitializeComponent();
@@ -130,15 +130,17 @@ public partial class Studio:Window
     async void PreviewEdit(object s,RoutedEventArgs e){
         if(job!=null||Current==null)return;
         double pos=preview==null?model.Clips.Take(Index).Sum(c=>c.Length)+Seek.Value:Seek.Value;
-        ResetPlayer();
+        ResetPlayer();More.Text="Rendering the preview";
         await Work("Rendering timeline preview…",async ct=>{
             var path=Path.Combine(Local.Root,"proxy-"+Guid.NewGuid().ToString("N")+".mp4");
             if(model.Duration>1200)throw new IOException("Preview is limited to 20 minutes. Shorten the timeline or export directly.");
             await Render(path,360,false,ct);
             preview=path;startAfterRender=pos<model.Duration?pos:0;
             Viewer.Text="Timeline   /   360p preview";
+            More.Text="Opening the preview";
             Player.Source=new Uri(path);Player.Play();
         });
+        if(preview==null&&Current!=null)More.Text="Press Play to render a preview of the timeline";
     }
     async Task Render(string path,int height,bool hw,CancellationToken ct,ExportSettings? settings=null){
         var sw=Stopwatch.StartNew();

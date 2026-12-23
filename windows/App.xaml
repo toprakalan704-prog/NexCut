@@ -165,7 +165,9 @@
    <Style x:Key="Head" TargetType="TextBlock"><Setter Property="FontFamily" Value="{StaticResource HeadFont}"/><Setter Property="FontWeight" Value="Bold"/><Setter Property="FontSize" Value="15"/><Setter Property="Margin" Value="3,4,3,8"/><Setter Property="VerticalAlignment" Value="Center"/></Style>
    <Style x:Key="Title" TargetType="TextBlock"><Setter Property="FontFamily" Value="{StaticResource HeadFont}"/><Setter Property="FontWeight" Value="ExtraBold"/><Setter Property="FontSize" Value="24"/></Style>
    <Style x:Key="Section" TargetType="TextBlock"><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="FontSize" Value="12"/><Setter Property="Foreground" Value="{DynamicResource SectionInk}"/><Setter Property="Margin" Value="3,12,3,4"/></Style>
-   <Style TargetType="ListBox"><Setter Property="Background" Value="Transparent"/><Setter Property="BorderThickness" Value="0"/><Setter Property="Foreground" Value="{DynamicResource Ink}"/></Style>
+   <!-- Own template: the Windows one paints a disabled list white. -->
+   <Style TargetType="ListBox"><Setter Property="Background" Value="Transparent"/><Setter Property="BorderThickness" Value="0"/><Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBox"><Border Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}"><ScrollViewer Focusable="False"><ItemsPresenter SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}"/></ScrollViewer></Border></ControlTemplate></Setter.Value></Setter></Style>
    <Style TargetType="ListBoxItem">
     <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
     <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem"><Border Name="B" Padding="6" Margin="1,2" Background="{DynamicResource Field}" BorderBrush="Transparent" BorderThickness="2" CornerRadius="7"><ContentPresenter/></Border>
