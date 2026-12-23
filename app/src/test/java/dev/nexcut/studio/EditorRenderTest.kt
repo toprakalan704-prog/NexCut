@@ -95,6 +95,7 @@ class EditorRenderTest {
 
     @Test @Config(qualifiers = "w360dp-h720dp-hdpi") fun phoneAdjust() = render("editor-adjust", 1f, clips = true, tool = Glyph.Adjust,
         look = { it.copy(look = Look.Warm, contrast = 20) })
+    @Test @Config(qualifiers = "w384dp-h832dp-hdpi") fun phoneAdjustBigText() = render("editor-adjust-big-text", 1.5f, clips = true, tool = Glyph.Adjust)
     @Test @Config(qualifiers = "w360dp-h720dp-hdpi") fun phoneCanvas() = render("editor-canvas", 1f, clips = true, tool = Glyph.Ratio,
         look = { it.copy(canvas = Canvas.Tall, title = "Swipe up") })
     @Test @Config(qualifiers = "w360dp-h720dp-hdpi") fun phonePlain() = render("editor-plain", 1f, look = { it.copy(title = "", audio = null) })

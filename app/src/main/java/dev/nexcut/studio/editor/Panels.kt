@@ -142,10 +142,12 @@ internal fun AdjustPanel(edit: Edit, change: (Edit) -> Unit) {
 
 @Composable
 private fun Amount(label: String, value: Int, change: (Int) -> Unit) {
+    // The columns grow with this text's own size (Android scales big sizes less than small ones), so "Brightness" stays on one line.
+    val (name, number) = with(androidx.compose.ui.platform.LocalDensity.current) { 13.sp.toDp().let { (it * 5.9f).coerceAtLeast(84.dp) to (it * 3f).coerceAtLeast(44.dp) } }
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(label, Modifier.width(86.dp), fontSize = 13.sp)
+        Text(label, Modifier.width(name), fontSize = 13.sp, maxLines = 1)
         Slider(value.toFloat(), { change(it.toInt()) }, Modifier.weight(1f).semantics { contentDescription = label }, valueRange = -100f..100f)
-        Text(if (value > 0) "+$value" else "$value", Modifier.width(44.dp), color = if (value == 0) Muted else Accent, fontSize = 13.sp,
+        Text(if (value > 0) "+$value" else "$value", Modifier.width(number), color = if (value == 0) Muted else Accent, fontSize = 13.sp,
             textAlign = androidx.compose.ui.text.style.TextAlign.End)
     }
 }

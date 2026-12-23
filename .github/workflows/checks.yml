@@ -17,7 +17,9 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 21 }
+      # Pull requests save the cache too. Otherwise each run downloads every library again and Maven Central answers 429.
       - uses: gradle/actions/setup-gradle@v4
+        with: { cache-read-only: false }
       - run: ./gradlew :core:test :app:testDebugUnitTest :app:assembleDebug
   windows:
     runs-on: windows-latest
