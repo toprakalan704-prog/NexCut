@@ -38,6 +38,7 @@ internal class LivePreview(private val context: Context, private val report: (St
     var scrubbing = false
         private set
     private var lastRealignAt = 0L
+    private val main = android.os.Handler(android.os.Looper.getMainLooper())
     private val scrubSeeks = LatestSeek()
     private val choreographer = Choreographer.getInstance()
     private val scrubFrame = Choreographer.FrameCallback {
@@ -52,6 +53,13 @@ internal class LivePreview(private val context: Context, private val report: (St
                 newPosition: Player.PositionInfo, reason: Int) {
                 // Scrub seeks are followed by the throttled tick instead of one music seek per event.
                 if (!scrubbing) sync(true)
+            }
+            // A new shape or a rotation resizes the picture, but a paused frame was drawn for the old size and
+            // would look stretched. Posted, so the player hears about the new size before the frame is drawn again.
+            override fun onSurfaceSizeChanged(width: Int, height: Int) {
+                if (width > 0 && height > 0) main.post {
+                    if (video.mediaItemCount > 0 && !video.playWhenReady && !scrubbing) redraw()
+                }
             }
             override fun onPlayerError(error: PlaybackException) {
                 song.pause()

@@ -111,6 +111,9 @@ class EditorRenderTest {
         activity.setContent {
             CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
                 NexCutTheme { androidx.compose.foundation.layout.Column(Modifier.fillMaxSize().padding(20.dp)) {
+                    // The test machine has no encoder, so nothing is recommended there. Same three boxes as that card.
+                    androidx.compose.foundation.layout.Row(Modifier.padding(16.dp), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+                        Stat("1080p", "1080×1920", Modifier.weight(1f)); Stat("30 fps", "H.264", Modifier.weight(1f)); Stat("151 MB", "At most", Modifier.weight(1f)) }
                     ExportOptions(choices, ExportSettings(1080, null, false, 60), 19000, true, {}) {} } }
             }
         }

@@ -78,7 +78,7 @@ internal fun ExportOptions(choices: ExportChoices, settings: ExportSettings, len
                     if (active) Mark(Glyph.Check, 20, Accent)
                     else TextButton({ change(rec) }, enabled = enabled) { Text("Use") }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Stat(ExportPlan.sizeLabel(rec.size), choices.dims(rec.size), Modifier.weight(1f))
                     Stat("${ExportPlan.outputFps(rec, choices.facts).roundToInt()} fps", "H.264", Modifier.weight(1f))
                     Stat(choices.estimate(rec, lengthMs), "At most", Modifier.weight(1f))
@@ -196,9 +196,9 @@ private fun Section(title: String, modifier: Modifier = Modifier) =
 private fun Reason(text: String) = Text(text, color = Muted, fontSize = 13.sp, lineHeight = 17.sp)
 
 @Composable
-private fun Stat(value: String, label: String, modifier: Modifier) {
-    Column(modifier.clip(RoundedCornerShape(10.dp)).background(Background).padding(10.dp)) {
+internal fun Stat(value: String, label: String, modifier: Modifier) {
+    Column(modifier.clip(RoundedCornerShape(10.dp)).background(Background).padding(horizontal = 7.dp, vertical = 9.dp)) {
         Text(value, fontWeight = FontWeight.Bold, fontSize = 16.sp, maxLines = 1)
-        Text(label, color = Muted, fontSize = 12.sp, maxLines = 1)
+        Text(label, color = Muted, fontSize = 11.sp, maxLines = 1)
     }
 }
