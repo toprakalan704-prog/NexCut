@@ -69,12 +69,12 @@ internal fun ExportOptions(choices: ExportChoices, settings: ExportSettings, len
         if (rec != null) {
             val active = rec == settings
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
-                .background(Brush2).border(1.dp, Primary.copy(alpha = .45f), RoundedCornerShape(16.dp)).padding(16.dp),
+                .background(NavyDeep).border(1.dp, Accent.copy(alpha = .45f), RoundedCornerShape(16.dp)).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Mark(Glyph.Star, 20, Primary)
-                    Text("Recommended for you", Modifier.padding(start = 8.dp).weight(1f), color = Lavender, fontWeight = FontWeight.Bold)
-                    if (active) Mark(Glyph.Check, 20, Primary)
+                    Mark(Glyph.Star, 20, Accent)
+                    Text("Recommended for you", Modifier.padding(start = 8.dp).weight(1f), color = Mint, fontWeight = FontWeight.Bold)
+                    if (active) Mark(Glyph.Check, 20, Accent)
                     else TextButton({ change(rec) }, enabled = enabled) { Text("Use") }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -124,7 +124,7 @@ internal fun ExportOptions(choices: ExportChoices, settings: ExportSettings, len
 
         Row(verticalAlignment = Alignment.CenterVertically) {
             Section("Quality", Modifier.weight(1f))
-            Text("${ExportPlan.qualityLabel(settings.quality)} · ~${choices.estimate(settings, lengthMs)}", color = Lavender, fontSize = 14.sp)
+            Text("${ExportPlan.qualityLabel(settings.quality)} · ~${choices.estimate(settings, lengthMs)}", color = Mint, fontSize = 14.sp)
         }
         Slider(settings.quality.toFloat(), { change(settings.copy(quality = it.roundToInt())) }, enabled = enabled,
             valueRange = 0f..100f, modifier = Modifier.semantics { contentDescription = "Quality" })
@@ -133,11 +133,11 @@ internal fun ExportOptions(choices: ExportChoices, settings: ExportSettings, len
 
         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Background)
             .border(1.dp, Outline, RoundedCornerShape(12.dp)).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Mark(Glyph.Video, 20, Primary)
+            Mark(Glyph.Video, 20, Accent)
             Text(choices.summary(settings, lengthMs), Modifier.padding(start = 10.dp).semantics { liveRegion = LiveRegionMode.Polite }, fontSize = 14.sp)
         }
         Button(render, enabled = enabled && choices.bitrateOk(settings), modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-            shape = RoundedCornerShape(14.dp), colors = ButtonDefaults.buttonColors(containerColor = Action, contentColor = Color.White)) {
+            shape = RoundedCornerShape(14.dp), colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = OnAccent)) {
             Text("Render preview", fontWeight = FontWeight.Bold, fontSize = 16.sp)
         }
         FreeLine()
@@ -147,12 +147,10 @@ internal fun ExportOptions(choices: ExportChoices, settings: ExportSettings, len
 @Composable
 internal fun FreeLine() {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-        Mark(Glyph.Check, 16, Lavender)
+        Mark(Glyph.Check, 16, Mint)
         Text("No watermark · every size free", Modifier.padding(start = 6.dp), color = Muted, fontSize = 13.sp)
     }
 }
-
-private val Brush2 = Color(0xFF241C38)
 
 internal data class Choice(val label: String, val detail: String?, val selected: Boolean, val enabled: Boolean, val pick: () -> Unit)
 
@@ -162,8 +160,8 @@ private fun ChoiceRow(choices: List<Choice>) {
         choices.forEach { c ->
             val shape = RoundedCornerShape(12.dp)
             Column(Modifier.weight(1f).heightIn(min = 52.dp).clip(shape)
-                .background(if (c.selected) DeepPurple else Background)
-                .border(if (c.selected) 2.dp else 1.dp, if (c.selected) Primary else Outline, shape)
+                .background(if (c.selected) NavyDeep else Background)
+                .border(if (c.selected) 2.dp else 1.dp, if (c.selected) Accent else Outline, shape)
                 .clickable(enabled = c.enabled && !c.selected, role = Role.RadioButton, onClick = c.pick)
                 .semantics { selected = c.selected; if (!c.enabled) disabled() }
                 .padding(vertical = 8.dp, horizontal = 4.dp),

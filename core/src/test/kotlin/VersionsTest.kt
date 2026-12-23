@@ -25,9 +25,9 @@ class VersionsTest {
     }
 
     @Test fun readsProductVersionFromNotes() {
-        val notes = "NexCut Mobile 0.2.0-alpha02\nNexCut Studio: v0.5.1\n"
-        assertEquals("0.2.0-alpha02", Versions.forProduct("NexCut Mobile", "v0.5.1", notes))
-        assertEquals("0.5.1", Versions.forProduct("NexCut Studio", "v0.5.1", notes))
-        assertEquals("0.3.0", Versions.forProduct("NexCut Mobile", "v0.3.0", "No product lines"))
+        val notes = "Cutvia Mobile 0.2.0-alpha02\nCutvia Studio: v0.5.1\n"
+        assertEquals("0.2.0-alpha02", Versions.forProduct("Cutvia Mobile", "v0.5.1", notes))
+        assertEquals("0.5.1", Versions.forProduct("Cutvia Studio", "v0.5.1", notes))
+        assertEquals("0.3.0", Versions.forProduct("Cutvia Mobile", "v0.3.0", "No product lines"))
     }
 }

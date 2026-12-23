@@ -14,7 +14,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
+@Config(sdk = [37])
 class UpdateCheckTest {
     private val context: Context get() = RuntimeEnvironment.getApplication()
     private val requests = mutableListOf<String>()

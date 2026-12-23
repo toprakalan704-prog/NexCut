@@ -10,7 +10,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -32,7 +31,7 @@ internal data class ProjectCard(
 internal data class HomeActions(
     val create: () -> Unit, val open: (String) -> Unit, val resume: () -> Unit,
     val revisions: (String) -> Unit, val duplicate: (String) -> Unit, val delete: (String) -> Unit,
-    val settings: () -> Unit,
+    val settings: () -> Unit, val relink: (String) -> Unit = {},
 )
 
 /**
@@ -52,8 +51,7 @@ internal fun HomeScreen(projects: List<ProjectCard>?, covers: Map<String, Bitmap
                     verticalAlignment = Alignment.CenterVertically) {
                     BrandMark(30)
                     Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                        Text("NexCut", style = MaterialTheme.typography.titleLarge, fontSize = 22.sp)
-                        Text("Mobile", color = Muted, fontSize = 12.sp, lineHeight = 14.sp)
+                        Text("Cutvia", style = MaterialTheme.typography.headlineSmall)
                     }
                     ActionIcon(Glyph.More, "Settings and account", action = actions.settings)
                 }
@@ -62,24 +60,24 @@ internal fun HomeScreen(projects: List<ProjectCard>?, covers: Map<String, Bitmap
             item {
                 Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth().heightIn(min = 60.dp)
                     .clip(RoundedCornerShape(14.dp))
-                    .background(Brush.horizontalGradient(listOf(BrandPurple, Color(0xFF6A34C9))))
+                    .background(Accent)
                     .clickable(enabled = enabled, onClick = actions.create)
                     .semantics { role = Role.Button }, horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically) {
-                    Mark(Glyph.Plus, 24, Color.White)
-                    Text("New project", Modifier.padding(start = 10.dp), color = Color.White,
-                        fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                    Mark(Glyph.Plus, 24, OnAccent)
+                    Text("New project", Modifier.padding(start = 10.dp), color = OnAccent,
+                        style = MaterialTheme.typography.titleLarge)
                 }
                 Text("Pick a video from this device. It is never uploaded.", Modifier.padding(horizontal = 20.dp),
                     color = Muted, fontSize = 12.sp)
             }
             if (notice != null) item {
-                Text(notice, Modifier.padding(horizontal = 20.dp, vertical = 8.dp), color = Lavender, fontSize = 13.sp)
+                Text(notice, Modifier.padding(horizontal = 20.dp, vertical = 8.dp), color = Mint, fontSize = 13.sp)
             }
             item {
-                Row(Modifier.padding(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 6.dp),
+                Row(Modifier.padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 4.dp),
                     verticalAlignment = Alignment.CenterVertically) {
-                    Text("Local projects", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    Text("Projects", style = MaterialTheme.typography.titleMedium)
                     if (projects != null) Text("  ${projects.size}", color = Muted, fontSize = 14.sp)
                 }
             }
@@ -88,9 +86,9 @@ internal fun HomeScreen(projects: List<ProjectCard>?, covers: Map<String, Bitmap
                 projects.isEmpty() -> item {
                     Column(Modifier.padding(horizontal = 16.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp))
                         .background(SurfaceColor).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Mark(Glyph.Video, 36, Lavender)
+                        Mark(Glyph.Video, 36, Mint)
                         Text("No projects yet", Modifier.padding(top = 10.dp), fontWeight = FontWeight.Medium)
-                        Text("Edits are saved here automatically as you work.", color = Muted, fontSize = 13.sp)
+                        Text("Edits are saved here automatically.", color = Muted, fontSize = 13.sp)
                     }
                 }
                 columns == 1 -> items(projects.size, key = { projects[it].id }) { i ->
@@ -108,15 +106,15 @@ internal fun HomeScreen(projects: List<ProjectCard>?, covers: Map<String, Bitmap
                 }
             }
             item {
-                Row(Modifier.padding(horizontal = 16.dp, vertical = 20.dp).fillMaxWidth(),
+                Row(Modifier.padding(horizontal = 16.dp, vertical = 16.dp).fillMaxWidth().height(IntrinsicSize.Min),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("Works offline", "No account needed", "No watermark").forEach {
-                        Text(it, Modifier.weight(1f).background(SurfaceColor, RoundedCornerShape(10.dp))
+                    listOf("Works offline", "Private", "No watermark").forEach {
+                        Text(it, Modifier.weight(1f).fillMaxHeight().background(SurfaceColor, RoundedCornerShape(10.dp))
                             .padding(horizontal = 8.dp, vertical = 10.dp), color = Muted, fontSize = 12.sp,
                             lineHeight = 15.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                     }
                 }
-                Text("NexCut Mobile ${BuildConfig.VERSION_NAME}", Modifier.fillMaxWidth(), color = Muted,
+                Text("Cutvia Mobile ${BuildConfig.VERSION_NAME}", Modifier.fillMaxWidth(), color = Muted,
                     fontSize = 12.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             }
         }
@@ -129,21 +127,21 @@ private fun ProjectRow(card: ProjectCard, cover: Bitmap?, enabled: Boolean, acti
     val shape = RoundedCornerShape(12.dp)
     Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp).fillMaxWidth().clip(shape)
         .background(SurfaceColor)
-        .then(if (card.current) Modifier.border(1.5.dp, Gold, shape) else Modifier)
+        .then(if (card.current) Modifier.border(1.5.dp, Accent, shape) else Modifier)
         .clickable(enabled = enabled && card.length != null) {
             if (card.current) actions.resume() else actions.open(card.id)
         }.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(96.dp, 54.dp).clip(RoundedCornerShape(8.dp)).background(DeepPurple),
+        Box(Modifier.size(96.dp, 54.dp).clip(RoundedCornerShape(8.dp)).background(NavyDeep),
             contentAlignment = Alignment.Center) {
             if (cover != null) Image(cover.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-            else Mark(Glyph.Video, 22, Lavender)
+            else Mark(Glyph.Video, 22, Mint)
             if (card.length != null) Text(clockTime(card.length), Modifier.align(Alignment.BottomEnd).padding(3.dp)
                 .background(Color.Black.copy(.65f), RoundedCornerShape(4.dp)).padding(horizontal = 4.dp),
                 color = Color.White, fontSize = 11.sp)
         }
         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
             Text(card.name, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(if (card.current) "Open now · ${card.saved}" else card.saved, color = if (card.current) Gold else Muted,
+            Text(if (card.current) "Open now · ${card.saved}" else card.saved, color = if (card.current) Accent else Muted,
                 fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             val details = buildList {
                 if (card.length == null) add("Cannot be read")
@@ -158,8 +156,9 @@ private fun ProjectRow(card: ProjectCard, cover: Bitmap?, enabled: Boolean, acti
                 if (card.length != null) DropdownMenuItem({ Text(if (card.current) "Continue editing" else "Open") }, {
                     menu = false; if (card.current) actions.resume() else actions.open(card.id) })
                 if (card.revisions > 1) DropdownMenuItem({ Text("Earlier versions") }, { menu = false; actions.revisions(card.id) })
+                if (card.length != null) DropdownMenuItem({ Text("Choose video again") }, { menu = false; actions.relink(card.id) })
                 if (card.length != null) DropdownMenuItem({ Text("Duplicate") }, { menu = false; actions.duplicate(card.id) })
-                DropdownMenuItem({ Text("Delete", color = Color(0xFFFF8A8A)) }, { menu = false; actions.delete(card.id) })
+                DropdownMenuItem({ Text("Delete", color = Danger) }, { menu = false; actions.delete(card.id) })
             }
         }
     }

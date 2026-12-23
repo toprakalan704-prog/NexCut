@@ -56,11 +56,11 @@ class UpdateCheck(context: Context, private val fetcher: ((String) -> Update?)? 
             connection.readTimeout = 5000
             connection.instanceFollowRedirects = false
             connection.setRequestProperty("Accept", "application/vnd.github+json")
-            connection.setRequestProperty("User-Agent", "NexCut-update-check")
+            connection.setRequestProperty("User-Agent", "Cutvia-update-check")
             if (connection.responseCode != 200) return null
             val text = connection.inputStream.use { it.readBytes().take(512 * 1024).toByteArray().decodeToString() }
             val json = JSONObject(text)
-            val version = Versions.forProduct("NexCut Mobile", json.optString("tag_name"), json.optString("body"))
+            val version = Versions.forProduct("Cutvia Mobile", json.optString("tag_name"), json.optString("body"))
                 ?: return null
             return Update(version, json.optString("html_url"))
         } finally { connection.disconnect() }

@@ -13,7 +13,7 @@ data class ExportSettings(val size: Int, val fps: Int?, val hevc: Boolean, val q
 data class SourceFacts(val shortSide: Int, val fps: Double)
 
 object ExportPlan {
-    val sizes = listOf(480, 720, 1080, 2160)
+    val sizes = listOf(480, 720, 1080, 1440, 2160)
     val frameRates = listOf(24, 30, 60, 120)
     const val AUDIO_BPS = 192_000
 
@@ -38,6 +38,7 @@ object ExportPlan {
             480 -> 1.5 to 5.0
             720 -> 3.0 to 10.0
             1080 -> 6.0 to 24.0
+            1440 -> 11.0 to 44.0
             2160 -> 20.0 to 80.0
             else -> error("Unknown size $size")
         }

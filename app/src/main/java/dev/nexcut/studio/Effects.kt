@@ -27,7 +27,7 @@ import kotlin.math.roundToInt
 
 /** Draws a title exactly as it appears in the export. Used by the preview too. */
 class TitleArt(context: Context) {
-    private val heading: Typeface = ResourcesCompat.getFont(context, R.font.spacegrotesk) ?: Typeface.DEFAULT_BOLD
+    private val heading: Typeface = ResourcesCompat.getFont(context, R.font.manrope) ?: Typeface.DEFAULT_BOLD
     private val body: Typeface = ResourcesCompat.getFont(context, R.font.inter) ?: Typeface.DEFAULT
 
     /** Renders [text] (first [chars] characters) for a frame of [frameWidth] × [frameHeight] pixels. */

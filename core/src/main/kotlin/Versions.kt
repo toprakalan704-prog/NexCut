@@ -29,7 +29,7 @@ object Versions {
 
     /**
      * Finds the version of one product in a shared GitHub release.
-     * Release notes name each product, for example "NexCut Mobile 0.2.0-alpha02".
+     * Release notes name each product, for example "Cutvia Mobile 0.2.0-alpha02".
      * Falls back to the tag when the notes don't mention the product.
      */
     fun forProduct(product: String, tag: String, notes: String): String? {

@@ -21,15 +21,16 @@ import dev.nexcut.studio.ui.theme.*
 
 @Composable
 internal fun QuickControls(tool: Glyph, edit: Edit, change: (Edit) -> Unit, music: () -> Unit,
-                          speed: Float, updateSpeed: (Float) -> Unit, fill: Boolean, fit: () -> Unit,
+                          speed: Float, updateSpeed: (Float) -> Unit,
                           clip: Int = 0, done: () -> Unit) {
     val trimmed = clip.coerceIn(0, edit.clips.lastIndex)
-    Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 4.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(when(tool) {
                 Glyph.Edit -> if (edit.clips.size > 1) "Trim clip ${trimmed + 1} of ${edit.clips.size}" else "Trim video"
-                Glyph.Speed -> "Playback speed"
-                Glyph.Ratio -> "Preview size"
+                Glyph.Speed -> "Preview speed"
+                Glyph.Ratio -> "Canvas"
+                Glyph.Adjust -> "Color"
                 Glyph.Text -> "Text"
                 Glyph.Audio -> "Audio"
                 else -> tool.name
@@ -57,16 +58,14 @@ internal fun QuickControls(tool: Glyph, edit: Edit, change: (Edit) -> Unit, musi
                     listOf(.5f, 1f, 1.5f, 2f).forEach { value ->
                         FilterChip(speed == value, { updateSpeed(value) },
                             { Text(value.toString().removeSuffix(".0")+"x") }, Modifier.padding(end = 6.dp),
-                            colors = FilterChipDefaults.filterChipColors(selectedLabelColor = Primary, selectedContainerColor = Primary.copy(alpha = .12f)),
-                            leadingIcon = if (value == speed) {{ Mark(Glyph.Check, 16, Primary) }} else null)
+                            colors = FilterChipDefaults.filterChipColors(selectedLabelColor = Accent, selectedContainerColor = Accent.copy(alpha = .12f)),
+                            leadingIcon = if (value == speed) {{ Mark(Glyph.Check, 16, Accent) }} else null)
                     }
                 }
-                Text("Changes playback only.")
+                Text("Only changes how fast the preview plays, not the export.", color = Muted, fontSize = 13.sp)
             }
-            Glyph.Ratio -> {
-                Text("16:9 preview · Export keeps your video’s original shape.")
-                OutlinedButton(fit) { Text(if (fill) "Fit video" else "Fill preview") }
-            }
+            Glyph.Ratio -> CanvasPanel(edit, change)
+            Glyph.Adjust -> AdjustPanel(edit, change)
             else -> Unit
         }
     }

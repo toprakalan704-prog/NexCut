@@ -68,6 +68,7 @@ internal class LivePreview(private val context: Context, private val report: (St
     fun bind(edit: Edit?, rendered: File?) {
         val live = edit?.previewMix(null)
         val next = edit?.previewMix(rendered?.toURI()?.toString())
+        applyColor(if (edit == null || rendered != null || ColorMath.isNeutral(edit)) null else ColorMath.matrix(edit))
         val old = current
         if (old == next && music == live?.music && musicVolume == (live?.musicVolume ?: 0f)) return
         current = next
@@ -119,6 +120,20 @@ internal class LivePreview(private val context: Context, private val report: (St
             video.prepare()
         }
         if (changedVideo || changedMusic) sync(true)
+    }
+
+    private var color: FloatArray? = null
+
+    /** Same color effect as the export. Players without one keep the plain, cheaper video path. */
+    private fun applyColor(next: FloatArray?) {
+        if (next.contentEquals(color)) return
+        val switched = (next == null) != (color == null)
+        color = next
+        video.setVideoEffects(colorEffects(next))
+        if (video.mediaItemCount == 0) return
+        // The effect path is chosen when the renderer starts, so switching it on or off needs a fresh start.
+        if (switched) { video.stop(); video.prepare() }
+        else if (!video.playWhenReady) video.seekTo(video.currentPosition)
     }
 
     private fun songHasMusic() = song.mediaItemCount > 0

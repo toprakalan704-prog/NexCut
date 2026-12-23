@@ -85,7 +85,11 @@ data class VideoMode(val width: Int, val height: Int, val mime: String, val bitr
                     reader.extractMetadata(MediaMetadataRetriever.METADATA_KEY_CAPTURE_FRAMERATE)?.toDoubleOrNull() ?: 30.0
                 require(fps > 0 && fps <= 240.5)
                 val hasAudio = reader.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO) == "yes"
-                return SourceProbe(x, y, SourceFacts(minOf(x, y), fps), hasAudio)
+                // A canvas replaces the frame shape; the source still decides which size is recommended.
+                val shape = edit.canvas
+                val short = minOf(x, y)
+                return if (shape.ratio == null) SourceProbe(x, y, SourceFacts(short, fps), hasAudio)
+                    else SourceProbe(shape.w, shape.h, SourceFacts(short, fps), hasAudio)
             } finally { reader.release() }
         }
 
