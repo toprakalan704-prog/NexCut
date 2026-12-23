@@ -54,12 +54,9 @@ internal class LivePreview(private val context: Context, private val report: (St
                 // Scrub seeks are followed by the throttled tick instead of one music seek per event.
                 if (!scrubbing) sync(true)
             }
-            // A new shape or a rotation resizes the picture, but a paused frame was drawn for the old size and
-            // would look stretched. Posted, so the player hears about the new size before the frame is drawn again.
+            // A new shape or a rotation resizes the picture, but a paused frame was drawn for the old size.
             override fun onSurfaceSizeChanged(width: Int, height: Int) {
-                if (width > 0 && height > 0) main.post {
-                    if (video.mediaItemCount > 0 && !video.playWhenReady && !scrubbing) redraw()
-                }
+                if (width > 0 && height > 0) redrawAfterResize()
             }
             override fun onPlayerError(error: PlaybackException) {
                 song.pause()
@@ -145,6 +142,17 @@ internal class LivePreview(private val context: Context, private val report: (St
         video.setVideoEffects(colorEffects(color) + canvasEffects(ratio, edit?.fillCanvas == true))
         // Playing video picks the change up with its next frame. A paused one needs its frame drawn again.
         if (video.mediaItemCount > 0 && !video.playWhenReady) redraw()
+    }
+
+    private val resized = Runnable { if (video.mediaItemCount > 0 && !video.playWhenReady && !scrubbing) redraw() }
+
+    /**
+     * One redraw is not enough: the first frame after a resize can still land in a buffer of the old size, and it
+     * would stay on screen, stretched, for as long as the video is paused. The later ones use the new size.
+     */
+    private fun redrawAfterResize() {
+        main.removeCallbacks(resized)
+        for (delay in longArrayOf(0, 120, 350)) main.postDelayed(resized, delay)
     }
 
     private var nudged = false
@@ -249,6 +257,7 @@ internal class LivePreview(private val context: Context, private val report: (St
 
     fun release() {
         choreographer.removeFrameCallback(scrubFrame)
+        main.removeCallbacks(resized)
         current = null
         song.release()
         video.release()
