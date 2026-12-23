@@ -7,36 +7,79 @@
   "cleanUrls": true,
   "trailingSlash": false,
   "redirects": [
-    { "source": "/mobile", "destination": "/android", "permanent": false },
-    { "source": "/index", "destination": "/", "permanent": false },
-    { "source": "/download", "destination": "/#download", "permanent": false },
-    { "source": "/downloads", "destination": "/#download", "permanent": false },
-    { "source": "/privacy-policy", "destination": "/privacy", "permanent": false },
-    { "source": "/tos", "destination": "/terms", "permanent": false },
-    { "source": "/account/delete", "destination": "/delete-account", "permanent": false }
+    {
+      "source": "/mobile",
+      "destination": "/android",
+      "permanent": false
+    },
+    {
+      "source": "/index",
+      "destination": "/",
+      "permanent": false
+    },
+    {
+      "source": "/download",
+      "destination": "/#download",
+      "permanent": false
+    },
+    {
+      "source": "/downloads",
+      "destination": "/#download",
+      "permanent": false
+    },
+    {
+      "source": "/privacy-policy",
+      "destination": "/privacy",
+      "permanent": false
+    },
+    {
+      "source": "/tos",
+      "destination": "/terms",
+      "permanent": false
+    },
+    {
+      "source": "/account/delete",
+      "destination": "/delete-account",
+      "permanent": false
+    }
   ],
   "headers": [
     {
-      "source": "/((?!delete-account).*)",
-      "headers": [
-        { "key": "Content-Security-Policy", "value": "default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" }
-      ]
-    },
-    {
-      "source": "/delete-account",
-      "headers": [
-        { "key": "Content-Security-Policy", "value": "default-src 'none'; img-src 'self'; style-src 'self'; script-src 'self'; connect-src https://*.supabase.co; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" },
-        { "key": "Cache-Control", "value": "no-store" }
-      ]
-    },
-    {
       "source": "/(.*)",
       "headers": [
-        { "key": "X-Content-Type-Options", "value": "nosniff" },
-        { "key": "Referrer-Policy", "value": "no-referrer" },
-        { "key": "X-Frame-Options", "value": "DENY" },
-        { "key": "Cross-Origin-Opener-Policy", "value": "same-origin" },
-        { "key": "Permissions-Policy", "value": "camera=(), microphone=(), geolocation=()" }
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'none'; img-src 'self'; style-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+        },
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "no-referrer"
+        },
+        {
+          "key": "X-Frame-Options",
+          "value": "DENY"
+        },
+        {
+          "key": "Cross-Origin-Opener-Policy",
+          "value": "same-origin"
+        },
+        {
+          "key": "Permissions-Policy",
+          "value": "camera=(), microphone=(), geolocation=()"
+        }
+      ]
+    },
+    {
+      "source": "/(.*).woff2",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
       ]
     }
   ]

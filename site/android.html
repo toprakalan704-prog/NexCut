@@ -1,64 +1,44 @@
-<!--page title="NexCut Mobile — Download the Android APK and install it" description="Download NexCut Mobile for Android, check the SHA-256 checksum and install the official APK from your browser." path="/android" nav="android"-->
+<!--page title="Cutvia Mobile for Android 17" description="Edit video on your Android 17 phone or tablet: split and trim, titles, color, music and clean MP4 export. Free, with no watermark or ads." path="/android" nav="android"-->
 {{> head}}
 <body>
 {{> header}}
 <main id="main">
-<section class="hero">
+<section class="band wrap pair">
 <div>
-<p class="eyebrow">Android 8.0+ · Alpha</p>
-<h1>NexCut <span class="grad-text">Mobile</span></h1>
-<p class="lede">Trim a clip with live frame scrubbing, add a styled title, balance original sound and music, then preview and save a clean MP4. Free, with no watermark and no ads.</p>
-{{#if android.available}}<a class="button big" href="{{android.url}}">Download APK</a>{{else}}<span class="button big" aria-disabled="true">Download coming soon</span>{{/if}}
+<h1>Cutvia Mobile</h1>
+<p class="lede">A full timeline on your phone. Split clips, add a title, set the color, mix in music and save a clean MP4.</p>
+{{#if android.available}}<a class="btn" href="{{android.url}}">Download APK</a>{{else}}<span class="btn" aria-disabled="true">Coming soon</span>{{/if}}
 <dl class="facts">
+<dt>Needs</dt><dd>Android 17</dd>
 {{#if android.version}}<dt>Version</dt><dd>{{android.version}}</dd>{{/if}}
 {{#if android.size}}<dt>Size</dt><dd>{{android.size}}</dd>{{/if}}
 <dt>Package</dt><dd>dev.nexcut.studio</dd>
 {{#if android.sha256}}<dt>SHA-256</dt><dd><code>{{android.sha256}}</code></dd>{{/if}}
 </dl>
-{{#if release.status}}<p class="status" role="status">{{release.status}}</p>{{/if}}
 </div>
-<div class="phone"><img src="/mobile-editor.jpg" width="600" height="1066" alt="NexCut Mobile editor with a titled video preview, layers and a timeline"></div>
+<img class="solo" src="/mobile-editor.webp" width="720" height="1279" alt="Cutvia Mobile editor with a preview, tracks for title, video and music, and six tools" fetchpriority="high">
 </section>
 
-<section id="install">
-<header>
-<p class="eyebrow">Installing</p>
-<h2>Install from your browser</h2>
-<p class="lede">NexCut Mobile is installed from an APK file, so Android asks you to allow the install once.</p>
-<p class="status">This website and NexCut’s <a href="{{release.page}}" rel="noreferrer">GitHub releases page</a> are the only official sources. A copy from anywhere else may be changed. Don’t install it.</p>
-</header>
+<section class="band light" id="install">
+<div class="wrap">
+<div class="head"><h2>Install it</h2><p class="lede">Cutvia comes as an APK file, so Android asks you to allow the install once.</p></div>
 <ol class="steps">
-<li class="glass"><h3>Download the APK</h3><p>Tap <strong>Download APK</strong> above on your phone. If your browser warns that the file may be harmful, check the address bar shows this website and continue.</p></li>
-<li class="glass"><h3>Open the file</h3><p>When the download finishes, tap <strong>Open</strong>, or find <code>{{android.file}}</code> in your Downloads.</p></li>
-<li class="glass"><h3>Allow this one source</h3><p>If Android says installs from this source aren’t allowed, tap <strong>Settings</strong>, switch on <strong>Allow from this source</strong> for your browser, then go back.</p></li>
-<li class="glass"><h3>Install</h3><p>Check the name says NexCut and tap <strong>Install</strong>. Keep Google Play Protect on. If it shows a warning, stop and download again from this page.</p></li>
-<li class="glass"><h3>Switch the permission off again</h3><p>In Settings, search for <strong>Install unknown apps</strong>, choose your browser and switch <strong>Allow from this source</strong> off.</p></li>
+<li><h3>Download</h3><p>Tap Download APK on your phone, and check the address bar shows this website.</p></li>
+<li><h3>Open the file</h3><p>Tap Open when it finishes, or find <code>{{android.file}}</code> in Downloads.</p></li>
+<li><h3>Allow your browser</h3><p>If Android asks, turn on Allow from this source, then go back.</p></li>
+<li><h3>Install</h3><p>Check that the name is Cutvia. Leave Google Play Protect on. If it warns you, stop and download again from here.</p></li>
 </ol>
-</section>
-
-<section id="verify">
-<div class="split">
-<header>
-<p class="eyebrow">Optional</p>
-<h2>Check the file</h2>
-<p class="muted">The SHA-256 checksum proves the file is exactly the one we published. Compare it on a computer before copying the APK to your phone:</p>
-</header>
-<div class="glass panel">
-<p><strong>Windows (PowerShell)</strong><br><code>Get-FileHash .\{{android.file}} -Algorithm SHA256</code></p>
-<p><strong>macOS / Linux</strong><br><code>shasum -a 256 {{android.file}}</code></p>
-{{#if android.sha256}}<p class="muted">It should print <code>{{android.sha256}}</code>. Letter case doesn’t matter.</p>{{else}}<p class="muted">The checksum appears here and on the GitHub release once a release is published.</p>{{/if}}
-</div>
 </div>
 </section>
 
-<section id="help">
-<header><h2>Questions</h2></header>
-<div class="prose">
-<details><summary>I installed an earlier test build. Can I update?</summary><p>Early test builds were signed with a different key, so Android won’t install this release over them. Export any video you want to keep, uninstall the old build, then install this one. Uninstalling removes saved drafts.</p></details>
-<details><summary>Does NexCut need an account?</summary><p>No. Editing works without one. You can sign in with Google in Settings if you want to, and delete the account there or on <a href="/delete-account">this website</a>.</p></details>
-<details><summary>Why does it ask for Internet access?</summary><p>Only for optional Google sign-in and a once-a-day update check you can switch off in Settings. Your videos and audio are never uploaded. <a href="/privacy">See every network call</a>.</p></details>
-<details><summary>My phone blocks the install</summary><p>Check you have Android 8.0 or later and enough free space. Work phones can block installs through a device policy; ask the administrator. Don’t switch off security protections to get around a warning.</p></details>
-<details><summary>How do I keep my edits?</summary><p>Save your project before leaving the editor, and keep the original clip and music where they are so the project can reopen them. Export an MP4 to keep a finished copy.</p></details>
+<section class="band light mist" id="help">
+<div class="wrap doc">
+<h2>Questions</h2>
+<details><summary>Do I need an account?</summary><p>No. Signing in is only for backing up projects to your own home server.</p></details>
+<details><summary>Why does it need Internet access?</summary><p>For your home server, if you set one up, and for an update check that is off until you turn it on. Your videos and audio are never uploaded. <a href="/privacy">See every request</a>.</p></details>
+<details><summary>I used NexCut before. Are my projects safe?</summary><p>Cutvia is NexCut under a new name and installs over it when both have the same signature. Test builds signed with another key must be removed first, and that deletes their projects, so export what you want to keep.</p></details>
+<details><summary>A project says it can’t find its video</summary><p>The file moved, or access to it ended. Choose the video again from the project’s menu, and your edits stay.</p></details>
+<details><summary>How do I check the file?</summary><p>On a PC, run <code>Get-FileHash .\{{android.file}}</code> in PowerShell and compare it with the SHA-256 on this page.</p></details>
 </div>
 </section>
 </main>

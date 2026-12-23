@@ -1,66 +1,61 @@
-<!--page title="NexCut Studio — Free video editor for Windows 11" description="Download NexCut Studio for Windows 11. Cut and arrange clips, mix a soundtrack and export a watermark-free MP4. Includes install help for SmartScreen." path="/windows" nav="windows"-->
+<!--page title="Cutvia Studio for Windows 11" description="A video editor for Windows 11 version 26H2: timeline, color looks, Audio Lab and MP4 export up to 4K. Free, with no watermark or account." path="/windows" nav="windows"-->
 {{> head}}
 <body>
 {{> header}}
 <main id="main">
-<section class="hero">
+<section class="hero wrap">
+<div class="say">
+<h1>Cutvia Studio</h1>
 <div>
-<p class="eyebrow">Windows 11 x64 · Preview</p>
-<h1>NexCut <span class="grad-text">Studio</span></h1>
-<p class="lede">Cut and rearrange clips on a timeline, layer a soundtrack, add lower thirds and export an MP4 with no watermark. Reopen the project whenever you want to change the edit.</p>
-{{#if windows.available}}<a class="button big" href="{{windows.url}}">Download for Windows</a>{{else}}<span class="button big" aria-disabled="true">Download coming soon</span>{{/if}}
+<p class="lede">Arrange clips, layer sound, set the color and export an MP4 on your PC. Projects reopen exactly as you left them.</p>
+{{#if windows.available}}<a class="btn" href="{{windows.url}}">Download for Windows</a>{{else}}<span class="btn" aria-disabled="true">Coming soon</span>{{/if}}
 <dl class="facts">
+<dt>Needs</dt><dd>Windows 11 version 26H2, 64-bit</dd>
 {{#if windows.version}}<dt>Version</dt><dd>{{windows.version}}</dd>{{/if}}
 {{#if windows.size}}<dt>Size</dt><dd>{{windows.size}}</dd>{{/if}}
 {{#if windows.sha256}}<dt>SHA-256</dt><dd><code>{{windows.sha256}}</code></dd>{{/if}}
 </dl>
-{{#if release.status}}<p class="status" role="status">{{release.status}}</p>{{/if}}
 </div>
-<figure class="shot glass"><a href="/editor.png"><img src="/editor.png" width="1360" height="868" alt="NexCut Studio with a timeline, inspector and preview monitor. Opens the full-size screenshot."></a><figcaption>NexCut Studio on Windows 11</figcaption></figure>
+</div>
+<p class="band"><img class="shotwide" src="/studio-light.webp" width="1600" height="1166" alt="Cutvia Studio in its light theme, with two clips, a title and a soundtrack on the timeline" fetchpriority="high"></p>
 </section>
 
-<section id="install">
-<header>
-<p class="eyebrow">Installing</p>
-<h2>Install on Windows</h2>
-<p class="lede">The installer sets NexCut Studio up for your user account only. It doesn’t need administrator rights.</p>
-</header>
+<section class="band light">
+<div class="wrap pair">
+<div>
+<h2>Audio Lab</h2>
+<p class="lede">Up to eight extra sound layers, each with its own timing, pitch, tempo, equalizer and fades. Save the mix as WAV or MP3, or keep it in your video.</p>
+</div>
+<img class="shotwide" src="/audio-lab.webp" width="1400" height="1004" alt="Audio Lab with source list, equalizer fields and a waveform" loading="lazy">
+</div>
+</section>
+
+<section class="band light mist">
+<div class="wrap pair top-align">
+<div>
+<h2>Built for the keyboard</h2>
+<p class="lede">Press F1 in Studio for the full list.</p>
+<p><a href="/guide">Read the first-edit guide</a></p>
+</div>
+<table class="keys"><tbody>
+<tr><td>Import media</td><td><kbd>Ctrl + I</kbd></td></tr>
+<tr><td>Split at the playhead</td><td><kbd>S</kbd></td></tr>
+<tr><td>Duplicate clip</td><td><kbd>D</kbd></td></tr>
+<tr><td>Safe-area guides</td><td><kbd>G</kbd></td></tr>
+<tr><td>Audio Lab</td><td><kbd>Ctrl + L</kbd></td></tr>
+<tr><td>Export</td><td><kbd>Ctrl + E</kbd></td></tr>
+</tbody></table>
+</div>
+</section>
+
+<section class="band light" id="install">
+<div class="wrap">
+<div class="head"><h2>Install it</h2><p class="lede">Setup is for your Windows account only and needs no administrator rights.</p></div>
 <ol class="steps">
-<li class="glass"><h3>Download the installer</h3><p>Click <strong>Download for Windows</strong> to get <code>{{windows.file}}</code>.</p></li>
-<li class="glass"><h3>Check the file (recommended)</h3><p>In PowerShell, run <code>Get-FileHash $env:USERPROFILE\Downloads\{{windows.file}} -Algorithm SHA256</code>{{#if windows.sha256}} and check it prints <code>{{windows.sha256}}</code>{{/if}}. If it doesn’t match, delete the file.</p></li>
-<li class="glass"><h3>Get past SmartScreen</h3><p>Windows may show <strong>Windows protected your PC</strong>. Click <strong>More info</strong>, check the app is NexCut Studio, then click <strong>Run anyway</strong>.</p></li>
-<li class="glass"><h3>Finish setup</h3><p>Follow the installer. NexCut Studio appears in the Start menu.</p></li>
+<li><h3>Check your Windows</h3><p>Press <kbd>Win + R</kbd> and type <code>winver</code>. It should say version 26H2.</p></li>
+<li><h3>Check the file</h3><p>In PowerShell, run <code>Get-FileHash .\{{windows.file}}</code> and compare it with the SHA-256 on this page.</p></li>
+<li><h3>Expect a SmartScreen warning</h3><p>Cutvia has no paid code-signing certificate, so Windows may warn you. If the SHA-256 matches, choose More info, then Run anyway.</p></li>
 </ol>
-<p class="status warn"><strong>Why the warning?</strong> SmartScreen warns about apps that aren’t signed with a paid code-signing certificate or that few people have downloaded yet. NexCut is free and doesn’t have one yet. The warning isn’t a virus report. That’s why we publish a SHA-256 checksum: if it matches, you have exactly the file we built.</p>
-</section>
-
-<section id="editing">
-<div class="split">
-<header>
-<p class="eyebrow">Editing</p>
-<h2>Work on the timeline</h2>
-<p class="muted">Drop in video, music or still images. Trim, split and reorder clips, add lower thirds and preview the sequence. Studio renders a smaller preview so your original files stay untouched.</p>
-<p class="muted">Export MP4 from 360p up to 4K in H.264 or HEVC, using your graphics card’s encoder when it has one and falling back to software when it doesn’t.</p>
-<a href="/guide">Read the Windows guide →</a>
-</header>
-<div class="keys glass" aria-label="Keyboard shortcuts">
-<div>Import media <kbd>Ctrl + I</kbd></div>
-<div>Apply inspector changes <kbd>Ctrl + Enter</kbd></div>
-<div>Split at playhead <kbd>S</kbd></div>
-<div>Open Audio Lab <kbd>Ctrl + L</kbd></div>
-<div>Export MP4 <kbd>Ctrl + E</kbd></div>
-<div>Shortcut guide <kbd>F1</kbd></div>
-</div>
-</div>
-</section>
-
-<section id="help">
-<header><h2>Questions</h2></header>
-<div class="prose">
-<details><summary>What do I need?</summary><p>Windows 11 x64 and a local NTFS drive for exports. The optional Media Hub reader also uses Microsoft Edge WebView2, which comes with Windows 11.</p></details>
-<details><summary>Does Studio need an account?</summary><p>No. Sign-in with Google is optional under <strong>Account</strong>. It opens your own browser, never a window inside the app. You can delete the account there or on <a href="/delete-account">this website</a>.</p></details>
-<details><summary>Can I move a project to Android?</summary><p>Not yet. Windows projects and Android projects use different formats. Export an MP4 and copy it to your phone.</p></details>
-<details><summary>How do I uninstall?</summary><p>Open <strong>Settings → Apps → Installed apps</strong>, find NexCut Studio and choose <strong>Uninstall</strong>. Your projects and drafts in <code>%LOCALAPPDATA%\NexCut\Studio</code> are kept.</p></details>
 </div>
 </section>
 </main>

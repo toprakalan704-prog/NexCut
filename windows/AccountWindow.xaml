@@ -4,7 +4,7 @@
  <StackPanel Margin="24,20">
   <TextBlock Text="Account and home cloud" Style="{StaticResource Title}"/>
   <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,6,0,14"
-   Text="Optional. Backs up projects to your own PC or laptop. Only the edits and file names are saved, never your media."/>
+   Text="Optional. Backs up projects to your own PC or laptop. Your edits and file locations are saved, never your media."/>
   <Border Background="{DynamicResource Panel}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="12" Padding="16">
    <StackPanel>
     <StackPanel Name="ServerPart">

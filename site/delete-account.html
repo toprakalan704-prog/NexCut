@@ -1,51 +1,28 @@
-<!--page title="Delete your NexCut account" description="Sign in with Google and permanently delete your NexCut account and the data linked to it." path="/delete-account"-->
+<!--page title="Delete your Cutvia data" description="How to delete the projects and sign-in data that Cutvia saved to a home cloud server." path="/delete-account"-->
 {{> head}}
 <body>
 {{> header}}
 <main id="main">
-<section class="prose">
-<p class="eyebrow">Account</p>
-<h1>Delete your NexCut account</h1>
-<p class="lede">This permanently deletes your NexCut account, its sign-in sessions and any data linked to it. Your videos and projects were never uploaded, so they stay on your devices.</p>
-<p class="muted">You can also delete your account inside the apps: <strong>Settings → Account → Delete account</strong> on Android, or <strong>Account → Delete account</strong> on Windows.</p>
-
-<noscript><p class="status">This page needs JavaScript to sign you in. You can delete your account in the app instead, or email <a href="mailto:{{contact}}">{{contact}}</a>.</p></noscript>
-
-{{#if account.configured}}
-<div id="start" class="glass panel" hidden>
-<h2>Step 1 · Confirm it’s you</h2>
-<p class="muted">Sign in with the Google account you used in NexCut. You’ll come back to this page.</p>
-<button class="button" type="button" id="sign-in">Sign in with Google</button>
+<section class="band wrap">
+<h1>Delete your Cutvia data</h1>
+<p class="lede">Your backup lives on your own home cloud server, not with us. You can erase it from either app.</p>
+</section>
+<section class="band light">
+<div class="wrap">
+<ol class="steps">
+<li><h3>Open Account and home cloud</h3><p>It’s in Settings on Android and in the Help menu on Windows.</p></li>
+<li><h3>Choose Delete cloud data</h3><p>This erases your saved projects for that app from every server you connected. Projects on the device stay.</p></li>
+<li><h3>Do the same in the other app</h3><p>Android and Windows backups are kept apart, so deleting one leaves the other.</p></li>
+</ol>
 </div>
-
-<div id="confirm" class="glass panel" hidden>
-<h2>Step 2 · Delete the account</h2>
-<p>Signed in as <strong id="who"></strong>.</p>
-<label class="check"><input type="checkbox" id="understand"> <span>I understand this can’t be undone. My account and its data will be deleted, and I’ll be signed out on every device.</span></label>
-<button class="button danger" type="button" id="delete" disabled>Delete my account</button>
-<button class="button ghost" type="button" id="cancel">Cancel and sign out</button>
+</section>
+<section class="band light mist">
+<div class="wrap doc">
+<h2>Can’t open the app?</h2>
+<p>Ask the person who runs the server to delete your backup and take your email off its invite list.</p>
 </div>
-
-<div id="done" class="glass panel" hidden>
-<h2>Your account is deleted</h2>
-<p class="muted">You’ve been signed out everywhere. The apps keep working without an account. You can sign in again later to create a new one.</p>
-</div>
-
-<div id="busy" class="glass panel" hidden><p role="status">Working…</p></div>
-
-<div id="problem" class="glass panel" hidden>
-<h2>Something went wrong</h2>
-<p id="problem-text" role="alert"></p>
-<button class="button ghost" type="button" id="retry">Start again</button>
-</div>
-{{else}}
-<p class="status">Account deletion on the web isn’t available right now. Delete your account in the app, or email <a href="mailto:{{contact}}">{{contact}}</a> from the address you signed in with and we’ll delete it for you.</p>
-{{/if}}
-<p class="note">Questions? <a href="mailto:{{contact}}">{{contact}}</a> · <a href="/privacy">Privacy policy</a></p>
 </section>
 </main>
 {{> footer}}
-<script src="/account-config.js"></script>
-<script src="/delete-account.js"></script>
 </body>
 </html>

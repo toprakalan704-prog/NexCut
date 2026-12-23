@@ -4,12 +4,10 @@
 //   node scripts/build.mjs --offline  build from release.fallback.json only
 //
 // Environment (all optional, set them in Vercel → Settings → Environment Variables):
-//   NEXCUT_SUPABASE_URL                https://<ref>.supabase.co   (enables /delete-account)
-//   NEXCUT_SUPABASE_PUBLISHABLE_KEY    publishable / anon key only. Never the service role key.
 //   GITHUB_TOKEN                       raises the GitHub API rate limit during builds
 //   NEXCUT_CONTACT_EMAIL               public contact address; overrides contactEmail in release.config.json
 //
-// The contact address is printed on /privacy, /terms and /delete-account. The build refuses personal
+// The contact address is printed on /privacy and /terms when set. The build refuses personal
 // webmail addresses (Gmail, Outlook, iCloud and similar) so a private mailbox is never published.
 //
 // Release details come from the GitHub API at build time. If that fails, the last good
@@ -28,7 +26,7 @@ const ASSETS = [".css", ".svg", ".png", ".jpg", ".webp", ".ico", ".js", ".woff2"
 const escape = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
 function productVersion(product, tag, notes) {
-  // Same convention as the Android update check: "NexCut Mobile 0.2.0-alpha01" in the notes.
+  // Same convention as the Android update check: "Cutvia Mobile 0.3.0" in the notes.
   const match = new RegExp(product.replace(/ /g, "\\s+") + "\\s+v?(\\d[\\w.\\-]*)", "i").exec(notes || "");
   return match ? match[1] : String(tag || "").replace(/^v/, "");
 }
@@ -113,17 +111,17 @@ function releaseVars(release) {
     "release.has-notes": release.state === "ok" && Boolean(release.notes),
     "release.status": "",
   };
-  if (release.state === "none") vars["release.status"] = "No public release yet. The downloads appear here as soon as the first release is published.";
-  else if (release.stale && release.state === "ok") vars["release.status"] = "Release details couldn’t be refreshed when this page was built and may be out of date. The download buttons always point to the latest release.";
-  else if (release.state === "unknown") vars["release.status"] = "Release details are unavailable right now. The download buttons always point to the latest release.";
+  if (release.state === "none") vars["release.status"] = "Neither app is released yet. The downloads appear here when testing is finished.";
+  else if (release.stale && release.state === "ok") vars["release.status"] = "Release details couldn’t be refreshed when this page was built and may be out of date.";
+  else if (release.state === "unknown") vars["release.status"] = "Release details are unavailable right now.";
 
   for (const key of ["android", "windows"]) {
     const asset = release[key];
     const known = release.state === "ok";
     vars[`${key}.url`] = `${base}/releases/latest/download/${config[key].asset}`;
     vars[`${key}.file`] = config[key].asset;
-    // Without fresh data we still offer the link; it resolves to whatever is latest.
-    vars[`${key}.available`] = known ? Boolean(asset) : release.state !== "none";
+    // No button without a release we know about: a dead link is worse than "coming soon".
+    vars[`${key}.available`] = known && Boolean(asset);
     vars[`${key}.version`] = known ? productVersion(config[key].product, release.tag, release.notes) : "";
     vars[`${key}.size`] = asset ? mib(asset.size) : "";
     vars[`${key}.sha256`] = asset?.sha256 || "";
@@ -156,25 +154,14 @@ function pageMeta(source) {
   return { meta, body: match ? source.slice(match[0].length) : source };
 }
 
-const supabaseUrl = (process.env.NEXCUT_SUPABASE_URL || "").trim().replace(/\/+$/, "");
-const supabaseKey = (process.env.NEXCUT_SUPABASE_PUBLISHABLE_KEY || "").trim();
-if (supabaseKey && /service_role|sb_secret_/.test(supabaseKey + atobSafe(supabaseKey))) {
-  throw new Error("NEXCUT_SUPABASE_PUBLISHABLE_KEY looks like a secret / service role key. Use the publishable key.");
-}
-if (supabaseUrl && !/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(supabaseUrl)) {
-  throw new Error("NEXCUT_SUPABASE_URL must look like https://<ref>.supabase.co");
-}
-function atobSafe(key) {
-  try { return Buffer.from(key.split(".")[1] || "", "base64").toString("utf8"); } catch { return ""; }
-}
-
 function publicContact() {
   const address = (process.env.NEXCUT_CONTACT_EMAIL || config.contactEmail || "").trim();
+  if (!address) return ""; // the pages leave the contact line out
   if (!/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(address)) throw new Error("Set a valid public contact email.");
   const personal = /@(gmail|googlemail|outlook|hotmail|live|msn|yahoo|ymail|icloud|me|mac|proton|protonmail|pm|yandex|aol|gmx|mail)\.[a-z.]+$/i;
   // Never echo the address: build logs can be public.
   if (personal.test(address)) throw new Error("The contact email is a personal mailbox and would be published on " +
-    "/privacy, /terms and /delete-account. Use a project address, for example via NEXCUT_CONTACT_EMAIL.");
+    "/privacy and /terms. Use a project address, for example via NEXCUT_CONTACT_EMAIL.");
   return address;
 }
 
@@ -186,7 +173,6 @@ const vars = {
   "contact": publicContact(),
   "policies-updated": config.policiesUpdated,
   "year": String(Math.max(year, 2026)),
-  "account.configured": Boolean(supabaseUrl && supabaseKey),
 };
 
 await rm(out, { recursive: true, force: true });
@@ -204,7 +190,4 @@ for (const page of PAGES) {
 for (const name of await readdir(root)) {
   if (ASSETS.includes(extname(name)) && name !== "release.config.json") await copyFile(join(root, name), join(out, name));
 }
-// The deletion page reads this; it holds only the public URL and publishable key.
-await writeFile(join(out, "account-config.js"),
-  `window.NEXCUT_ACCOUNT=${JSON.stringify(supabaseUrl && supabaseKey ? { url: supabaseUrl, key: supabaseKey } : null)};\n`);
-console.log(`built ${PAGES.length} pages into dist/ (account deletion ${vars["account.configured"] ? "on" : "off"})`);
+console.log(`built ${PAGES.length} pages into dist/`);
