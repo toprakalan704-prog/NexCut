@@ -100,6 +100,25 @@ class EditorRenderTest {
         look = { it.copy(canvas = Canvas.Tall, title = "Swipe up") })
     @Test @Config(qualifiers = "w360dp-h720dp-hdpi") fun phonePlain() = render("editor-plain", 1f, look = { it.copy(title = "", audio = null) })
 
+    // The size of a Galaxy S25 FE screen, with normal and large text.
+    @Test @Config(qualifiers = "w384dp-h832dp-hdpi") fun exportSheet() = export("export-options", 1f)
+    @Test @Config(qualifiers = "w384dp-h832dp-hdpi") fun exportSheetBigText() = export("export-options-big-text", 1.3f)
+
+    private fun export(name: String, fontScale: Float) {
+        val controller = Robolectric.buildActivity(ComponentActivity::class.java).setup()
+        val activity = controller.get()
+        val choices = ExportChoices(SourceProbe(9, 16, SourceFacts(720, 30.0), true))
+        activity.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
+                NexCutTheme { androidx.compose.foundation.layout.Column(Modifier.fillMaxSize().padding(20.dp)) {
+                    ExportOptions(choices, ExportSettings(1080, null, false, 60), 19000, true, {}) {} } }
+            }
+        }
+        shadowOf(Looper.getMainLooper()).idle()
+        capture(activity.findViewById(android.R.id.content), name)
+        controller.pause().stop().destroy()
+    }
+
     @Test @Config(qualifiers = "w360dp-h820dp-hdpi") fun homeCloud() {
         val base = dev.nexcut.studio.account.CloudState(servers = listOf("https://pc.example.com"), online = mapOf("https://pc.example.com" to "Desk PC"))
         cloud("cloud-sign-in", base.copy(signIn = setOf("google", "microsoft", "email")))

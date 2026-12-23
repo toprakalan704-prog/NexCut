@@ -11,6 +11,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -154,23 +155,36 @@ internal fun FreeLine() {
 
 internal data class Choice(val label: String, val detail: String?, val selected: Boolean, val enabled: Boolean, val pick: () -> Unit)
 
+/** One row when every choice fits, otherwise two rows, so sizes like 1080×1920 are never cut off. */
 @Composable
-private fun ChoiceRow(choices: List<Choice>) {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        choices.forEach { c ->
-            val shape = RoundedCornerShape(12.dp)
-            Column(Modifier.weight(1f).heightIn(min = 52.dp).clip(shape)
-                .background(if (c.selected) NavyDeep else Background)
-                .border(if (c.selected) 2.dp else 1.dp, if (c.selected) Accent else Outline, shape)
-                .clickable(enabled = c.enabled && !c.selected, role = Role.RadioButton, onClick = c.pick)
-                .semantics { selected = c.selected; if (!c.enabled) disabled() }
-                .padding(vertical = 8.dp, horizontal = 4.dp),
-                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                val tint = if (c.enabled || c.selected) Ink else Muted.copy(alpha = .45f)
-                Text(c.label, color = tint, fontWeight = FontWeight.Medium, fontSize = 15.sp, maxLines = 1)
-                c.detail?.let { Text(it, color = if (c.enabled || c.selected) Muted else Muted.copy(alpha = .4f), fontSize = 11.sp, maxLines = 1) }
+private fun ChoiceRow(choices: List<Choice>) = BoxWithConstraints {
+    val gap = 8.dp
+    val widest = with(LocalDensity.current) { choices.maxOf { c ->
+        maxOf(15.sp.toDp() * (c.label.length * .62f), 11.sp.toDp() * ((c.detail?.length ?: 0) * .62f)) } } + 12.dp
+    val perRow = if (widest * choices.size + gap * (choices.size - 1) <= maxWidth) choices.size else (choices.size + 1) / 2
+    Column(verticalArrangement = Arrangement.spacedBy(gap)) {
+        choices.chunked(perRow).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+                row.forEach { ChoiceCell(it, Modifier.weight(1f)) }
+                repeat(perRow - row.size) { Spacer(Modifier.weight(1f)) }
             }
         }
+    }
+}
+
+@Composable
+private fun ChoiceCell(c: Choice, modifier: Modifier) {
+    val shape = RoundedCornerShape(12.dp)
+    Column(modifier.heightIn(min = 52.dp).clip(shape)
+        .background(if (c.selected) NavyDeep else Background)
+        .border(if (c.selected) 2.dp else 1.dp, if (c.selected) Accent else Outline, shape)
+        .clickable(enabled = c.enabled && !c.selected, role = Role.RadioButton, onClick = c.pick)
+        .semantics { selected = c.selected; if (!c.enabled) disabled() }
+        .padding(vertical = 8.dp, horizontal = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+        val tint = if (c.enabled || c.selected) Ink else Muted.copy(alpha = .45f)
+        Text(c.label, color = tint, fontWeight = FontWeight.Medium, fontSize = 15.sp, maxLines = 1)
+        c.detail?.let { Text(it, color = if (c.enabled || c.selected) Muted else Muted.copy(alpha = .4f), fontSize = 11.sp, maxLines = 1) }
     }
 }
 

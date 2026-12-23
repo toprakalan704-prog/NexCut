@@ -613,10 +613,11 @@ internal fun EditorScreen(activity: ComponentActivity) {
                 }} else null)
         }
         // first = probe finished, second = what it found (null if the clip could not be read)
-        val probed by produceState<Pair<Boolean, SourceProbe?>>(false to null, exporting, e?.source, e?.canvas) {
+        val probed by produceState<Pair<Boolean, SourceProbe?>>(false to null, e?.source, e?.canvas) {
             value = false to null
             val target = e
-            if (exporting && target != null) value = true to withContext(Dispatchers.IO) {
+            // Checked as soon as a clip is open, so the size next to Export is the one that will be used.
+            if (target != null) value = true to withContext(Dispatchers.IO) {
                 runCatching { VideoMode.probe(activity.applicationContext, target) }.getOrNull()
             }
         }
