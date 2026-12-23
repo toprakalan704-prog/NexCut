@@ -129,7 +129,7 @@ public partial class Studio
         void Snapshot(string file,Window? other=null){
             var view=other??win;
             view.UpdateLayout();
-            var bitmap=new RenderTargetBitmap((int)view.ActualWidth,(int)view.ActualHeight,96,96,PixelFormats.Pbgra32);
+            var bitmap=new RenderTargetBitmap((int)view.ActualWidth*2,(int)view.ActualHeight*2,192,192,PixelFormats.Pbgra32);
             bitmap.Render(view);
             var png=new PngBitmapEncoder();
             png.Frames.Add(BitmapFrame.Create(bitmap));
@@ -139,10 +139,10 @@ public partial class Studio
         if(mode=="--window-shot"){
             // Workspace screenshots with real thumbnails and waveforms (test builds only).
             Engine.VisualsEnabled=true;
-            await win.LoadFiles([At("test.mp4"),At("card.png"),At("bed.wav")]);
-            win.Bin.SelectedIndex=0;win.Add(win,new());
+            await win.LoadFiles([At("Nightfall.mp4"),At("Harbour.mp4"),At("Evening.wav")]);
+            win.Bin.SelectedIndex=1;win.Add(win,new());
             win.Bin.SelectedIndex=2;win.Soundtrack(win,new());
-            win.Track.SelectedIndex=1;win.Caption.Text="Field test";win.LookBox.SelectedIndex=2;win.Contrast.Value=20;win.Apply(win,new());
+            win.Track.SelectedIndex=1;win.Caption.Text="First light";win.LookBox.SelectedIndex=2;win.Contrast.Value=20;win.Apply(win,new());
             win.Track.SelectedIndex=0;
             for(int i=0;i<300&&(win.BedWave.Data==null||win.clipThumbs.Any(t=>t.Background is not ImageBrush));i++)await Task.Delay(100);
             Require(win.BedWave.Data!=null&&win.clipThumbs.All(t=>t.Background is ImageBrush),"timeline thumbnails and waveforms");

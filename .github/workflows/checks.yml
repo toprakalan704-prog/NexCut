@@ -46,9 +46,10 @@ jobs:
           $app = Resolve-Path windows/bin/Release/net10.0-windows/win-x64/Cutvia.exe
           $ff = Resolve-Path windows/bin/Release/net10.0-windows/win-x64/tools/ffmpeg.exe
           Push-Location $run
-          & $ff -v error -f lavfi -i "mandelbrot=s=1280x720:r=30" -f lavfi -i "sine=frequency=330:sample_rate=48000" -t 12 -c:v libx264 -preset ultrafast -pix_fmt yuv420p -c:a aac test.mp4
-          & $ff -v error -f lavfi -i 'sine=frequency=220:duration=30' bed.wav
-          & $ff -v error -f lavfi -i 'color=c=teal:s=640x360' -frames:v 1 card.png
+          foreach ($name in 'Nightfall', 'Harbour') {
+            & $ff -v error -loop 1 -i "$env:GITHUB_WORKSPACE/docs/sample/$($name.ToLower()).jpg" -f lavfi -i "aevalsrc='0.6*sin(2*PI*196*t)*abs(sin(2.1*t))*abs(sin(17*t))':s=48000" -t 12 -r 30 -c:v libx264 -preset ultrafast -pix_fmt yuv420p -c:a aac "$name.mp4"
+          }
+          & $ff -v error -f lavfi -i "aevalsrc='0.7*sin(2*PI*220*t)*abs(sin(0.9*t))*abs(sin(13*t))':s=48000:d=30" Evening.wav
           Pop-Location
           $p = Start-Process $app -ArgumentList "--window-shot `"$run`"" -PassThru
           if (!$p.WaitForExit(120000)) { $p.Kill(); throw 'Timed out' }

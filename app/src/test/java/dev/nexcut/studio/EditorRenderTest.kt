@@ -43,6 +43,8 @@ class EditorRenderTest {
         }
     }
 
+    private fun picture(name: String) = requireNotNull(javaClass.getResourceAsStream("/$name.jpg")).use { BitmapFactory.decodeStream(it) }
+
     @Test fun activityStarts() {
         val controller = Robolectric.buildActivity(Studio::class.java).setup()
         shadowOf(Looper.getMainLooper()).idle()
@@ -62,7 +64,7 @@ class EditorRenderTest {
     private fun home(name: String, empty: Boolean) {
         val controller = Robolectric.buildActivity(ComponentActivity::class.java).setup()
         val activity = controller.get()
-        val bitmap = requireNotNull(javaClass.getResourceAsStream("/fixture.jpg")).use { BitmapFactory.decodeStream(it) }
+        val bitmap = picture("nightfall")
         val cards = if (empty) emptyList() else listOf(
             ProjectCard("a", "Nightfall", "2 minutes ago", 268000, 3, 4, current = true),
             ProjectCard("b", "Harbour walk", "Yesterday", 94000, 1, 2),
@@ -71,7 +73,7 @@ class EditorRenderTest {
         val noop: (String) -> Unit = {}
         activity.setContent {
             NexCutTheme {
-                HomeScreen(cards, mapOf("a" to bitmap, "b" to bitmap), true, null,
+                HomeScreen(cards, mapOf("a" to bitmap, "b" to picture("harbour")), true, null,
                     HomeActions({}, noop, {}, noop, noop, noop, {}))
             }
         }
@@ -118,12 +120,12 @@ class EditorRenderTest {
                        tool: Glyph? = null, look: (Edit) -> Edit = { it }) {
         val controller = Robolectric.buildActivity(ComponentActivity::class.java).setup()
         val activity = controller.get()
-        // Neutral generated fixture and synthetic peaks exist only in this test source set.
-        val bitmap = requireNotNull(javaClass.getResourceAsStream("/fixture.jpg")).use { BitmapFactory.decodeStream(it) }
-        val whole = look(Edit("content://fixture",268000,title="Into the spiral", audio="content://track"))
+        // Our own drawing (docs/sample) and synthetic peaks exist only in this test source set.
+        val bitmap = picture("nightfall")
+        val whole = look(Edit("content://fixture",268000,title="Into the night", audio="content://track"))
         val edit = if (!clips) whole else requireNotNull(requireNotNull(whole.split(0, 30000)).split(1, 90000))
         val random = Random(11)
-        val wave = Wave(FloatArray(2048) { random.nextFloat() }, edit.length)
+        val wave = Wave(FloatArray(2048) { (0.25f + 0.75f * random.nextFloat()) * (0.35f + 0.65f * kotlin.math.abs(kotlin.math.sin(it / 90f))) }, edit.length)
         val actions = EditorActions({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
         activity.setContent {
             CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
