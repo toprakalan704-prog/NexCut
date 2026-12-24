@@ -15,8 +15,11 @@ import androidx.media3.exoplayer.SeekParameters
 import androidx.media3.exoplayer.source.ConcatenatingMediaSource2
 import java.io.File
 
-/** [broken] is asked to put a new preview in place of this one after a drawing error; false when it won't. */
-internal class LivePreview(private val context: Context, private val report: (String?) -> Unit,
+/**
+ * [finished] is for watching the exported file: no effects at all, so its colors and shape are the file's own.
+ * [broken] is asked to put a new preview in place of this one after a drawing error; false when it won't.
+ */
+internal class LivePreview(private val context: Context, private val finished: Boolean, private val report: (String?) -> Unit,
                            private val broken: () -> Boolean = { false }) {
     private val mediaAttributes = AudioAttributes.Builder()
         .setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build()
@@ -27,7 +30,7 @@ internal class LivePreview(private val context: Context, private val report: (St
         // One effect for good, which asks for the current colors with every frame. Swapping effects while a frame is
         // being drawn could stop the player for good (GL error), so nothing here ever does that. The canvas needs
         // no effect at all: see FixedSurface.
-        setVideoEffects(listOf(RgbMatrix { _, _ -> color }))
+        if (!finished) setVideoEffects(listOf(RgbMatrix { _, _ -> color }))
     }
     private val song = ExoPlayer.Builder(context).build().apply {
         setAudioAttributes(mediaAttributes, false)
@@ -143,6 +146,12 @@ internal class LivePreview(private val context: Context, private val report: (St
         if (changedVideo || changedMusic) sync(true)
     }
 
+    /**
+     * Width divided by height as the video is seen, or null while unknown. Read from the file's format, because the
+     * player never reports a video size when it has effects (Media3 1.8).
+     */
+    val aspect: Float? get() = video.videoFormat?.let { PreviewFit.aspect(it.width, it.height, it.pixelWidthHeightRatio, it.rotationDegrees) }
+
     private var wanted = plainColor
     private val turns = DrawTurns()
     private val main = android.os.Handler(android.os.Looper.getMainLooper())
@@ -159,7 +168,7 @@ internal class LivePreview(private val context: Context, private val report: (St
      * change at a time. Changes that arrive meanwhile are not queued: only the newest is drawn.
      */
     private fun giveLook() {
-        if (wanted.contentEquals(color)) return
+        if (finished || wanted.contentEquals(color)) return
         if (video.isPlaying || video.mediaItemCount == 0 || video.playbackState == Player.STATE_IDLE) { color = wanted; return }
         if (!turns.start()) return
         color = wanted

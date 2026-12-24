@@ -80,4 +80,12 @@ class PreviewSyncTest {
             assertTrue("fit touches", iw >= w - 1.5f || ih >= h - 1.5f)
         }
     }
+
+    @Test fun aPhoneVideoStoredSidewaysIsPortrait() {
+        assertEquals(9f / 16, PreviewFit.aspect(1920, 1080, 1f, 90)!!, .001f)
+        assertEquals(9f / 16, PreviewFit.aspect(1920, 1080, 1f, 270)!!, .001f)
+        assertEquals(16f / 9, PreviewFit.aspect(1920, 1080, 1f, 180)!!, .001f)
+        assertEquals(9f / 16, PreviewFit.aspect(1080, 1920, 1f, 0)!!, .001f)
+        assertNull(PreviewFit.aspect(-1, -1, 1f, 0))
+    }
 }

@@ -61,7 +61,8 @@ internal fun EditorScreen(activity: ComponentActivity) {
         // A player that failed while drawing can't be used again. A new one takes over at the same position, the way
         // it already does after a rotation, but not endlessly.
         var replaced by remember { mutableIntStateOf(0) }
-        val live = remember(replaced) { LivePreview(activity, { playbackError = it }) { (replaced < 3).also { if (it) replaced++ } } }
+        val finished = state.preview != null
+        val live = remember(replaced, finished) { LivePreview(activity, finished, { playbackError = it }) { (replaced < 3).also { if (it) replaced++ } } }
         val player = live.video
         val enabled = !state.busy && state.job == null
         LaunchedEffect(live) {
@@ -365,7 +366,7 @@ internal fun EditorScreen(activity: ComponentActivity) {
                     continue
                 }
                 playing = player.isPlaying
-                player.videoSize.let { if (it.width > 0 && it.height > 0) aspect = it.width * it.pixelWidthHeightRatio / it.height }
+                live.aspect?.let { aspect = it }
                 clock.longValue = player.currentPosition.coerceAtLeast(0)
                 resumeAt = clock.longValue
                 delay(if (playing) 40 else 120)
@@ -559,13 +560,17 @@ internal fun EditorScreen(activity: ComponentActivity) {
                     speed, { speed = it }, trimClip) { selected = null }
             }} else null,
             banner = updateBanner) {
-            AndroidView(factory = {
-                PlayerView(it).apply {
-                    useController = false
-                    setShutterBackgroundColor(android.graphics.Color.BLACK)
-                    FixedSurface.apply(this)
-                }
-            }, modifier = FixedSurface.picture(aspect, fill = state.preview == null && e?.canvas?.ratio != null && e.fillCanvas), update = { it.player = player }, onRelease = { it.player = null })
+            // The finished file needs a view of its own: without effects the decoder draws at the video's size.
+            key(finished) {
+                AndroidView(factory = {
+                    PlayerView(it).apply {
+                        useController = false
+                        setShutterBackgroundColor(android.graphics.Color.BLACK)
+                        if (!finished) FixedSurface.apply(this)
+                    }
+                }, modifier = if (finished) Modifier.fillMaxSize() else FixedSurface.picture(aspect, fill = e?.canvas?.ratio != null && e.fillCanvas),
+                    update = { it.player = player }, onRelease = { it.player = null })
+            }
         }
         if (info) {
             var title by rememberSaveable { mutableStateOf(e?.projectName.orEmpty()) }

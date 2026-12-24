@@ -91,6 +91,13 @@ class DrawTurns {
 
 /** Places the video in the canvas of the preview the way the export does. */
 object PreviewFit {
+    /** Shape of a video as it is seen, from its stored size and rotation. Null when the size is unknown. */
+    fun aspect(width: Int, height: Int, pixelRatio: Float, rotation: Int): Float? {
+        if (width <= 0 || height <= 0 || pixelRatio <= 0) return null
+        val stored = width * pixelRatio / height
+        return if (rotation % 180 == 0) stored else 1 / stored
+    }
+
     /**
      * Side of the square whose fitted video covers a [width] × [height] canvas ([fill]) or lies inside it.
      * In a square of side s, a video with [aspect] ≥ 1 is s wide and s / aspect high; otherwise s high and s × aspect wide.
