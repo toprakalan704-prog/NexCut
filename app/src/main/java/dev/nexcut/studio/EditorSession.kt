@@ -58,7 +58,10 @@ internal fun EditorScreen(activity: ComponentActivity) {
         val updates = remember(activity) { UpdateCheck(activity) }
         var update by remember { mutableStateOf<Update?>(null) }
         LaunchedEffect(updates) { update = updates.check() }
-        val live = remember { LivePreview(activity) { playbackError = it } }
+        // A player that failed while drawing can't be used again. A new one takes over at the same position, the way
+        // it already does after a rotation, but not endlessly.
+        var replaced by remember { mutableIntStateOf(0) }
+        val live = remember(replaced) { LivePreview(activity, { playbackError = it }) { (replaced < 3).also { if (it) replaced++ } } }
         val player = live.video
         val enabled = !state.busy && state.job == null
         LaunchedEffect(live) {
@@ -150,11 +153,11 @@ internal fun EditorScreen(activity: ComponentActivity) {
             catch (_: Exception) { state.message = "Autosave failed. Check storage and save again." }
         }
 
-        LaunchedEffect(state.preview, state.edit, hidden) {
+        LaunchedEffect(live, state.preview, state.edit, hidden) {
             live.bind(state.edit?.forMonitor(hidden), state.preview)
         }
 
-        DisposableEffect(Unit) {
+        DisposableEffect(live) {
             val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
                 if (event == androidx.lifecycle.Lifecycle.Event.ON_STOP) live.pause()
             }
@@ -562,7 +565,7 @@ internal fun EditorScreen(activity: ComponentActivity) {
                     setShutterBackgroundColor(android.graphics.Color.BLACK)
                     FixedSurface.apply(this)
                 }
-            }, modifier = Modifier.then(FixedSurface.square), update = { it.player = player }, onRelease = { it.player = null })
+            }, modifier = FixedSurface.picture(aspect, fill = state.preview == null && e?.canvas?.ratio != null && e.fillCanvas), update = { it.player = player }, onRelease = { it.player = null })
         }
         if (info) {
             var title by rememberSaveable { mutableStateOf(e?.projectName.orEmpty()) }

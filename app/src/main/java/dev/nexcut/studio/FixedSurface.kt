@@ -10,12 +10,12 @@ import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 
 /**
- * The preview draws into one square that never changes size. The player fits the picture into it, and the frame
- * around it cuts the empty sides off.
+ * The preview draws into one square that never changes size. The player fits the video into it, and this places the
+ * square so that the video fills the canvas or fits inside it. The frame around it cuts off the rest.
  *
- * With a surface that follows the frame, a paused picture stayed stretched after changing the canvas: the phone
- * still had a buffer of the old size, and nothing new was drawn. Drawing several times to get past it could stop
- * the player. A surface with a fixed size has neither problem, also when the phone rotates or the keyboard opens.
+ * So changing the canvas, Fit or Fill, the rotation or the keyboard only moves a finished picture on the screen. The
+ * player has nothing to draw again. When it did, a paused picture could stay stretched, and quick changes could stop
+ * the player with a GL error.
  */
 @OptIn(UnstableApi::class)
 internal object FixedSurface {
@@ -27,15 +27,12 @@ internal object FixedSurface {
         (view.videoSurfaceView as SurfaceView).holder.setFixedSize(PIXELS, PIXELS)
     }
 
-    /** As wide and high as the longer side of the frame, centered on it. */
-    val square = Modifier.layout { measurable, constraints ->
-        val side = side(constraints.maxWidth, constraints.maxHeight)
+    /** Centers the square in the canvas. [aspect] is the video's own width divided by its height. */
+    fun picture(aspect: Float, fill: Boolean) = Modifier.layout { measurable, constraints ->
+        val side = PreviewFit.square(constraints.maxWidth, constraints.maxHeight, aspect, fill)
         val placeable = measurable.measure(Constraints.fixed(side, side))
         layout(constraints.maxWidth, constraints.maxHeight) {
             placeable.place((constraints.maxWidth - side) / 2, (constraints.maxHeight - side) / 2)
         }
     }
-
-    /** A picture with the frame's shape, fitted into this square, covers the frame exactly. */
-    fun side(width: Int, height: Int) = maxOf(width, height)
 }

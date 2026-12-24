@@ -77,3 +77,28 @@ class LatestSeek {
         scheduled = false
     }
 }
+
+/** Lets one frame of a paused preview be drawn at a time. */
+class DrawTurns {
+    private var busy = false
+
+    /** True when the caller may draw now; false when a frame is still on its way. */
+    fun start(): Boolean = !busy.also { busy = true }
+
+    /** The frame is on screen, so the next change may be drawn. */
+    fun drawn() { busy = false }
+}
+
+/** Places the video in the canvas of the preview the way the export does. */
+object PreviewFit {
+    /**
+     * Side of the square whose fitted video covers a [width] × [height] canvas ([fill]) or lies inside it.
+     * In a square of side s, a video with [aspect] ≥ 1 is s wide and s / aspect high; otherwise s high and s × aspect wide.
+     */
+    fun square(width: Int, height: Int, aspect: Float, fill: Boolean): Int {
+        val byWidth = if (aspect >= 1) width.toFloat() else width / aspect
+        val byHeight = if (aspect >= 1) height * aspect else height.toFloat()
+        // Rounded up when filling, so no thin line of background shows at an edge.
+        return if (fill) kotlin.math.ceil(maxOf(byWidth, byHeight)).toInt() else kotlin.math.round(minOf(byWidth, byHeight)).toInt()
+    }
+}
