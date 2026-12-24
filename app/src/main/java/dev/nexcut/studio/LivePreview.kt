@@ -38,7 +38,7 @@ internal class LivePreview(private val context: Context, private val report: (St
     var scrubbing = false
         private set
     private var lastRealignAt = 0L
-    private val main = android.os.Handler(android.os.Looper.getMainLooper())
+    private var lastRecovery = -5001L
     private val scrubSeeks = LatestSeek()
     private val choreographer = Choreographer.getInstance()
     private val scrubFrame = Choreographer.FrameCallback {
@@ -54,13 +54,22 @@ internal class LivePreview(private val context: Context, private val report: (St
                 // Scrub seeks are followed by the throttled tick instead of one music seek per event.
                 if (!scrubbing) sync(true)
             }
-            // A new shape or a rotation resizes the picture, but a paused frame was drawn for the old size.
+            // The drawing area keeps one size (see FixedSurface), so this only comes when it is made anew,
+            // for example after returning to the app. A paused video has to draw its frame again then.
             override fun onSurfaceSizeChanged(width: Int, height: Int) {
-                if (width > 0 && height > 0) redrawAfterResize()
+                if (width > 0 && height > 0 && video.playbackState == Player.STATE_READY && !video.playWhenReady && !scrubbing) redraw()
             }
             override fun onPlayerError(error: PlaybackException) {
                 song.pause()
-                report("Can't play this video. Check access or choose it again.")
+                // Drawing can fail without anything being wrong with the file. Start the player again by itself,
+                // but not over and over.
+                val drawing = error.errorCode in PlaybackException.ERROR_CODE_VIDEO_FRAME_PROCESSOR_INIT_FAILED..PlaybackException.ERROR_CODE_VIDEO_FRAME_PROCESSING_FAILED
+                val now = SystemClock.uptimeMillis()
+                if (drawing && now - lastRecovery > 5000) {
+                    lastRecovery = now
+                    video.prepare()
+                } else report(if (drawing) "The preview stopped. Tap Play to start it again."
+                    else "Can't play this video. Check access or choose it again.")
             }
         })
         song.addListener(object : Player.Listener {
@@ -77,6 +86,8 @@ internal class LivePreview(private val context: Context, private val report: (St
         val live = edit?.previewMix(null)
         val next = edit?.previewMix(rendered?.toURI()?.toString())
         applyLook(edit.takeIf { rendered == null })
+        // Opening the same project again is also a way out of an error.
+        if (video.playerError != null && next != null) recover()
         val old = current
         if (old == next && music == live?.music && musicVolume == (live?.musicVolume ?: 0f)) return
         current = next
@@ -144,15 +155,9 @@ internal class LivePreview(private val context: Context, private val report: (St
         if (video.mediaItemCount > 0 && !video.playWhenReady) redraw()
     }
 
-    private val resized = Runnable { if (video.mediaItemCount > 0 && !video.playWhenReady && !scrubbing) redraw() }
-
-    /**
-     * One redraw is not enough: the first frame after a resize can still land in a buffer of the old size, and it
-     * would stay on screen, stretched, for as long as the video is paused. The later ones use the new size.
-     */
-    private fun redrawAfterResize() {
-        main.removeCallbacks(resized)
-        for (delay in longArrayOf(0, 120, 350)) main.postDelayed(resized, delay)
+    private fun recover() {
+        report(null)
+        video.prepare()
     }
 
     private var nudged = false
@@ -210,6 +215,7 @@ internal class LivePreview(private val context: Context, private val report: (St
     }
 
     fun play() {
+        if (video.playerError != null) recover()
         if (video.playbackState == Player.STATE_ENDED) video.seekTo(0)
         video.play()
         sync(true)
@@ -257,7 +263,6 @@ internal class LivePreview(private val context: Context, private val report: (St
 
     fun release() {
         choreographer.removeFrameCallback(scrubFrame)
-        main.removeCallbacks(resized)
         current = null
         song.release()
         video.release()

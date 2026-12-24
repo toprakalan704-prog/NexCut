@@ -18,7 +18,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.ViewModelProvider
 import androidx.media3.ui.PlayerView
-import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.common.Player
 import dev.nexcut.studio.account.*
 import dev.nexcut.studio.editor.*
@@ -557,13 +556,13 @@ internal fun EditorScreen(activity: ComponentActivity) {
                     speed, { speed = it }, trimClip) { selected = null }
             }} else null,
             banner = updateBanner) {
-            AndroidView(factory = { PlayerView(it).apply { useController = false; setShutterBackgroundColor(android.graphics.Color.BLACK) } },
-                modifier = Modifier.fillMaxSize(), update = { view ->
-                    view.player = player
-                    // With a canvas the player already draws a frame of that shape, and the box around it has it too.
-                    view.resizeMode = if (e?.canvas?.ratio != null && state.preview == null) AspectRatioFrameLayout.RESIZE_MODE_FILL
-                        else AspectRatioFrameLayout.RESIZE_MODE_FIT
-                }, onRelease = { it.player = null })
+            AndroidView(factory = {
+                PlayerView(it).apply {
+                    useController = false
+                    setShutterBackgroundColor(android.graphics.Color.BLACK)
+                    FixedSurface.apply(this)
+                }
+            }, modifier = Modifier.then(FixedSurface.square), update = { it.player = player }, onRelease = { it.player = null })
         }
         if (info) {
             var title by rememberSaveable { mutableStateOf(e?.projectName.orEmpty()) }
