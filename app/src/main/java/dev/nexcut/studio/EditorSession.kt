@@ -60,9 +60,10 @@ internal fun EditorScreen(activity: ComponentActivity) {
         LaunchedEffect(updates) { update = updates.check() }
         // A player that failed while drawing can't be used again. A new one takes over at the same position, the way
         // it already does after a rotation, but not endlessly.
-        var replaced by remember { mutableIntStateOf(0) }
+        val source = state.edit?.source
+        var replaced by remember(source) { mutableIntStateOf(0) }
         val finished = state.preview != null
-        val live = remember(replaced, finished) { LivePreview(activity, finished, { playbackError = it }) { (replaced < 3).also { if (it) replaced++ } } }
+        val live = remember(source, replaced, finished) { LivePreview(activity, source, finished, { playbackError = it }) { (replaced < 3).also { if (it) replaced++ } } }
         val player = live.video
         val enabled = !state.busy && state.job == null
         LaunchedEffect(live) {
@@ -356,7 +357,13 @@ internal fun EditorScreen(activity: ComponentActivity) {
         var resumeAt by rememberSaveable { mutableLongStateOf(0L) }
         val clock = remember { mutableLongStateOf(resumeAt) }
         val position: () -> Long = remember { { clock.longValue } }
+        var positionOf by rememberSaveable { mutableStateOf<String?>(null) }
         LaunchedEffect(player) {
+            // Another video starts at its beginning.
+            if (source != null && source != positionOf) {
+                if (positionOf != null) { resumeAt = 0; clock.longValue = 0 }
+                positionOf = source
+            }
             var waiting = if (resumeAt > 0) 50 else 0
             while (isActive) {
                 if (waiting > 0) {

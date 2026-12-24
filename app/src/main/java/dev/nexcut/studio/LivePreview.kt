@@ -16,10 +16,13 @@ import androidx.media3.exoplayer.source.ConcatenatingMediaSource2
 import java.io.File
 
 /**
+ * One preview shows one video file, [source]. Opening another file in the same player keeps the color tags of the
+ * first one: after a BT.601 full range video, normal phone videos (BT.709 limited) looked washed out.
  * [finished] is for watching the exported file: no effects at all, so its colors and shape are the file's own.
  * [broken] is asked to put a new preview in place of this one after a drawing error; false when it won't.
  */
-internal class LivePreview(private val context: Context, private val finished: Boolean, private val report: (String?) -> Unit,
+internal class LivePreview(private val context: Context, private val source: String?,
+                           private val finished: Boolean, private val report: (String?) -> Unit,
                            private val broken: () -> Boolean = { false }) {
     private val mediaAttributes = AudioAttributes.Builder()
         .setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build()
@@ -88,6 +91,8 @@ internal class LivePreview(private val context: Context, private val finished: B
     }
 
     fun bind(edit: Edit?, rendered: File?) {
+        // Meant for the preview that is about to take over from this one.
+        if (edit != null && (edit.source != source || (rendered != null) != finished)) return
         val live = edit?.previewMix(null)
         val next = edit?.previewMix(rendered?.toURI()?.toString())
         applyLook(edit.takeIf { rendered == null })
