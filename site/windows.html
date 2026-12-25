@@ -10,7 +10,7 @@
 <p class="lede">Arrange clips, layer sound, set the color and export an MP4 on your PC. Projects reopen exactly as you left them.</p>
 {{#if windows.available}}<a class="btn" href="{{windows.url}}">Download for Windows</a>{{else}}<span class="btn" aria-disabled="true">Coming soon</span>{{/if}}
 <dl class="facts">
-<dt>Needs</dt><dd>Windows 11 version 26H2, 64-bit</dd>
+<dt>Needs</dt><dd>{{windows.needs}}</dd>
 {{#if windows.version}}<dt>Version</dt><dd>{{windows.version}}</dd>{{/if}}
 {{#if windows.size}}<dt>Size</dt><dd>{{windows.size}}</dd>{{/if}}
 {{#if windows.sha256}}<dt>SHA-256</dt><dd><code>{{windows.sha256}}</code></dd>{{/if}}

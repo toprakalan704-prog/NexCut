@@ -3,11 +3,15 @@
   "repo": "nexcut-releases",
   "android": {
     "asset": "Cutvia-Mobile.apk",
-    "product": "Cutvia Mobile"
+    "aliases": ["Cutvia-Mobile-0.3.0-alpha01.apk", "NexCut-Mobile.apk"],
+    "product": "Cutvia Mobile",
+    "legacyProduct": "NexCut Mobile"
   },
   "windows": {
     "asset": "Cutvia-Studio-Setup.exe",
-    "product": "Cutvia Studio"
+    "aliases": ["NexCut-Studio-Setup.exe"],
+    "product": "Cutvia Studio",
+    "legacyProduct": "NexCut Studio"
   },
   "site": "https://nexcutstudio.vercel.app",
   "contactEmail": "",

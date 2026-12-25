@@ -20,7 +20,22 @@ jobs:
       # Pull requests save the cache too. Otherwise each run downloads every library again and Maven Central answers 429.
       - uses: gradle/actions/setup-gradle@v4
         with: { cache-read-only: false }
-      - run: ./gradlew :core:test :app:testDebugUnitTest :app:assembleDebug
+      - run: ./gradlew :core:test :app:testDebugUnitTest :app:assembleDebug :app:lintDebug
+  website:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node site/scripts/build.mjs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+      - run: |
+          test -f site/dist/index.html
+          grep -q 'href="https://github.com/toprakalan704-prog/nexcut-releases/releases/download/' site/dist/index.html
+          ! grep -q 'Android: coming soon' site/dist/index.html
+          ! grep -q 'Windows: coming soon' site/dist/index.html
   windows:
     runs-on: windows-latest
     timeout-minutes: 40

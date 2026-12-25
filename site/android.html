@@ -9,7 +9,7 @@
 <p class="lede">A full timeline on your phone. Split clips, add a title, set the color, mix in music and save a clean MP4.</p>
 {{#if android.available}}<a class="btn" href="{{android.url}}">Download APK</a>{{else}}<span class="btn" aria-disabled="true">Coming soon</span>{{/if}}
 <dl class="facts">
-<dt>Needs</dt><dd>Android 17</dd>
+<dt>Needs</dt><dd>{{android.needs}}</dd>
 {{#if android.version}}<dt>Version</dt><dd>{{android.version}}</dd>{{/if}}
 {{#if android.size}}<dt>Size</dt><dd>{{android.size}}</dd>{{/if}}
 <dt>Package</dt><dd>dev.nexcut.studio</dd>
@@ -26,7 +26,7 @@
 <li><h3>Download</h3><p>Tap Download APK on your phone, and check the address bar shows this website.</p></li>
 <li><h3>Open the file</h3><p>Tap Open when it finishes, or find <code>{{android.file}}</code> in Downloads.</p></li>
 <li><h3>Allow your browser</h3><p>If Android asks, turn on Allow from this source, then go back.</p></li>
-<li><h3>Install</h3><p>Check that the name is Cutvia. Leave Google Play Protect on. If it warns you, stop and download again from here.</p></li>
+<li><h3>Install</h3><p>Check that the file came from this website. Leave Google Play Protect on. If it warns you, stop and download again from here.</p></li>
 </ol>
 </div>
 </section>

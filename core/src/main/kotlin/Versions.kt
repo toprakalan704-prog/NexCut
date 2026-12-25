@@ -33,8 +33,12 @@ object Versions {
      * Falls back to the tag when the notes don't mention the product.
      */
     fun forProduct(product: String, tag: String, notes: String): String? {
-        val inNotes = Regex("""${Regex.escape(product)}\s*:?\s*v?(\d+\.\d+\.\d+(?:-[A-Za-z]+\.?\d*)?)""")
+        val inNotes = Regex("""${Regex.escape(product)}[\s\S]{0,80}?v?(\d+\.\d+\.\d+(?:-[A-Za-z]+\.?\d*)?)""")
             .find(notes)?.groupValues?.get(1)
-        return inNotes ?: parse(tag)?.let { tag.trim().removePrefix("v") }
+        if (inNotes != null) return inNotes
+        val trimmed = tag.trim().removePrefix("v")
+        // Date tags such as test-2026-12-16 are not app versions.
+        if (trimmed.firstOrNull()?.isDigit() != true) return null
+        return parse(trimmed)?.let { trimmed }
     }
 }
