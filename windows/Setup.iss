@@ -15,7 +15,7 @@ ArchitecturesInstallIn64BitMode=x64os
 ; Windows 11 version 26H2
 MinVersion=10.0.26300
 OutputDir={#Destination}
-OutputBaseFilename=Cutvia-Setup-{#ReleaseTag}-x64
+OutputBaseFilename=Cutvia-Studio-Setup
 Compression=lzma2/fast
 SolidCompression=yes
 WizardStyle=modern

@@ -9,21 +9,26 @@ and send a strict Content-Security-Policy. No page runs scripts. No analytics, c
 `site/release.config.json` holds the GitHub owner, the releases repo, the two asset file names,
 the site URL, the contact email and the policies' "last updated" date.
 
-Download buttons link to
-`https://github.com/<owner>/<repo>/releases/latest/download/<asset>`. Upload the release files
-under exactly those names (`Cutvia-Mobile.apk`, `Cutvia-Studio-Setup.exe`). The Inno Setup output
-is named `NexCut-Setup-<tag>-x64.exe`, so rename it when you upload it.
+Download buttons link to the matching file on
+`https://github.com/<owner>/<repo>/releases`. Upload the release files under the official names
+(`Cutvia-Mobile.apk`, `Cutvia-Studio-Setup.exe`). Older public test files named
+`NexCut-Mobile.apk` and `NexCut-Studio-Setup.exe` are accepted until those official names exist.
+The Inno Setup output is named `Cutvia-Studio-Setup.exe`.
+Keep every download on `nexcut-releases`. Do not point the site at `NexCut` releases.
 
 ## Release details
 
-At build time the script reads `GET /repos/<owner>/<repo>/releases/latest`:
+At build time the script reads `GET /repos/<owner>/<repo>/releases` and uses prereleases when
+that is what GitHub currently publishes:
+
 - version per app: `Cutvia Mobile 1.2.3` / `Cutvia Studio 1.2.3` in the release notes (the same
   convention the Android update check uses), otherwise the tag;
 - size and SHA-256 from each asset (GitHub's `digest` field);
 - release notes (safe Markdown subset; HTML is escaped).
 
 The result is saved to `site/release.fallback.json`. If the API fails, the build uses that file and the
-page says the details may be out of date. With no release, the buttons show "coming soon".
+page says the details may be out of date. A platform with no matching public file still shows
+"coming soon".
 
 **The site only learns about a new release when it is rebuilt.** After publishing a release, redeploy
 (Vercel → Deployments → Redeploy) or create a Vercel Deploy Hook and call it from the releases repo.

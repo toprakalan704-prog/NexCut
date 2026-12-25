@@ -3,7 +3,8 @@
 param([string]$Apk="$PSScriptRoot/app/build/outputs/apk/release/app-release-unsigned.apk")
 $ErrorActionPreference='Stop'
 $inputApk=(Resolve-Path -LiteralPath $Apk).Path
-$tools=Join-Path $env:ANDROID_HOME 'build-tools/35.0.0'
+$tools=(Get-ChildItem -LiteralPath (Join-Path $env:ANDROID_HOME 'build-tools') -Directory | Sort-Object Name -Descending | Select-Object -First 1).FullName
+if(!$tools){throw 'Install Android SDK Build-Tools or set ANDROID_HOME.'}
 $keytool=Join-Path $env:JAVA_HOME 'bin/keytool.exe'
 $check=Join-Path $PSScriptRoot 'Check-AndroidRelease.ps1'
 $null=& $check -Apk $inputApk -InspectUnsigned

@@ -29,5 +29,14 @@ class VersionsTest {
         assertEquals("0.2.0-alpha02", Versions.forProduct("Cutvia Mobile", "v0.5.1", notes))
         assertEquals("0.5.1", Versions.forProduct("Cutvia Studio", "v0.5.1", notes))
         assertEquals("0.3.0", Versions.forProduct("Cutvia Mobile", "v0.3.0", "No product lines"))
+        assertEquals(
+            "0.2.0-alpha03",
+            Versions.forProduct(
+                "NexCut Mobile",
+                "test-2026-12-16",
+                "| `NexCut-Mobile.apk` | NexCut Mobile, Android 8+ | 0.2.0-alpha03-rev4 (versionCode 11) |",
+            ),
+        )
+        assertEquals(null, Versions.forProduct("Cutvia Mobile", "test-2026-12-16", "No product lines"))
     }
 }

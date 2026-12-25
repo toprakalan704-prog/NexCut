@@ -75,7 +75,7 @@
 <div class="head"><h2>Download</h2>{{#if release.status}}<p class="lede" role="status">{{release.status}}</p>{{/if}}</div>
 <div class="get">
 <div>
-<h3>Cutvia Mobile</h3><p class="quiet">Android 17 only</p>
+<h3>Cutvia Mobile</h3><p class="quiet">{{android.needs}}</p>
 {{#if android.available}}<a class="btn" href="{{android.url}}">Download for Android</a>{{else}}<span class="btn" aria-disabled="true">Android: coming soon</span>{{/if}}
 <dl class="facts">
 {{#if android.version}}<dt>Version</dt><dd>{{android.version}}</dd>{{/if}}
@@ -84,7 +84,7 @@
 </dl>
 </div>
 <div>
-<h3>Cutvia Studio</h3><p class="quiet">Windows 11 version 26H2 only, 64-bit</p>
+<h3>Cutvia Studio</h3><p class="quiet">{{windows.needs}}</p>
 {{#if windows.available}}<a class="btn" href="{{windows.url}}">Download for Windows</a>{{else}}<span class="btn" aria-disabled="true">Windows: coming soon</span>{{/if}}
 <dl class="facts">
 {{#if windows.version}}<dt>Version</dt><dd>{{windows.version}}</dd>{{/if}}

@@ -22,7 +22,7 @@ The session is kept in app-private storage on Android and DPAPI-encrypted on Win
 
 | When | Request | Sent |
 |---|---|---|
-| At most once a day, if the update check is on (off by default) | `GET api.github.com/repos/<releases repo>/releases/latest` | IP address and `User-Agent: Cutvia-update-check` |
+| At most once a day, if the update check is on (off by default) | `GET api.github.com/repos/<releases repo>/releases` | IP address and `User-Agent: Cutvia-update-check` |
 
 `INTERNET` is the only network permission; `verify.ps1` fails the build if another appears.
 

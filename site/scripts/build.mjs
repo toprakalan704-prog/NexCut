@@ -25,10 +25,48 @@ const ASSETS = [".css", ".svg", ".png", ".jpg", ".webp", ".ico", ".js", ".woff2"
 
 const escape = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
-function productVersion(product, tag, notes) {
+function productVersion(product, tag, notes, legacyProduct) {
   // Same convention as the Android update check: "Cutvia Mobile 0.3.0" in the notes.
-  const match = new RegExp(product.replace(/ /g, "\\s+") + "\\s+v?(\\d[\\w.\\-]*)", "i").exec(notes || "");
-  return match ? match[1] : String(tag || "").replace(/^v/, "");
+  const names = [product, legacyProduct].filter(Boolean);
+  for (const name of names) {
+    const labeled = new RegExp(name.replace(/ /g, "\\s+") + "[\\s\\S]{0,80}?v?(\\d+\\.\\d+\\.\\d+[\\w.\\-]*)", "i").exec(notes || "");
+    if (labeled) return labeled[1];
+    const simple = new RegExp(name.replace(/ /g, "\\s+") + "\\s+v?(\\d[\\w.\\-]*)", "i").exec(notes || "");
+    if (simple) return simple[1];
+  }
+  return String(tag || "").replace(/^v/, "");
+}
+
+function githubHeaders() {
+  const headers = { Accept: "application/vnd.github+json", "User-Agent": "nexcut-site-build" };
+  if (process.env.GITHUB_TOKEN) headers.Authorization = `Bearer ${process.env.GITHUB_TOKEN}`;
+  return headers;
+}
+
+function assetNames(key) {
+  return [config[key].asset, ...(config[key].aliases || [])].filter(Boolean);
+}
+
+function readAsset(asset) {
+  const sha = /^sha256:([0-9a-f]{64})$/i.exec(asset.digest || "");
+  return {
+    name: asset.name,
+    size: asset.size,
+    sha256: sha ? sha[1].toLowerCase() : null,
+    url: asset.browser_download_url,
+  };
+}
+
+/** Prefer the official Cutvia file name on any release, then older published aliases. */
+function pickAsset(releases, key) {
+  for (const name of assetNames(key)) {
+    for (const release of releases) {
+      const asset = (release.assets || []).find((item) => item.name === name);
+      const expected = `https://github.com/${config.owner}/${config.repo}/releases/download/`;
+      if (asset?.browser_download_url?.startsWith(expected)) return { release, asset: readAsset(asset) };
+    }
+  }
+  return null;
 }
 
 function mib(bytes) {
@@ -58,28 +96,28 @@ function notesHtml(md) {
 }
 
 async function fetchRelease() {
-  const url = `https://api.github.com/repos/${config.owner}/${config.repo}/releases/latest`;
-  const headers = { Accept: "application/vnd.github+json", "User-Agent": "nexcut-site-build" };
-  if (process.env.GITHUB_TOKEN) headers.Authorization = `Bearer ${process.env.GITHUB_TOKEN}`;
-  const response = await fetch(url, { headers, signal: AbortSignal.timeout(10000) });
+  // /releases/latest ignores prereleases, and the public test builds are prereleases.
+  const url = `https://api.github.com/repos/${config.owner}/${config.repo}/releases?per_page=30`;
+  const response = await fetch(url, { headers: githubHeaders(), signal: AbortSignal.timeout(10000) });
   if (response.status === 404) return { state: "none", checked: new Date().toISOString() };
   if (!response.ok) throw new Error(`GitHub API ${response.status}`);
-  const body = await response.json();
-  const asset = (name) => {
-    const a = (body.assets || []).find((x) => x.name === name);
-    if (!a) return null;
-    const sha = /^sha256:([0-9a-f]{64})$/i.exec(a.digest || "");
-    return { size: a.size, sha256: sha ? sha[1].toLowerCase() : null };
-  };
+  const releases = (await response.json()).filter((release) => !release.draft);
+  const android = pickAsset(releases, "android");
+  const windows = pickAsset(releases, "windows");
+  if (!android && !windows) return { state: "none", checked: new Date().toISOString() };
+  const primary = android?.release || windows.release;
   return {
     state: "ok",
     checked: new Date().toISOString(),
-    tag: body.tag_name,
-    published: body.published_at,
-    page: body.html_url,
-    notes: String(body.body || "").slice(0, 20000),
-    android: asset(config.android.asset),
-    windows: asset(config.windows.asset),
+    tag: primary.tag_name,
+    published: primary.published_at,
+    page: primary.html_url,
+    notes: String(primary.body || "").slice(0, 20000),
+    prerelease: Boolean(android?.release.prerelease || windows?.release.prerelease),
+    android: android?.asset || null,
+    windows: windows?.asset || null,
+    androidRelease: android ? { tag: android.release.tag_name, notes: String(android.release.body || ""), prerelease: Boolean(android.release.prerelease) } : null,
+    windowsRelease: windows ? { tag: windows.release.tag_name, notes: String(windows.release.body || ""), prerelease: Boolean(windows.release.prerelease) } : null,
   };
 }
 
@@ -111,20 +149,26 @@ function releaseVars(release) {
     "release.has-notes": release.state === "ok" && Boolean(release.notes),
     "release.status": "",
   };
-  if (release.state === "none") vars["release.status"] = "Neither app is released yet. The downloads appear here when testing is finished.";
+  if (release.state === "none") vars["release.status"] = "No public build is on GitHub Releases yet.";
+  else if (release.state === "ok" && release.prerelease) vars["release.status"] = "These are public test builds. Check the SHA-256 before you install.";
   else if (release.stale && release.state === "ok") vars["release.status"] = "Release details couldn’t be refreshed when this page was built and may be out of date.";
   else if (release.state === "unknown") vars["release.status"] = "Release details are unavailable right now.";
 
   for (const key of ["android", "windows"]) {
     const asset = release[key];
+    const meta = release[`${key}Release`] || {};
     const known = release.state === "ok";
-    vars[`${key}.url`] = `${base}/releases/latest/download/${config[key].asset}`;
-    vars[`${key}.file`] = config[key].asset;
-    // No button without a release we know about: a dead link is worse than "coming soon".
-    vars[`${key}.available`] = known && Boolean(asset);
-    vars[`${key}.version`] = known ? productVersion(config[key].product, release.tag, release.notes) : "";
+    vars[`${key}.url`] = asset?.url || "";
+    vars[`${key}.file`] = asset?.name || config[key].asset;
+    // No button without a published file on the public releases repo.
+    vars[`${key}.available`] = known && Boolean(asset?.url);
+    vars[`${key}.version`] = known && asset ? productVersion(config[key].product, meta.tag || release.tag, meta.notes || release.notes, config[key].legacyProduct) : "";
     vars[`${key}.size`] = asset ? mib(asset.size) : "";
     vars[`${key}.sha256`] = asset?.sha256 || "";
+    const official = !asset || asset.name === config[key].asset;
+    vars[`${key}.needs`] = official
+      ? (key === "android" ? "Android 17" : "Windows 11 version 26H2, 64-bit")
+      : (key === "android" ? "Android 8 or newer · current public test APK" : "Windows 11 x64 · current public test installer");
   }
   return vars;
 }
