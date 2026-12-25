@@ -165,10 +165,7 @@ function releaseVars(release) {
     vars[`${key}.version`] = known && asset ? productVersion(config[key].product, meta.tag || release.tag, meta.notes || release.notes, config[key].legacyProduct) : "";
     vars[`${key}.size`] = asset ? mib(asset.size) : "";
     vars[`${key}.sha256`] = asset?.sha256 || "";
-    const official = !asset || asset.name === config[key].asset;
-    vars[`${key}.needs`] = official
-      ? (key === "android" ? "Android 17" : "Windows 11 version 26H2, 64-bit")
-      : (key === "android" ? "Android 8 or newer · current public test APK" : "Windows 11 x64 · current public test installer");
+    vars[`${key}.needs`] = key === "android" ? "Android 17" : "Windows 11 version 26H2, 64-bit";
   }
   return vars;
 }

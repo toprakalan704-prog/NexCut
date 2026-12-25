@@ -11,8 +11,8 @@ the site URL, the contact email and the policies' "last updated" date.
 
 Download buttons link to the matching file on
 `https://github.com/<owner>/<repo>/releases`. Upload the release files under the official names
-(`Cutvia-Mobile.apk`, `Cutvia-Studio-Setup.exe`). Older public test files named
-`NexCut-Mobile.apk` and `NexCut-Studio-Setup.exe` are accepted until those official names exist.
+(`Cutvia-Mobile.apk`, `Cutvia-Studio-Setup.exe`). Old `NexCut-*` test files are
+never offered: a platform without a Cutvia file shows "coming soon".
 The Inno Setup output is named `Cutvia-Studio-Setup.exe`.
 Keep every download on `nexcut-releases`. Do not point the site at `NexCut` releases.
 

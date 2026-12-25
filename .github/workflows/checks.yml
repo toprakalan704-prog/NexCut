@@ -33,9 +33,7 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
       - run: |
           test -f site/dist/index.html
-          grep -q 'href="https://github.com/toprakalan704-prog/nexcut-releases/releases/download/' site/dist/index.html
-          ! grep -q 'Android: coming soon' site/dist/index.html
-          ! grep -q 'Windows: coming soon' site/dist/index.html
+          ! grep -rq 'download/[^"]*/NexCut-' site/dist  # old builds must never be offered
   windows:
     runs-on: windows-latest
     timeout-minutes: 40

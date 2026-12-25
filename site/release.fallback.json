@@ -1,31 +1,4 @@
 {
-  "state": "ok",
-  "checked": "2026-12-25T14:45:23.652Z",
-  "tag": "test-2026-12-16",
-  "published": "2026-12-16T19:20:41Z",
-  "page": "https://github.com/toprakalan704-prog/nexcut-releases/releases/tag/test-2026-12-16",
-  "notes": "Test builds for early testing. Not a stable release.\n\n| File | Product | Version | SHA-256 |\n|---|---|---|---|\n| `NexCut-Mobile.apk` | NexCut Mobile, Android 8+ | 0.2.0-alpha03-rev4 (versionCode 11) | `af9d79038e7a3c2964feec0ff43ee2e62233537f41bd966beac9c72fe9707a4b` |\n| `NexCut-Studio-Setup.exe` | NexCut Studio, Windows 11 x64 | 0.5.0-dev | `054ae933981e35327438295a49fd4029fc477db1eaffce8978fa825133bbe520` |\n\n**What's new in NexCut Mobile:**\n- adaptive layouts for phones held sideways and landscape tablets;\n- trim handles on the timeline, split and delete clip;\n- a Home screen listing local projects;\n- reorganised Settings with storage figures and open-source licences.\n\n**What's new in NexCut Studio:**\n- a redesigned workspace with menus, resizable panels and a multi-lane timeline;\n- the new N mark icon.\n\n**Before you install:**\n- The APK is signed with a debug key. Android asks you to allow installs from your browser or file manager. It installs over earlier NexCut test builds, but not over a build signed with the release key.\n- The Windows installer is not code-signed. SmartScreen will warn you: choose *More info*, then *Run anyway*.\n- Neither build has been tested on a physical phone or tablet, or on a second PC. Please report problems.\n\nEditing and export work offline. No account is needed, there are no ads, no watermark and no tracking, and your videos never leave your device.\n",
-  "prerelease": true,
-  "android": {
-    "name": "NexCut-Mobile.apk",
-    "size": 19597774,
-    "sha256": "af9d79038e7a3c2964feec0ff43ee2e62233537f41bd966beac9c72fe9707a4b",
-    "url": "https://github.com/toprakalan704-prog/nexcut-releases/releases/download/test-2026-12-16/NexCut-Mobile.apk"
-  },
-  "windows": {
-    "name": "NexCut-Studio-Setup.exe",
-    "size": 132218830,
-    "sha256": "054ae933981e35327438295a49fd4029fc477db1eaffce8978fa825133bbe520",
-    "url": "https://github.com/toprakalan704-prog/nexcut-releases/releases/download/test-2026-12-16/NexCut-Studio-Setup.exe"
-  },
-  "androidRelease": {
-    "tag": "test-2026-12-16",
-    "notes": "Test builds for early testing. Not a stable release.\n\n| File | Product | Version | SHA-256 |\n|---|---|---|---|\n| `NexCut-Mobile.apk` | NexCut Mobile, Android 8+ | 0.2.0-alpha03-rev4 (versionCode 11) | `af9d79038e7a3c2964feec0ff43ee2e62233537f41bd966beac9c72fe9707a4b` |\n| `NexCut-Studio-Setup.exe` | NexCut Studio, Windows 11 x64 | 0.5.0-dev | `054ae933981e35327438295a49fd4029fc477db1eaffce8978fa825133bbe520` |\n\n**What's new in NexCut Mobile:**\n- adaptive layouts for phones held sideways and landscape tablets;\n- trim handles on the timeline, split and delete clip;\n- a Home screen listing local projects;\n- reorganised Settings with storage figures and open-source licences.\n\n**What's new in NexCut Studio:**\n- a redesigned workspace with menus, resizable panels and a multi-lane timeline;\n- the new N mark icon.\n\n**Before you install:**\n- The APK is signed with a debug key. Android asks you to allow installs from your browser or file manager. It installs over earlier NexCut test builds, but not over a build signed with the release key.\n- The Windows installer is not code-signed. SmartScreen will warn you: choose *More info*, then *Run anyway*.\n- Neither build has been tested on a physical phone or tablet, or on a second PC. Please report problems.\n\nEditing and export work offline. No account is needed, there are no ads, no watermark and no tracking, and your videos never leave your device.\n",
-    "prerelease": true
-  },
-  "windowsRelease": {
-    "tag": "test-2026-12-16",
-    "notes": "Test builds for early testing. Not a stable release.\n\n| File | Product | Version | SHA-256 |\n|---|---|---|---|\n| `NexCut-Mobile.apk` | NexCut Mobile, Android 8+ | 0.2.0-alpha03-rev4 (versionCode 11) | `af9d79038e7a3c2964feec0ff43ee2e62233537f41bd966beac9c72fe9707a4b` |\n| `NexCut-Studio-Setup.exe` | NexCut Studio, Windows 11 x64 | 0.5.0-dev | `054ae933981e35327438295a49fd4029fc477db1eaffce8978fa825133bbe520` |\n\n**What's new in NexCut Mobile:**\n- adaptive layouts for phones held sideways and landscape tablets;\n- trim handles on the timeline, split and delete clip;\n- a Home screen listing local projects;\n- reorganised Settings with storage figures and open-source licences.\n\n**What's new in NexCut Studio:**\n- a redesigned workspace with menus, resizable panels and a multi-lane timeline;\n- the new N mark icon.\n\n**Before you install:**\n- The APK is signed with a debug key. Android asks you to allow installs from your browser or file manager. It installs over earlier NexCut test builds, but not over a build signed with the release key.\n- The Windows installer is not code-signed. SmartScreen will warn you: choose *More info*, then *Run anyway*.\n- Neither build has been tested on a physical phone or tablet, or on a second PC. Please report problems.\n\nEditing and export work offline. No account is needed, there are no ads, no watermark and no tracking, and your videos never leave your device.\n",
-    "prerelease": true
-  }
+  "state": "none",
+  "checked": "2026-12-25T15:45:00.000Z"
 }
