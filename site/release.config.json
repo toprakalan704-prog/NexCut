@@ -3,7 +3,7 @@
   "repo": "nexcut-releases",
   "android": {
     "asset": "Cutvia-Mobile.apk",
-    "aliases": ["Cutvia-Mobile-0.3.0-alpha01.apk"],
+    "aliases": ["Cutvia-Mobile-0.3.0-alpha01.apk", "Cutvia-Mobile-0.3.0-alpha01.1.apk"],
     "product": "Cutvia Mobile",
     "legacyProduct": "NexCut Mobile"
   },

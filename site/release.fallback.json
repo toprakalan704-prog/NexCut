@@ -1,4 +1,22 @@
 {
-  "state": "none",
-  "checked": "2026-12-25T15:45:00.000Z"
+  "state": "ok",
+  "checked": "2026-12-25T15:55:48.974Z",
+  "tag": "mobile-test-0.3.0-alpha01",
+  "published": "2026-12-25T15:55:20Z",
+  "page": "https://github.com/toprakalan704-prog/nexcut-releases/releases/tag/mobile-test-0.3.0-alpha01",
+  "notes": "Cutvia Mobile 0.3.0-alpha01, Android test build. Needs Android 17.",
+  "prerelease": true,
+  "android": {
+    "name": "Cutvia-Mobile-0.3.0-alpha01.1.apk",
+    "size": 39201152,
+    "sha256": "abf8e81099dab975da57f1e3601f3b8661a509006053e6a1739b887a1fbe53d9",
+    "url": "https://github.com/toprakalan704-prog/nexcut-releases/releases/download/mobile-test-0.3.0-alpha01/Cutvia-Mobile-0.3.0-alpha01.1.apk"
+  },
+  "windows": null,
+  "androidRelease": {
+    "tag": "mobile-test-0.3.0-alpha01",
+    "notes": "Cutvia Mobile 0.3.0-alpha01, Android test build. Needs Android 17.",
+    "prerelease": true
+  },
+  "windowsRelease": null
 }
