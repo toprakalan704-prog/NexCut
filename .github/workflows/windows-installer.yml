@@ -32,6 +32,7 @@ jobs:
         with:
           global-json-file: windows/global.json
       - name: Pin .NET SDK 10.0.405
+        working-directory: windows
         run: |
           $sdk = (dotnet --version).Trim()
           if ($sdk -ne '10.0.405') { throw "Expected .NET SDK 10.0.405, found $sdk" }
