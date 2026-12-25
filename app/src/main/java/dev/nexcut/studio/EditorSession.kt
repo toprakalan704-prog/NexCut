@@ -18,7 +18,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.ViewModelProvider
 import androidx.media3.ui.PlayerView
-import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.common.Player
 import dev.nexcut.studio.account.*
 import dev.nexcut.studio.editor.*
@@ -53,11 +52,18 @@ internal fun EditorScreen(activity: ComponentActivity) {
         var confirmReplace by rememberSaveable { mutableStateOf(false) }
         var playbackError by remember { mutableStateOf<String?>(null) }
         var showSettings by rememberSaveable { mutableStateOf(false) }
-        val account = remember { Account() }
+        val cloud by Cloud.state.collectAsState()
+        val signedInAgain by Cloud.returned.collectAsState()
+        LaunchedEffect(signedInAgain) { if (signedInAgain) { showSettings = true; Cloud.returned.value = false } }
         val updates = remember(activity) { UpdateCheck(activity) }
         var update by remember { mutableStateOf<Update?>(null) }
         LaunchedEffect(updates) { update = updates.check() }
-        val live = remember { LivePreview(activity) { playbackError = it } }
+        // A player that failed while drawing can't be used again. A new one takes over at the same position, the way
+        // it already does after a rotation, but not endlessly.
+        val source = state.edit?.source
+        var replaced by remember(source) { mutableIntStateOf(0) }
+        val finished = state.preview != null
+        val live = remember(source, replaced, finished) { LivePreview(activity, source, finished, { playbackError = it }) { (replaced < 3).also { if (it) replaced++ } } }
         val player = live.video
         val enabled = !state.busy && state.job == null
         LaunchedEffect(live) {
@@ -70,7 +76,8 @@ internal fun EditorScreen(activity: ComponentActivity) {
         var selected by rememberSaveable { mutableStateOf<Glyph?>(null) }
         var info by rememberSaveable { mutableStateOf(false) }
         var exporting by rememberSaveable { mutableStateOf(false) }
-        var fill by rememberSaveable { mutableStateOf(false) }
+        var aspect by rememberSaveable { mutableFloatStateOf(16f / 9) }
+        var relinking by rememberSaveable { mutableStateOf<String?>(null) }
         var speed by rememberSaveable { mutableFloatStateOf(1f) }
         var hidden by remember(projectId) { mutableStateOf(emptySet<Glyph>()) }
         val history = state.history
@@ -148,11 +155,11 @@ internal fun EditorScreen(activity: ComponentActivity) {
             catch (_: Exception) { state.message = "Autosave failed. Check storage and save again." }
         }
 
-        LaunchedEffect(state.preview, state.edit, hidden) {
+        LaunchedEffect(live, state.preview, state.edit, hidden) {
             live.bind(state.edit?.forMonitor(hidden), state.preview)
         }
 
-        DisposableEffect(Unit) {
+        DisposableEffect(live) {
             val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
                 if (event == androidx.lifecycle.Lifecycle.Event.ON_STOP) live.pause()
             }
@@ -196,6 +203,34 @@ internal fun EditorScreen(activity: ComponentActivity) {
         }
         val video = rememberLauncherForActivityResult(OpenDocument()) { pick(it,true) }
         val music = rememberLauncherForActivityResult(OpenDocument()) { pick(it,false) }
+        // Points a project at its video again after the file moved or the project came back from a backup.
+        val relink = rememberLauncherForActivityResult(OpenDocument()) { uri ->
+            val id = relinking
+            relinking = null
+            if (uri == null || id == null) return@rememberLauncherForActivityResult
+            state.busy = true
+            scope.launch {
+                try {
+                    val saved = withContext(Dispatchers.IO) {
+                        val (length, persisted) = inspect(uri, true)
+                        val old = projects.all().firstOrNull { it.id == id && it.edit != null }?.edit
+                        val next = if (persisted) old?.relink(uri.toString(), length) else null
+                        next?.also { projects.save(id, it) }
+                    }
+                    if (saved == null) state.message = "Cannot use that video. Pick one from your files that is at least as long as this project's clips."
+                    else {
+                        homeList = withContext(Dispatchers.IO) { projects.all() }
+                        if (id == projectId) {
+                            state.clearPreview(); resetHistory(); state.transientUri = false
+                            state.edit = saved; session = null
+                        }
+                        state.message = "Video linked again"
+                    }
+                } catch (cancelled: CancellationException) { throw cancelled }
+                catch (_: Exception) { state.message = "Cannot open that video. Check access and try again." }
+                finally { state.busy = false }
+            }
+        }
         val export = rememberLauncherForActivityResult(CreateDocument("video/mp4")) { uri ->
             if (uri == null) return@rememberLauncherForActivityResult
             if (state.edit?.permitsOutput(uri.toString()) != true) {
@@ -322,7 +357,13 @@ internal fun EditorScreen(activity: ComponentActivity) {
         var resumeAt by rememberSaveable { mutableLongStateOf(0L) }
         val clock = remember { mutableLongStateOf(resumeAt) }
         val position: () -> Long = remember { { clock.longValue } }
+        var positionOf by rememberSaveable { mutableStateOf<String?>(null) }
         LaunchedEffect(player) {
+            // Another video starts at its beginning.
+            if (source != null && source != positionOf) {
+                if (positionOf != null) { resumeAt = 0; clock.longValue = 0 }
+                positionOf = source
+            }
             var waiting = if (resumeAt > 0) 50 else 0
             while (isActive) {
                 if (waiting > 0) {
@@ -332,6 +373,7 @@ internal fun EditorScreen(activity: ComponentActivity) {
                     continue
                 }
                 playing = player.isPlaying
+                live.aspect?.let { aspect = it }
                 clock.longValue = player.currentPosition.coerceAtLeast(0)
                 resumeAt = clock.longValue
                 delay(if (playing) 40 else 120)
@@ -371,6 +413,7 @@ internal fun EditorScreen(activity: ComponentActivity) {
         }
         val showHome = e == null || home
         LaunchedEffect(showHome) { if (showHome && homeList == null) libraryAction(dialog = false) {} }
+        LaunchedEffect(cloud.restored) { if (cloud.restored > 0) libraryAction(dialog = false) {} }
         BackHandler(home && e != null) { home = false }
         fun showTool(tool: Glyph) {
             if (!enabled || e == null) return
@@ -399,6 +442,22 @@ internal fun EditorScreen(activity: ComponentActivity) {
                     }
                 }
             },
+            copy = {
+                val now = state.edit
+                if (enabled && now != null && state.preview == null) now.duplicateClip(now.clipAt(clock.longValue))?.let { change(it) }
+            },
+            move = { step ->
+                val now = state.edit
+                if (enabled && now != null && state.preview == null) {
+                    val index = now.clipAt(clock.longValue)
+                    now.moveClip(index, step)?.let { next ->
+                        // Keep the playhead on the clip that moved, at the same frame.
+                        val at = next.clipStart(index + step) + clock.longValue - now.clipStart(index)
+                        change(next)
+                        live.seekTo(at); clock.longValue = at
+                    }
+                }
+            },
             trim = { index, from, to ->
                 val now = state.edit
                 if (enabled && now != null && state.preview == null) now.trimClip(index, from, to)?.let { change(it) }
@@ -413,7 +472,7 @@ internal fun EditorScreen(activity: ComponentActivity) {
             scrubStart = { live.beginScrub() },
             scrub = { live.scrubTo(it); clock.longValue = it },
             scrubEnd = { live.endScrub(it); clock.longValue = it },
-            speed = { showTool(Glyph.Speed) }, fit = { fill = !fill },
+            speed = { showTool(Glyph.Speed) }, fit = { state.edit?.let { if (enabled && state.preview == null) change(it.copy(fillCanvas = !it.fillCanvas)) } },
             layer = { icon ->
                 if (enabled) {
                     if (state.preview != null) state.clearPreview()
@@ -423,7 +482,7 @@ internal fun EditorScreen(activity: ComponentActivity) {
             tool = ::showTool,
             settings = { live.pause(); selected = null; showSettings = true }
         )
-        val projectName = e?.projectName?.ifBlank { "Untitled project" } ?: "NexCut Mobile"
+        val projectName = e?.projectName?.ifBlank { "Untitled project" } ?: "Cutvia Mobile"
         var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
         LaunchedEffect(savedAt) {
             while (isActive) { now = System.currentTimeMillis(); delay(60000) }
@@ -498,28 +557,34 @@ internal fun EditorScreen(activity: ComponentActivity) {
                     libraryAction(dialog = false) { projects.save(UUID.randomUUID().toString(), edit) } } },
                 delete = { id -> deleting = id },
                 settings = { showSettings = true },
+                relink = { id -> if (enabled) { relinking = id; relink.launch(arrayOf("video/*")) } },
             ), updateBanner)
-        else EditorScreen(e, projectName, saveLabel, canUndo, enabled, playing, speed, fill, position,
+        else EditorScreen(e, projectName, saveLabel, canUndo, enabled, playing, speed, position,
             hidden, frames, wave, actions, state.preview != null, notice, selected ?: Glyph.Edit,
-            canRedo = canRedo, exportLabel = if (size >= 2160) "4K" else "${size}p",
+            canRedo = canRedo, exportLabel = ExportPlan.sizeLabel(size), videoAspect = aspect,
             panel = if (tool != null && e != null) {{
                 QuickControls(tool, e, { change(it) }, { music.launch(arrayOf("audio/*")) },
-                    speed, { speed = it }, fill, actions.fit, trimClip) { selected = null }
+                    speed, { speed = it }, trimClip) { selected = null }
             }} else null,
             banner = updateBanner) {
-            AndroidView(factory = { PlayerView(it).apply { useController = false } },
-                modifier = Modifier.fillMaxSize(), update = { view ->
-                    view.player = player
-                    view.resizeMode = if (fill) AspectRatioFrameLayout.RESIZE_MODE_ZOOM
-                        else AspectRatioFrameLayout.RESIZE_MODE_FIT
-                }, onRelease = { it.player = null })
+            // The finished file needs a view of its own: without effects the decoder draws at the video's size.
+            key(finished) {
+                AndroidView(factory = {
+                    PlayerView(it).apply {
+                        useController = false
+                        setShutterBackgroundColor(android.graphics.Color.BLACK)
+                        if (!finished) FixedSurface.apply(this)
+                    }
+                }, modifier = if (finished) Modifier.fillMaxSize() else FixedSurface.picture(aspect, fill = e?.canvas?.ratio != null && e.fillCanvas),
+                    update = { it.player = player }, onRelease = { it.player = null })
+            }
         }
         if (info) {
             var title by rememberSaveable { mutableStateOf(e?.projectName.orEmpty()) }
             AlertDialog(onDismissRequest = { info = false }, title = { Text("Project info") },
                 text = {
                     Column(Modifier.verticalScroll(rememberScrollState())) {
-                        Text("NexCut Mobile ${BuildConfig.VERSION_NAME}")
+                        Text("Cutvia Mobile ${BuildConfig.VERSION_NAME}")
                         if (e != null) OutlinedTextField(title, { if (it.length <= 80) title = it },
                             singleLine = true, label = { Text("Project name") })
                         TextButton({ info = false; showProjects() }) { Text("Projects & recovery") }
@@ -546,7 +611,7 @@ internal fun EditorScreen(activity: ComponentActivity) {
                 }, dismissButton = { TextButton({ info = false }) { Text("Cancel") } })
         }
         if (showSettings) {
-            SettingsSheet(activity, account, updates, onDismiss = { showSettings = false },
+            SettingsSheet(activity, updates, onDismiss = { showSettings = false },
                 onProjects = ::showProjects,
                 clearTemporary = { if (exporting) null else state.clearTemporary() },
                 onSample = if (DevTools.available) {{
@@ -563,10 +628,11 @@ internal fun EditorScreen(activity: ComponentActivity) {
                 }} else null)
         }
         // first = probe finished, second = what it found (null if the clip could not be read)
-        val probed by produceState<Pair<Boolean, SourceProbe?>>(false to null, exporting, e?.source) {
+        val probed by produceState<Pair<Boolean, SourceProbe?>>(false to null, e?.source, e?.canvas) {
             value = false to null
             val target = e
-            if (exporting && target != null) value = true to withContext(Dispatchers.IO) {
+            // Checked as soon as a clip is open, so the size next to Export is the one that will be used.
+            if (target != null) value = true to withContext(Dispatchers.IO) {
                 runCatching { VideoMode.probe(activity.applicationContext, target) }.getOrNull()
             }
         }
@@ -584,7 +650,8 @@ internal fun EditorScreen(activity: ComponentActivity) {
                 Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)
                     .padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("Export", style = MaterialTheme.typography.titleLarge)
-                    if (notice != null || state.job != null) Text(state.message)
+                    // The part below already says that the preview is ready, so only other news is repeated here.
+                    if (state.job != null || notice != null && !state.message.startsWith("Preview ready")) Text(state.message)
                     if (state.busy) LinearProgressIndicator() else {
                         if(state.job!=null) {
                             val pct = state.progress
@@ -598,7 +665,7 @@ internal fun EditorScreen(activity: ComponentActivity) {
                         } else if(state.preview==null) {
                             val c = choices
                             if (c == null && probed.first) {
-                                Text("NexCut could not read this clip's video details. Try another clip.", color = Muted)
+                                Text("Cutvia could not read this clip's video details. Try another clip.", color = Muted)
                             } else if (c == null) {
                                 LinearProgressIndicator(Modifier.fillMaxWidth())
                                 Text("Checking your clip and this phone's encoders…", color = Muted)
@@ -607,10 +674,10 @@ internal fun EditorScreen(activity: ComponentActivity) {
                                 live.pause(); state.prepare(e, settings)
                             }
                         } else {
-                            Text("Preview ready. Play it in the editor, then save.", color = Muted)
-                            Button({ export.launch("NexCut.mp4") }, enabled = enabled,
+                            if (!state.message.startsWith("MP4 saved")) Text("Preview ready. Play it in the editor, then save.", color = Muted)
+                            Button({ export.launch("Cutvia.mp4") }, enabled = enabled,
                                 modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-                                colors = ButtonDefaults.buttonColors(containerColor = Action)) { Text("Save MP4") }
+                                colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = OnAccent)) { Text("Save MP4") }
                             OutlinedButton({ state.clearPreview() }, enabled = enabled,
                                 modifier = Modifier.fillMaxWidth()) { Text("Change export settings") }
                             FreeLine()

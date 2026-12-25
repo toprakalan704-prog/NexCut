@@ -1,9 +1,19 @@
 {
   "owner": "toprakalan704-prog",
   "repo": "nexcut-releases",
-  "android": { "asset": "NexCut-Mobile.apk", "product": "NexCut Mobile" },
-  "windows": { "asset": "NexCut-Studio-Setup.exe", "product": "NexCut Studio" },
+  "android": {
+    "asset": "Cutvia-Mobile.apk",
+    "aliases": ["Cutvia-Mobile-0.3.0-alpha01.apk", "Cutvia-Mobile-0.3.0-alpha01.1.apk"],
+    "product": "Cutvia Mobile",
+    "legacyProduct": "NexCut Mobile"
+  },
+  "windows": {
+    "asset": "Cutvia-Studio-Setup.exe",
+    "aliases": [],
+    "product": "Cutvia Studio",
+    "legacyProduct": "NexCut Studio"
+  },
   "site": "https://nexcutstudio.vercel.app",
-  "contactEmail": "nexcut.contact@example.com",
-  "policiesUpdated": "2026-12-15"
+  "contactEmail": "",
+  "policiesUpdated": "2026-12-23"
 }

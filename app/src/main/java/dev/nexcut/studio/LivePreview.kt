@@ -9,17 +9,31 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.effect.RgbMatrix
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.SeekParameters
 import androidx.media3.exoplayer.source.ConcatenatingMediaSource2
 import java.io.File
 
-internal class LivePreview(private val context: Context, private val report: (String?) -> Unit) {
+/**
+ * One preview shows one video file, [source]. Opening another file in the same player keeps the color tags of the
+ * first one: after a BT.601 full range video, normal phone videos (BT.709 limited) looked washed out.
+ * [finished] is for watching the exported file: no effects at all, so its colors and shape are the file's own.
+ * [broken] is asked to put a new preview in place of this one after a drawing error; false when it won't.
+ */
+internal class LivePreview(private val context: Context, private val source: String?,
+                           private val finished: Boolean, private val report: (String?) -> Unit,
+                           private val broken: () -> Boolean = { false }) {
     private val mediaAttributes = AudioAttributes.Builder()
         .setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build()
+    @Volatile private var color = plainColor
     // Only the video player handles audio focus; the music player follows it.
     val video = ExoPlayer.Builder(context).build().apply {
         setAudioAttributes(mediaAttributes, true)
+        // One effect for good, which asks for the current colors with every frame. Swapping effects while a frame is
+        // being drawn could stop the player for good (GL error), so nothing here ever does that. The canvas needs
+        // no effect at all: see FixedSurface.
+        if (!finished) setVideoEffects(listOf(RgbMatrix { _, _ -> color }))
     }
     private val song = ExoPlayer.Builder(context).build().apply {
         setAudioAttributes(mediaAttributes, false)
@@ -50,9 +64,20 @@ internal class LivePreview(private val context: Context, private val report: (St
                 // Scrub seeks are followed by the throttled tick instead of one music seek per event.
                 if (!scrubbing) sync(true)
             }
+            override fun onRenderedFirstFrame() = frameDrawn()
+            // The drawing area keeps one size (see FixedSurface), so this only comes when it is made anew,
+            // for example after returning to the app. A paused video has to draw its frame again then.
+            override fun onSurfaceSizeChanged(width: Int, height: Int) {
+                if (width > 0 && height > 0 && video.playbackState == Player.STATE_READY && !video.playWhenReady && !scrubbing) redraw()
+            }
             override fun onPlayerError(error: PlaybackException) {
                 song.pause()
-                report("Can't play this video. Check access or choose it again.")
+                // Drawing can fail without anything being wrong with the file. Preparing this player again doesn't
+                // help then, so the editor replaces it, which also keeps the position.
+                val drawing = error.errorCode == PlaybackException.ERROR_CODE_VIDEO_FRAME_PROCESSOR_INIT_FAILED ||
+                    error.errorCode == PlaybackException.ERROR_CODE_VIDEO_FRAME_PROCESSING_FAILED
+                if (!drawing) report("Can't play this video. Check access or choose it again.")
+                else if (!broken()) report("The preview stopped. Close and open the project to start it again.")
             }
         })
         song.addListener(object : Player.Listener {
@@ -66,8 +91,13 @@ internal class LivePreview(private val context: Context, private val report: (St
     }
 
     fun bind(edit: Edit?, rendered: File?) {
+        // Meant for the preview that is about to take over from this one.
+        if (edit != null && (edit.source != source || (rendered != null) != finished)) return
         val live = edit?.previewMix(null)
         val next = edit?.previewMix(rendered?.toURI()?.toString())
+        applyLook(edit.takeIf { rendered == null })
+        // Opening the same project again is also a way out of an error.
+        if (video.playerError != null && next != null) recover()
         val old = current
         if (old == next && music == live?.music && musicVolume == (live?.musicVolume ?: 0f)) return
         current = next
@@ -121,6 +151,60 @@ internal class LivePreview(private val context: Context, private val report: (St
         if (changedVideo || changedMusic) sync(true)
     }
 
+    /**
+     * Width divided by height as the video is seen, or null while unknown. Read from the file's format, because the
+     * player never reports a video size when it has effects (Media3 1.8).
+     */
+    val aspect: Float? get() = video.videoFormat?.let { PreviewFit.aspect(it.width, it.height, it.pixelWidthHeightRatio, it.rotationDegrees) }
+
+    private var wanted = plainColor
+    private val turns = DrawTurns()
+    private val main = android.os.Handler(android.os.Looper.getMainLooper())
+    private val nextTurn = Runnable { frameDrawn() }
+
+    /** The same colors as the export, so the preview shows the picture that will be saved. */
+    private fun applyLook(edit: Edit?) {
+        wanted = edit?.takeUnless { ColorMath.isNeutral(it) }?.let(ColorMath::matrix) ?: plainColor
+        giveLook()
+    }
+
+    /**
+     * Playing video shows new colors with its next frame. A paused or ended one has to draw its frame again, one
+     * change at a time. Changes that arrive meanwhile are not queued: only the newest is drawn.
+     */
+    private fun giveLook() {
+        if (finished || wanted.contentEquals(color)) return
+        if (video.isPlaying || video.mediaItemCount == 0 || video.playbackState == Player.STATE_IDLE) { color = wanted; return }
+        if (!turns.start()) return
+        color = wanted
+        redraw()
+        // The player reports the frame. The time is only a way out in case it never does.
+        main.removeCallbacks(nextTurn)
+        main.postDelayed(nextTurn, 1500)
+    }
+
+    private fun frameDrawn() {
+        main.removeCallbacks(nextTurn)
+        turns.drawn()
+        giveLook()
+    }
+
+    private fun recover() {
+        report(null)
+        turns.drawn()
+        video.prepare()
+    }
+
+    private var nudged = false
+
+    /** The player ignores a seek to where it already is, so this moves one millisecond away, and back the next time. */
+    private fun redraw() {
+        val at = video.currentPosition
+        val back = nudged || video.duration in 1..at + 1
+        nudged = !back
+        video.seekTo((if (back) at - 1 else at + 1).coerceAtLeast(0))
+    }
+
     private fun songHasMusic() = song.mediaItemCount > 0
 
     /** Called periodically by the editor: follows playback drift and the finger while scrubbing. */
@@ -166,6 +250,7 @@ internal class LivePreview(private val context: Context, private val report: (St
     }
 
     fun play() {
+        if (video.playerError != null) recover()
         if (video.playbackState == Player.STATE_ENDED) video.seekTo(0)
         video.play()
         sync(true)
@@ -213,8 +298,12 @@ internal class LivePreview(private val context: Context, private val report: (St
 
     fun release() {
         choreographer.removeFrameCallback(scrubFrame)
+        main.removeCallbacks(nextTurn)
         current = null
         song.release()
         video.release()
     }
 }
+
+/** Leaves every color as it is. */
+private val plainColor = FloatArray(16) { if (it % 5 == 0) 1f else 0f }

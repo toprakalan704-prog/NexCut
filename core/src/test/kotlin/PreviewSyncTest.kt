@@ -60,4 +60,32 @@ class PreviewSyncTest {
         assertNull(seeks.take())
         assertTrue(seeks.offer(500))
     }
+
+    @Test fun quickChangesAreDrawnOneAtATime() {
+        val turns = DrawTurns()
+        assertTrue(turns.start())
+        assertFalse(turns.start()); assertFalse(turns.start())
+        turns.drawn()
+        assertTrue(turns.start())
+    }
+
+    @Test fun previewFillsOrFitsLikeTheExport() {
+        for (aspect in listOf(16f / 9, 9f / 16, 1f, 2.39f)) for ((w, h) in listOf(562 to 1000, 1000 to 1000, 1000 to 429, 800 to 1000)) {
+            fun shown(fill: Boolean) = PreviewFit.square(w, h, aspect, fill).let { s -> if (aspect >= 1) s.toFloat() to s / aspect else s * aspect to s.toFloat() }
+            val (fw, fh) = shown(true)
+            assertTrue("fill covers", fw >= w - .01f && fh >= h - .01f)
+            assertTrue("fill touches", fw <= w + 3 || fh <= h + 3)
+            val (iw, ih) = shown(false)
+            assertTrue("fit stays inside", iw <= w + 1 && ih <= h + 1)
+            assertTrue("fit touches", iw >= w - 1.5f || ih >= h - 1.5f)
+        }
+    }
+
+    @Test fun aPhoneVideoStoredSidewaysIsPortrait() {
+        assertEquals(9f / 16, PreviewFit.aspect(1920, 1080, 1f, 90)!!, .001f)
+        assertEquals(9f / 16, PreviewFit.aspect(1920, 1080, 1f, 270)!!, .001f)
+        assertEquals(16f / 9, PreviewFit.aspect(1920, 1080, 1f, 180)!!, .001f)
+        assertEquals(9f / 16, PreviewFit.aspect(1080, 1920, 1f, 0)!!, .001f)
+        assertNull(PreviewFit.aspect(-1, -1, 1f, 0))
+    }
 }

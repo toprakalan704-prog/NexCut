@@ -1,14 +1,14 @@
 <#
 .SYNOPSIS
-Renders design/icon/nexcut-icon.xaml into windows/NexCut.ico (16, 24, 32, 48, 64, 128 and 256 px)
+Renders design/icon/cutvia-icon.xaml into windows/Cutvia.ico (16, 24, 32, 48, 64, 128 and 256 px)
 and optional PNG previews. Uses WPF, so it runs on Windows only.
 .EXAMPLE
 pwsh design/icon/Build-Ico.ps1
-pwsh design/icon/Build-Ico.ps1 -PreviewDir $env:TEMP\nexcut-icon
+pwsh design/icon/Build-Ico.ps1 -PreviewDir $env:TEMP\cutvia-icon
 #>
 param(
-    [string]$Xaml = (Join-Path $PSScriptRoot 'nexcut-icon.xaml'),
-    [string]$Output = (Join-Path $PSScriptRoot '..\..\windows\NexCut.ico'),
+    [string]$Xaml = (Join-Path $PSScriptRoot 'cutvia-icon.xaml'),
+    [string]$Output = (Join-Path $PSScriptRoot '..\..\windows\Cutvia.ico'),
     [string]$PreviewDir
 )
 $ErrorActionPreference = 'Stop'

@@ -19,8 +19,7 @@ public partial class Review:Window
     internal Credit? Result{get;private set;}
     internal Review(Studio owner,Credit credit,string? extension=null){
         InitializeComponent();Owner=owner;
-        foreach(var key in owner.Resources.Keys)Resources[key]=owner.Resources[key];
-        Accept.Style=(Style)owner.Resources["Primary"];
+        Accept.Style=(Style)FindResource("Primary");
         initial=credit;
         download=extension!=null;
         Creator.Text=credit.Creator;License.Text=credit.License;Uses.Text=credit.Uses;

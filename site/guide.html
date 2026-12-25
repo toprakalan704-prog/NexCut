@@ -1,43 +1,32 @@
-<!--page title="NexCut Studio guide — Your first edit on Windows" description="Step-by-step guide to trimming clips, mixing audio, using Media Hub and exporting watermark-free MP4 video in NexCut Studio for Windows 11." path="/guide" nav="guide"-->
+<!--page title="Your first edit in Cutvia Studio" description="How to import, cut, title, preview and export a video in Cutvia Studio for Windows, and how to use Media Hub and home cloud backup." path="/guide" nav="guide"-->
 {{> head}}
 <body>
 {{> header}}
 <main id="main">
-<section class="hero">
-<div>
-<p class="eyebrow">Windows guide</p>
-<h1>Your first cut in NexCut Studio</h1>
-<p class="lede">Trim clips, mix a soundtrack and export a watermark-free MP4. Editing works offline and needs no account.</p>
-<a class="button" href="#edit">Start with a local file ↓</a>
-</div>
-<figure class="shot glass"><a href="/editor.png"><img src="/editor.png" width="1360" height="868" alt="NexCut Studio with a two-clip sequence, a lower third and a soundtrack. Opens the full-size screenshot."></a></figure>
+<section class="band wrap">
+<h1>Your first edit in Studio</h1>
+<p class="lede">Five steps from files to a finished MP4.</p>
 </section>
-
-<section id="edit">
-<header><p class="eyebrow">01 · Workspace</p><h2>From import to export</h2></header>
+<section class="band light">
+<div class="wrap">
 <ol class="steps">
-<li class="glass"><h3>Build the timeline</h3><p>Press <kbd>Ctrl+I</kbd> to import a video, image or audio file. The first item starts the timeline. Double-click another bin item to append it, or press <kbd>F1</kbd> any time for the keyboard shortcut guide.</p></li>
-<li class="glass"><h3>Shape the cut</h3><p>Select a clip, adjust its in and out points and click Apply (or press <kbd>Ctrl+Enter</kbd>). Press <kbd>S</kbd> at the scrubber to split, <kbd>Alt+Left</kbd> / <kbd>Alt+Right</kbd> to reorder, or <kbd>Ctrl+L</kbd> to open Audio Lab.</p></li>
-<li class="glass"><h3>Check and save</h3><p>Press <kbd>Space</kbd> to render a 360p preview. Save with <kbd>Ctrl+S</kbd>; moved source files can be relinked when you reopen the project. Export an MP4 with <kbd>Ctrl+E</kbd>.</p></li>
+<li><h3>Import</h3><p>Press <kbd>Ctrl + I</kbd> or drop files into Media. The first item starts the timeline. Double-click others to add them.</p></li>
+<li><h3>Cut</h3><p>Move the playhead and press <kbd>S</kbd> to split. <kbd>Alt + Left</kbd> and <kbd>Alt + Right</kbd> reorder clips.</p></li>
+<li><h3>Style</h3><p>Set the look, title, speed and volume in the Inspector, then press Apply or <kbd>Ctrl + Enter</kbd>.</p></li>
+<li><h3>Preview</h3><p>Press <kbd>Space</kbd>. Studio renders a small preview first, so your original files stay untouched.</p></li>
+<li><h3>Save and export</h3><p><kbd>Ctrl + S</kbd> saves the project. <kbd>Ctrl + E</kbd> exports an MP4.</p></li>
 </ol>
-</section>
-
-<section id="hub">
-<header><p class="eyebrow">02 · Media Hub</p><h2>Bring files you’re allowed to use into the bin</h2>
-<p class="muted">Open Media Hub with <kbd>Ctrl+D</kbd>. Search or paste a public HTTPS address. Select a direct file link and choose Send to Studio. Pick the original or a conversion, confirm you have the rights to use it and choose a filename. The reader uses Microsoft Edge WebView2.</p></header>
-<div class="prose">
-<details><summary>How do I keep track of credits?</summary><p>Enter the creator, license and allowed uses in Review import. Select any bin item and press <kbd>Ctrl+K</kbd> to edit these notes. Your project and local recovery draft store the notes and the source domain for downloads. Add required credits to your finished work yourself.</p></details>
-<details><summary>Which files work?</summary><p>MP4, MOV, WAV, M4A, FLAC, MP3, PNG and JPEG up to 256 MiB with a known size. Use trusted sources and keep a copy of the license. A save button on a website doesn’t grant reuse rights.</p></details>
-<details><summary>Why is a page missing content?</summary><p>The reader shows static text and links. It blocks scripts, pop-ups and embedded requests, so logins, interactive pages and streaming services may not work. A public direct link can work when the page doesn’t.</p></details>
-<details><summary>What if a transfer stops?</summary><p>Press Escape to cancel. Pause appears for servers that support it. A changed file can’t resume; Retry starts over. Existing files are never overwritten.</p></details>
 </div>
 </section>
-
-<section id="privacy">
-<header><p class="eyebrow">03 · Data</p><h2>What stays on this computer?</h2></header>
-<div class="prose">
-<p>Projects contain local source paths and edit settings. Applied changes update one recovery draft in <code>%LOCALAPPDATA%\NexCut\Studio</code>. Uninstalling leaves projects and drafts in place. A crash can leave temporary files, which are cleaned up on the next launch.</p>
-<p>Media Hub sends searches to DuckDuckGo and requests to the public HTTPS sites you choose, which see your IP address. Private and local network addresses are blocked. Site cookie exceptions last for the session, and Clear session resets the reader. <a href="/privacy">Read the full privacy policy</a>.</p>
+<section class="band light mist">
+<div class="wrap doc">
+<h2>Media Hub</h2>
+<p>Open it with <kbd>Ctrl + D</kbd> to search the web or paste a link to a file. Send it to Studio, confirm you’re allowed to use it, and choose where to save it. It takes MP4, MOV, WAV, M4A, FLAC, MP3, PNG and JPEG files up to 256 MB.</p>
+<p>Pages show as text and links only, so sign-ins and streaming sites don’t work there. <kbd>Ctrl + K</kbd> edits the credits you keep for a file. Being able to save a file doesn’t give you the right to reuse it.</p>
+<h2>Back up to your own PC</h2>
+<p>Open Help, then Account and home cloud. Enter your server’s address, sign in and choose Back up. Only your edits and the locations of your files are saved, so keep your media safe yourself.</p>
+<h2>Where projects live</h2>
+<p>Projects point to your files and don’t copy them. If a file moved, Studio asks for its new place when you open the project. Autosaves are in <code>%LOCALAPPDATA%\NexCut\Studio</code>, which kept its old name so earlier projects still open. Uninstalling leaves them there.</p>
 </div>
 </section>
 </main>

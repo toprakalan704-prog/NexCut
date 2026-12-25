@@ -40,17 +40,21 @@ internal data class Wave(val peaks: FloatArray, val length: Long)
 internal data class TimelineTools(
     val canSplit: Boolean = false, val split: () -> Unit = {},
     val canDelete: Boolean = false, val delete: () -> Unit = {},
+    val canCopy: Boolean = false, val copy: () -> Unit = {},
+    val canMoveEarlier: Boolean = false, val canMoveLater: Boolean = false, val move: (Int) -> Unit = {},
     val canUndo: Boolean = false, val undo: () -> Unit = {},
     val canRedo: Boolean = false, val redo: () -> Unit = {},
     /** New in and out points (source time) for a clip, from the trim handles. */
     val trim: (Int, Long, Long) -> Unit = { _, _, _ -> },
     val hidden: Set<Glyph> = emptySet(), val toggle: (Glyph) -> Unit = {},
     val editable: Boolean = true,
+    /** Opens the tool that fills an empty lane. */
+    val add: (Glyph) -> Unit = {},
 )
 
-private val TitleLane = 36.dp
-private val VideoLane = 52.dp
-private val AudioLane = 40.dp
+private val TitleHeight = 40.dp
+private val VideoHeight = 64.dp
+private val AudioHeight = 48.dp
 private val LaneGap = 4.dp
 /** Shortest clip the trim handles allow; easier to grab again than the engine's minimum. */
 private const val MIN_TRIM_MS = MIN_CLIP_MS * 5
@@ -59,7 +63,11 @@ private const val MIN_TRIM_MS = MIN_CLIP_MS * 5
 internal fun Timeline(edit: Edit, position: () -> Long, seek: (Long) -> Unit,
                       frames: List<Bitmap>, wave: Wave?,
                       scrubStart: () -> Unit = {}, scrub: (Long) -> Unit = seek,
-                      scrubEnd: (Long) -> Unit = seek, tools: TimelineTools = TimelineTools()) {
+                      scrubEnd: (Long) -> Unit = seek, tools: TimelineTools = TimelineTools(), low: Boolean = false) {
+    // A phone on its side has little height: slimmer tracks keep the music track above the tool bar.
+    val TitleLane = if (low) 28.dp else TitleHeight
+    val VideoLane = if (low) 48.dp else VideoHeight
+    val AudioLane = if (low) 32.dp else AudioHeight
     var zoom by rememberSaveable { mutableFloatStateOf(1f) }
     val length = edit.length
     val density = LocalDensity.current
@@ -71,33 +79,38 @@ internal fun Timeline(edit: Edit, position: () -> Long, seek: (Long) -> Unit,
     val rulerHeight = (31 * density.fontScale.coerceAtLeast(1f)).dp
     HorizontalDivider(color = Outline)
     // Edit bar: clip commands on the left, history in the middle, zoom on the right.
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp),
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+    val narrow = maxWidth < 440.dp
+    val w = if (narrow) 36 else 44
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).widthIn(min = maxWidth).padding(horizontal = 6.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        ActionIcon(Glyph.Split, "Split clip at playhead", tools.editable && tools.canSplit, tools.split)
-        ActionIcon(Glyph.Delete, "Delete clip at playhead", tools.editable && tools.canDelete, tools.delete)
+        ActionIcon(Glyph.Split, "Split clip at playhead", tools.editable && tools.canSplit, w, tools.split)
+        ActionIcon(Glyph.Delete, "Delete clip at playhead", tools.editable && tools.canDelete, w, tools.delete)
+        ActionIcon(Glyph.Copy, "Duplicate clip at playhead", tools.editable && tools.canCopy, w, tools.copy)
+        ActionIcon(Glyph.Earlier, "Move clip earlier", tools.editable && tools.canMoveEarlier, w) { tools.move(-1) }
+        ActionIcon(Glyph.Later, "Move clip later", tools.editable && tools.canMoveLater, w) { tools.move(1) }
         Box(Modifier.padding(horizontal = 4.dp).size(1.dp, 24.dp).background(Outline))
-        ActionIcon(Glyph.Undo, "Undo", tools.editable && tools.canUndo, tools.undo)
-        ActionIcon(Glyph.Redo, "Redo", tools.editable && tools.canRedo, tools.redo)
-        Spacer(Modifier.width(12.dp).weight(1f, fill = false))
-        ActionIcon(Glyph.Minus, "Zoom out", zoom > 1f) { zoom = (zoom - .5f).coerceAtLeast(1f) }
-        Text("${(zoom * 10).roundToInt() / 10f}×".replace(".0×", "×"), Modifier.widthIn(min = 32.dp),
+        ActionIcon(Glyph.Undo, "Undo", tools.editable && tools.canUndo, w, tools.undo)
+        ActionIcon(Glyph.Redo, "Redo", tools.editable && tools.canRedo, w, tools.redo)
+        Spacer(Modifier.weight(1f).widthIn(min = 4.dp))
+        ActionIcon(Glyph.Minus, "Zoom out", zoom > 1f, w) { zoom = (zoom - .5f).coerceAtLeast(1f) }
+        if (!narrow) Text("${(zoom * 10).roundToInt() / 10f}×".replace(".0×", "×"), Modifier.widthIn(min = 32.dp),
             color = Muted, fontSize = 12.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-        ActionIcon(Glyph.Plus, "Zoom in", zoom < 6f) { zoom = (zoom + .5f).coerceAtMost(6f) }
-        ActionIcon(Glyph.Full, "Show whole timeline", zoom > 1f) { zoom = 1f }
+        ActionIcon(Glyph.Plus, "Zoom in", zoom < 6f, w) { zoom = (zoom + .5f).coerceAtMost(6f) }
+        if (!narrow) ActionIcon(Glyph.Full, "Show whole timeline", zoom > 1f, w) { zoom = 1f }
+    }
     }
     Row(Modifier.fillMaxWidth().padding(end = 13.dp)) {
         // Lane headers stay put while the lanes scroll. Each one shows or hides its layer in the preview only.
         Column(Modifier.width(44.dp).padding(start = 4.dp)) {
             Spacer(Modifier.height(rulerHeight))
-            if (edit.title.isNotBlank()) {
-                LaneHeader(Glyph.Text, "Text", TitleLane, Lavender, tools)
-                Spacer(Modifier.height(LaneGap))
-            }
+            if (edit.title.isNotBlank()) LaneHeader(Glyph.Text, "Text", TitleLane, Mint, tools)
+            else AddLane(Glyph.Text, null, TitleLane, tools)
+            Spacer(Modifier.height(LaneGap))
             LaneHeader(Glyph.Video, "Video", VideoLane, Ink, tools)
-            if (edit.audio != null) {
-                Spacer(Modifier.height(LaneGap))
-                LaneHeader(Glyph.Audio, "Music", AudioLane, Cyan, tools)
-            }
+            Spacer(Modifier.height(LaneGap))
+            if (edit.audio != null) LaneHeader(Glyph.Audio, "Music", AudioLane, Sky, tools)
+            else AddLane(Glyph.Audio, null, AudioLane, tools)
         }
         BoxWithConstraints(Modifier.weight(1f)) {
             val pixels = with(density) { maxWidth.toPx() }
@@ -130,20 +143,21 @@ internal fun Timeline(edit: Edit, position: () -> Long, seek: (Long) -> Unit,
                     .offset { IntOffset(-shift, 0) }) {
                     Ruler(length, width, rulerHeight)
                     if (edit.title.isNotBlank()) {
-                        Row(Modifier.fillMaxWidth().height(TitleLane).background(BrandPurple, shape)
+                        Row(Modifier.fillMaxWidth().height(TitleLane).background(Navy, shape)
                             .padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                             Mark(Glyph.Text, 16, Color.White)
                             Text(edit.title, Modifier.padding(start = 6.dp), color = Color.White,
                                 fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
-                        Spacer(Modifier.height(LaneGap))
-                    }
-                    VideoTrack(edit, position, frames, shape, width, tools)
-                    if (edit.audio != null) {
-                        Spacer(Modifier.height(LaneGap))
-                        Box(Modifier.fillMaxWidth().height(AudioLane).clip(shape).background(Color(0xFF0C2F40))
+                    } else AddLane(Glyph.Text, "Add text", TitleLane, tools)
+                    Spacer(Modifier.height(LaneGap))
+                    VideoTrack(edit, position, frames, shape, width, VideoLane, tools)
+                    Spacer(Modifier.height(LaneGap))
+                    if (edit.audio == null) AddLane(Glyph.Audio, "Add music", AudioLane, tools)
+                    else {
+                        Box(Modifier.fillMaxWidth().height(AudioLane).clip(shape).background(NavyDeep)
                             .padding(horizontal = 4.dp), contentAlignment = Alignment.CenterStart) {
-                            if (wave == null) Text("Music", fontSize = 12.sp, color = Cyan)
+                            if (wave == null) Text("Music", fontSize = 12.sp, color = Sky)
                             else Canvas(Modifier.fillMaxSize()) {
                                 val count = (size.width / 1.5.dp.toPx()).toInt().coerceAtLeast(1)
                                 repeat(count) { i ->
@@ -151,7 +165,7 @@ internal fun Timeline(edit: Edit, position: () -> Long, seek: (Long) -> Unit,
                                     val bin = ((ms % wave.length) * wave.peaks.size / wave.length).toInt()
                                     val h = (wave.peaks[bin] * size.height * .45f).coerceAtLeast(1f)
                                     val x = size.width * i / count
-                                    drawLine(Cyan, Offset(x, center.y-h), Offset(x, center.y+h), 1.dp.toPx())
+                                    drawLine(Sky, Offset(x, center.y-h), Offset(x, center.y+h), 1.dp.toPx())
                                 }
                             }
                         }
@@ -160,11 +174,11 @@ internal fun Timeline(edit: Edit, position: () -> Long, seek: (Long) -> Unit,
                 }
                 Canvas(Modifier.matchParentSize()) {
                     val x = (position().toFloat()/length * pixels * zoom - shift).coerceIn(0f, size.width)
-                    drawLine(Gold, Offset(x, 0f), Offset(x, size.height), 2.dp.toPx())
+                    drawLine(Accent, Offset(x, 0f), Offset(x, size.height), 2.dp.toPx())
                     val r = 7.dp.toPx()
                     drawPath(Path().apply {
                         moveTo(x-r,0f);lineTo(x+r,0f);lineTo(x+r,r*1.35f);lineTo(x,r*2.3f);lineTo(x-r,r*1.35f);close()
-                    }, Gold)
+                    }, Accent)
                 }
             }
         }
@@ -193,6 +207,18 @@ private fun Ruler(length: Long, width: Dp, height: Dp) {
     }
 }
 
+/** An empty lane that opens its tool. Without a [label] it is only the icon beside the lane. */
+@Composable
+private fun AddLane(icon: Glyph, label: String?, height: Dp, tools: TimelineTools) {
+    val base = Modifier.fillMaxWidth().height(height).clip(RoundedCornerShape(6.dp)).background(SurfaceColor.copy(alpha = .6f))
+    if (label == null) Box(base, contentAlignment = Alignment.Center) { Mark(icon, 18, Muted.copy(alpha = .6f)) }
+    else Row(base.clickable(enabled = tools.editable, role = Role.Button) { tools.add(icon) }.padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Mark(Glyph.Plus, 16, Muted)
+        Text(label, Modifier.padding(start = 6.dp), color = Muted, fontSize = 13.sp)
+    }
+}
+
 @Composable
 private fun LaneHeader(icon: Glyph, label: String, height: Dp, tint: Color, tools: TimelineTools) {
     val off = icon in tools.hidden
@@ -207,12 +233,12 @@ private fun LaneHeader(icon: Glyph, label: String, height: Dp, tint: Color, tool
 }
 
 /**
- * Filmstrip with the clip under the playhead outlined in gold. Its gold handles trim that clip:
+ * Filmstrip with the clip under the playhead outlined in green. Its green handles trim that clip:
  * drag to move the in or out point, release to apply (one undo step).
  */
 @Composable
 private fun VideoTrack(edit: Edit, position: () -> Long, frames: List<Bitmap>,
-                       shape: RoundedCornerShape, width: Dp, tools: TimelineTools) {
+                       shape: RoundedCornerShape, width: Dp, height: Dp, tools: TimelineTools) {
     val density = LocalDensity.current
     val length = edit.length
     val selected by remember(edit, position) { derivedStateOf { edit.clipAt(position()) } }
@@ -228,7 +254,7 @@ private fun VideoTrack(edit: Edit, position: () -> Long, frames: List<Bitmap>,
     val pending = moving
     val newFrom = if (pending?.first == 0) from + (target(0, pending.second) - clip.start) / msPerPx else from
     val newTo = if (pending?.first == 1) to + (target(1, pending.second) - clip.end) / msPerPx else to
-    Box(Modifier.fillMaxWidth().height(VideoLane)) {
+    Box(Modifier.fillMaxWidth().height(height)) {
         Row(Modifier.fillMaxSize().clip(shape).background(SurfaceColor)) {
             if (frames.isEmpty()) Text("Video", Modifier.padding(8.dp), fontSize = 12.sp)
             frames.forEach { Image(it.asImageBitmap(), null, Modifier.weight(1f).fillMaxHeight(), contentScale = ContentScale.Crop) }
@@ -242,7 +268,7 @@ private fun VideoTrack(edit: Edit, position: () -> Long, frames: List<Bitmap>,
             if (pending != null) {
                 drawRect(Color.Black.copy(.55f), Offset(from, 0f), Size(to - from, size.height))
             }
-            drawRect(Gold, Offset(newFrom, 1.dp.toPx()), Size(newTo - newFrom, size.height - 2.dp.toPx()),
+            drawRect(Accent, Offset(newFrom, 1.dp.toPx()), Size(newTo - newFrom, size.height - 2.dp.toPx()),
                 style = Stroke(2.5.dp.toPx()))
         }
         if (tools.editable) {
@@ -282,9 +308,9 @@ private fun VideoTrack(edit: Edit, position: () -> Long, frames: List<Bitmap>,
                                 if (side == 0) tools.trim(selected, v, clip.end) else tools.trim(selected, clip.start, v); true
                             })
                     }, contentAlignment = Alignment.Center) {
-                    Box(Modifier.width(10.dp).fillMaxHeight().background(Gold, RoundedCornerShape(3.dp)),
+                    Box(Modifier.width(10.dp).fillMaxHeight().background(Accent, RoundedCornerShape(3.dp)),
                         contentAlignment = Alignment.Center) {
-                        Box(Modifier.size(2.dp, 16.dp).background(OnGold, RoundedCornerShape(1.dp)))
+                        Box(Modifier.size(2.dp, 16.dp).background(OnAccent, RoundedCornerShape(1.dp)))
                     }
                 }
             }
@@ -295,7 +321,7 @@ private fun VideoTrack(edit: Edit, position: () -> Long, frames: List<Bitmap>,
                 clockTime(if (pending.first == 0) clip.end - value else value - clip.start),
                 Modifier.align(Alignment.TopCenter).padding(top = 4.dp)
                     .background(Color.Black.copy(.75f), RoundedCornerShape(6.dp)).padding(horizontal = 8.dp, vertical = 2.dp),
-                color = Gold, fontSize = 12.sp)
+                color = Accent, fontSize = 12.sp)
         }
     }
 }

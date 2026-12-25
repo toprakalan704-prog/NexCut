@@ -60,3 +60,24 @@ fun Edit.removeClip(index: Int): Edit? {
     if (index !in clips.indices || clips.size < 2) return null
     return withClips(clips.filterIndexed { i, _ -> i != index })
 }
+
+/** Moves clip [index] by [step] places (-1 = earlier, 1 = later). Returns null when it is already at that end. */
+fun Edit.moveClip(index: Int, step: Int): Edit? {
+    val to = index + step
+    if (step == 0 || index !in clips.indices || to !in clips.indices) return null
+    return withClips(clips.toMutableList().apply { add(to, removeAt(index)) })
+}
+
+/** Adds a copy of clip [index] right after it. Returns null at [MAX_CLIPS]. */
+fun Edit.duplicateClip(index: Int): Edit? {
+    if (index !in clips.indices || clips.size >= MAX_CLIPS) return null
+    return withClips(clips.toMutableList().apply { add(index + 1, get(index)) })
+}
+
+/**
+ * Points the edit at another copy of its video, for a file that was moved or a project restored from the cloud.
+ * Returns null when the new video is too short for the clips already cut.
+ */
+fun Edit.relink(uri: String, newDuration: Long): Edit? =
+    if (uri == audio || newDuration <= 0 || clips.any { it.end > newDuration }) null
+    else copy(source = uri, duration = newDuration)

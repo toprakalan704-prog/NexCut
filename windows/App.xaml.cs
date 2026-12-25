@@ -2,11 +2,14 @@ using System.Windows;
 namespace NexCut;
 public partial class App:Application
 {
+    /// Windows 11 version 26H2. Setup.iss checks the same number.
+    const int MinimumBuild=26300;
     Mutex? instance;
+    /// Same number format on every PC. Set here because a change made inside the async OnStartup is undone when it returns.
+    public App()=>CultureInfo.CurrentCulture=CultureInfo.DefaultThreadCurrentCulture=CultureInfo.InvariantCulture;
     protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
-        CultureInfo.CurrentCulture=CultureInfo.InvariantCulture;
         ShutdownMode=ShutdownMode.OnExplicitShutdown;
         try{
 #if STUDIO_TESTS
@@ -46,6 +49,10 @@ public partial class App:Application
                 }
                 return;
             }
+            if(Environment.OSVersion.Version.Build<MinimumBuild){
+                MessageBox.Show("Cutvia Studio needs Windows 11 version 26H2 or newer.\n\nOpen Settings › Windows Update to update this PC.","Cutvia Studio");
+                Shutdown(3);return;
+            }
             instance=new Mutex(true,@"Local\NexCutStudio-02",out var first);
             if(!first){Shutdown(2);return;}
             Directory.CreateDirectory(Local.Root);
@@ -59,7 +66,7 @@ public partial class App:Application
             if(e.Args.Length==2)File.AppendAllText(Path.Combine(e.Args[1],"check.log"),ex.ToString());
             else
 #endif
-            MessageBox.Show(ex.Message,"NexCut Studio");
+            MessageBox.Show(ex.Message,"Cutvia Studio");
             Shutdown(1);
         }
     }
@@ -78,7 +85,7 @@ public partial class App:Application
             if(dir.Attributes.HasFlag(FileAttributes.ReparsePoint)||!Guid.TryParseExact(dir.Name[4..],"N",out _))continue;
             try{
                 foreach(var file in dir.EnumerateFiles())
-                    if(file.Name is "title.ttf" or "graph.txt" or "room.raw" or "comic1.png" or "comic2.png" || System.Text.RegularExpressions.Regex.IsMatch(file.Name,@"^t\d{1,2}\.txt$"))
+                    if(file.Name is "title.ttf" or "graph.txt" or "room.raw" or "comic1.png" or "comic2.png" || System.Text.RegularExpressions.Regex.IsMatch(file.Name,@"^(t\d{1,2}\.txt|look\d{1,2}\.cube)$"))
                         file.Delete();
                 if(!dir.EnumerateFileSystemInfos().Any())dir.Delete();
             }catch(IOException){}

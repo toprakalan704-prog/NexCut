@@ -1,13 +1,8 @@
 [versions]
-kotlin = "2.2.21"
+kotlin = "2.5.0"
 media = "1.8.0"
-credentials = "1.6.0"
-# supabase-kt 3.6.0 is the newest release built for Kotlin 2.3 metadata (readable by this 2.2 compiler).
-# 3.7.0+ require Kotlin 2.4. Upgrade both together.
-supabase = "3.6.0"
-ktor = "3.4.3"
 [plugins]
-android = { id = "com.android.application", version = "8.13.2" }
+# AGP 9 has built-in Kotlin; the Compose compiler plugin pins the Kotlin toolchain.
+android = { id = "com.android.application", version = "9.5.3" }
 compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
-kandroid = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
 jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }

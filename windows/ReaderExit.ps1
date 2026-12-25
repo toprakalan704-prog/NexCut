@@ -2,7 +2,7 @@ param([Parameter(Mandatory)][string]$Bin,[Parameter(Mandatory)][string]$Run)
 $ErrorActionPreference='Stop'
 $dir=(New-Item -ItemType Directory -Path "$Run/reader-crash").FullName
 $temp=(New-Item -ItemType Directory -Path "$dir/temp").FullName
-$start=[Diagnostics.ProcessStartInfo]::new("$Bin/NexCut.exe")
+$start=[Diagnostics.ProcessStartInfo]::new("$Bin/Cutvia.exe")
 $start.UseShellExecute=$false
 $start.WindowStyle='Hidden'
 $start.Environment['TEMP']=$temp

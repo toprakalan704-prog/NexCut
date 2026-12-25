@@ -1,12 +1,9 @@
 <Window x:Class="NexCut.Discover" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
  xmlns:web="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf"
- Title="Opening Media Hub" Width="1050" Height="720" MinWidth="880" MinHeight="530" Background="#10151C" Foreground="#EEF4FA" FontFamily="Segoe UI" FontSize="14" WindowStartupLocation="CenterScreen">
- <Window.Resources>
-  <Style TargetType="Button"><Setter Property="Padding" Value="13,7"/><Setter Property="Margin" Value="3"/><Setter Property="Cursor" Value="Hand"/><Setter Property="Background" Value="#273242"/><Setter Property="Foreground" Value="White"/><Setter Property="BorderThickness" Value="0"/></Style>
- </Window.Resources>
+ Title="Opening Media Hub" Width="1050" Height="720" MinWidth="880" MinHeight="530" Background="{DynamicResource Ground}" Foreground="{DynamicResource Ink}" FontFamily="{StaticResource BodyFont}" FontSize="14" WindowStartupLocation="CenterScreen">
  <DockPanel Margin="18">
   <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
-   <TextBlock Text="Media Hub" FontSize="22" FontWeight="SemiBold" Margin="4,0,24,0"/>
+   <TextBlock Text="Media Hub" Style="{StaticResource Title}" Margin="4,0,24,0"/>
    <Button Content="Clear session" AutomationProperties.Name="Clear reader session and cookies" DockPanel.Dock="Right" Click="Clear"/>
    <Button Content="Close tab" AutomationProperties.Name="Close current tab" DockPanel.Dock="Right" Click="Remove"/>
    <Button Content="+ New tab" AutomationProperties.Name="Open new tab" DockPanel.Dock="Right" Click="NewTab"/>
@@ -14,15 +11,15 @@
   </DockPanel>
   <DockPanel DockPanel.Dock="Top" Name="Bar" IsEnabled="False">
    <Button Content="←" AutomationProperties.Name="Back" Click="Back" ToolTip="Back"/><Button Content="→" AutomationProperties.Name="Forward" Click="Forward" ToolTip="Forward"/>
-   <Button Content="Send to Studio" AutomationProperties.Name="Send direct media URL to NexCut Studio" DockPanel.Dock="Right" Name="Send" IsEnabled="False" Click="Pick" Background="#75E5CA" Foreground="#10151C"/>
+   <Button Content="Send to Studio" AutomationProperties.Name="Send direct media URL to Cutvia Studio" DockPanel.Dock="Right" Name="Send" IsEnabled="False" Click="Pick" Style="{StaticResource Primary}"/>
    <Button Content="Go" AutomationProperties.Name="Open HTTPS address or run search" DockPanel.Dock="Right" Click="Go"/>
-   <TextBox Name="Address" AutomationProperties.Name="Public HTTPS address or search query" KeyDown="Enter" MaxLength="4096" Margin="4" Padding="10,6" Background="#1E2734" Foreground="White" CaretBrush="White" BorderBrush="#435267" ToolTip="Public HTTPS address or search words"/>
+   <TextBox Name="Address" AutomationProperties.Name="Public HTTPS address or search query" KeyDown="Enter" MaxLength="4096" Margin="4" Padding="10,6" ToolTip="Public HTTPS address or search words"/>
   </DockPanel>
   <DockPanel DockPanel.Dock="Top" Margin="4,12">
-   <CheckBox Name="Cookies" AutomationProperties.Name="Allow session cookies for this site" Foreground="#CCD8E3" Content="Allow session cookies for this site" Click="ExceptionClick" DockPanel.Dock="Right" IsEnabled="False"/>
-   <TextBlock Name="Origin" Foreground="#75E5CA" TextTrimming="CharacterEllipsis"/>
+   <CheckBox Name="Cookies" AutomationProperties.Name="Allow session cookies for this site" Content="Allow session cookies for this site" Click="ExceptionClick" DockPanel.Dock="Right" IsEnabled="False"/>
+   <TextBlock Name="Origin" Foreground="{DynamicResource SectionInk}" TextTrimming="CharacterEllipsis"/>
   </DockPanel>
-  <TextBlock DockPanel.Dock="Bottom" Name="Status" AutomationProperties.LiveSetting="Polite" Margin="4,12,4,0" Foreground="#B6C5D6" TextWrapping="Wrap"/>
+  <TextBlock DockPanel.Dock="Bottom" Name="Status" AutomationProperties.LiveSetting="Polite" Margin="4,12,4,0" Foreground="{DynamicResource Muted}" TextWrapping="Wrap"/>
   <web:WebView2 Name="View" AutomationProperties.Name="Static reader page content" AllowExternalDrop="False"/>
  </DockPanel>
 </Window>

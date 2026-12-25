@@ -22,25 +22,19 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.nexcut.studio.BuildConfig
 import dev.nexcut.studio.ui.theme.*
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import dev.nexcut.studio.folderBytes
 import dev.nexcut.studio.byteSize
 import java.io.File
 
-private val Danger = Color(0xFFFF8A8A)
 
 @Composable
 internal fun SettingsSheet(
-    activity: Activity, account: Account, updates: UpdateCheck,
+    activity: Activity, updates: UpdateCheck,
     onDismiss: () -> Unit, onProjects: () -> Unit, onSample: (() -> Unit)?,
     clearTemporary: () -> Long? = { null },
 ) {
-    val scope = rememberCoroutineScope()
-    var working by remember { mutableStateOf(false) }
-    var message by remember { mutableStateOf<String?>(null) }
-    var confirmDelete by remember { mutableStateOf(false) }
     var checkUpdates by remember { mutableStateOf(updates.enabled) }
     var showNotices by remember { mutableStateOf(false) }
     // Sizes are read from disk each time Settings opens and after clearing; nothing is estimated.
@@ -51,69 +45,30 @@ internal fun SettingsSheet(
             folderBytes(File(activity.filesDir, "projects")) to folderBytes(activity.cacheDir)
         }
     }
-    LaunchedEffect(account) {
-        if (account.configured) { working = true; account.restore(); working = false }
-    }
 
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = SurfaceColor) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)
             .padding(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Text("Settings", style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
 
-            Card("Account") {
-                val user = account.user
-                when {
-                    !account.configured -> Text("Sign-in isn't set up in this build. Everything else works as usual.", color = Muted)
-                    user == null -> {
-                        Text("Optional. Editing and export work the same without an account. " +
-                            "Signing in only keeps your Google name and email for future account perks.", color = Muted)
-                        Button(onClick = {
-                            working = true; message = null
-                            scope.launch { message = account.signIn(activity); working = false }
-                        }, enabled = !working, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                            Text("Sign in with Google")
-                        }
-                    }
-                    else -> {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.size(40.dp).background(Action, CircleShape), contentAlignment = Alignment.Center) {
-                                Text((user.name ?: user.email).take(1).uppercase(), color = Color.White, fontWeight = FontWeight.Bold)
-                            }
-                            Column(Modifier.padding(start = 12.dp).weight(1f)) {
-                                user.name?.let { Text(it, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                                Text(user.email, color = Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            }
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedButton(onClick = {
-                                working = true
-                                scope.launch { account.signOut(activity); working = false; message = "Signed out." }
-                            }, enabled = !working, modifier = Modifier.heightIn(min = 48.dp)) { Text("Sign out") }
-                            TextButton(onClick = { confirmDelete = true }, enabled = !working,
-                                modifier = Modifier.heightIn(min = 48.dp)) { Text("Delete account", color = Danger) }
-                        }
-                    }
-                }
-                if (working) LinearProgressIndicator(Modifier.fillMaxWidth())
-                message?.let { Text(it, color = Lavender, fontSize = 13.sp) }
-            }
+            Card("Account and home cloud") { CloudCard() }
 
             Card("Privacy & network") {
-                Text("NexCut edits and exports without the internet. Your videos, music and projects never " +
+                Text("Cutvia edits and exports without the internet. Your videos, music and projects never " +
                     "leave this device. There are no ads, analytics or trackers.", color = Muted)
-                Text("It goes online only when you sign in with Google (optional) or when the update check below is on.",
+                Text("It goes online only for the home cloud you set up yourself, or when the update check below is on.",
                     color = Muted, fontSize = 13.sp)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("Check for updates once a day")
-                        Text("Asks GitHub for the latest NexCut version. Sends nothing about you.", color = Muted, fontSize = 13.sp)
+                        Text("Asks GitHub for the latest Cutvia version. Sends nothing about you.", color = Muted, fontSize = 13.sp)
                     }
                     Switch(checkUpdates, { checkUpdates = it; updates.enabled = it })
                 }
             }
 
             Card("Projects & storage") {
-                Text("Projects stay on this device. They are never uploaded.", color = Muted)
+                Text("Projects stay on this device unless you back them up to your home cloud.", color = Muted)
                 StorageRow("Projects and versions", sizes?.first)
                 StorageRow("Temporary export files", sizes?.second)
                 Text("Clearing temporary files removes leftover export renders only. Projects, versions and " +
@@ -131,12 +86,12 @@ internal fun SettingsSheet(
                         Text("Projects & recovery")
                     }
                 }
-                storageNote?.let { Text(it, color = Lavender, fontSize = 13.sp) }
+                storageNote?.let { Text(it, color = Mint, fontSize = 13.sp) }
             }
 
             Card("Help") {
-                HelpLine("Trim", "Drag the gold handles on the clip under the playhead, or open Trim in the tool bar.")
-                HelpLine("Split and delete", "Move the playhead, then use Split or Delete clip above the timeline.")
+                HelpLine("Trim", "Drag the green handles on the clip under the playhead, or open Trim in the tool bar.")
+                HelpLine("Split and delete", "Move the playhead, then use the buttons above the timeline to split, copy, reorder or delete a clip.")
                 HelpLine("Layers", "Tap a lane icon beside the timeline to hide text, video or music in the preview.")
                 HelpLine("Undo", "Undo and Redo above the timeline step through your edits.")
                 HelpLine("Export", "Export renders on this device at the size and frame rate you choose.")
@@ -165,7 +120,7 @@ internal fun SettingsSheet(
             title = { Text("Open-source licences") },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("NexCut Mobile is built with these libraries:", color = Muted)
+                    Text("Cutvia Mobile is built with these libraries:", color = Muted)
                     notices.forEach { notice ->
                         Column(Modifier.semantics(mergeDescendants = true) {}) {
                             Text(notice.name, fontWeight = FontWeight.Medium)
@@ -177,25 +132,6 @@ internal fun SettingsSheet(
             confirmButton = { TextButton({ showNotices = false }) { Text("Close") } })
     }
 
-    if (confirmDelete) {
-        AlertDialog(onDismissRequest = { confirmDelete = false },
-            title = { Text("Delete your account?") },
-            text = {
-                Text("This permanently deletes your NexCut account and the data stored with it " +
-                    "(your Google name, email and avatar link). It can't be undone.\n\n" +
-                    "Your videos and local projects stay on this device.")
-            },
-            confirmButton = {
-                TextButton({
-                    confirmDelete = false; working = true; message = null
-                    scope.launch {
-                        message = account.deleteAccount(activity) ?: "Account deleted."
-                        working = false
-                    }
-                }) { Text("Delete permanently", color = Danger) }
-            },
-            dismissButton = { TextButton({ confirmDelete = false }) { Text("Cancel") } })
-    }
 }
 
 @Composable

@@ -50,19 +50,28 @@ class UpdateCheck(context: Context, private val fetcher: ((String) -> Update?)? 
     }
 
     private fun fetch(repo: String): Update? {
-        val connection = URL("https://api.github.com/repos/$repo/releases/latest").openConnection() as HttpURLConnection
+        // Public test builds are prereleases, so /releases/latest is often empty.
+        val connection = URL("https://api.github.com/repos/$repo/releases?per_page=10").openConnection() as HttpURLConnection
         try {
             connection.connectTimeout = 5000
             connection.readTimeout = 5000
             connection.instanceFollowRedirects = false
             connection.setRequestProperty("Accept", "application/vnd.github+json")
-            connection.setRequestProperty("User-Agent", "NexCut-update-check")
+            connection.setRequestProperty("User-Agent", "Cutvia-update-check")
             if (connection.responseCode != 200) return null
             val text = connection.inputStream.use { it.readBytes().take(512 * 1024).toByteArray().decodeToString() }
-            val json = JSONObject(text)
-            val version = Versions.forProduct("NexCut Mobile", json.optString("tag_name"), json.optString("body"))
-                ?: return null
-            return Update(version, json.optString("html_url"))
+            val releases = org.json.JSONArray(text)
+            for (i in 0 until releases.length()) {
+                val json = releases.optJSONObject(i) ?: continue
+                if (json.optBoolean("draft")) continue
+                val version = Versions.forProduct("Cutvia Mobile", json.optString("tag_name"), json.optString("body"))
+                    ?: Versions.forProduct("NexCut Mobile", json.optString("tag_name"), json.optString("body"))
+                    ?: continue
+                val page = json.optString("html_url")
+                if (!page.startsWith("https://github.com/")) continue
+                return Update(version, page)
+            }
+            return null
         } finally { connection.disconnect() }
     }
 

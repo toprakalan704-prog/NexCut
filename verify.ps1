@@ -1,4 +1,4 @@
-# Run from a checkout with JDK 17 and Android SDK 36.
+# Run from a checkout with JDK 21 and Android SDK 37.
 $ErrorActionPreference = 'Stop'
 $localWork = Join-Path $PSScriptRoot '..\..\work'
 $jdk = Join-Path $localWork 'jdk17.0.21_1'
@@ -10,8 +10,9 @@ if (!$env:JAVA_HOME -and (Test-Path "$jdk\bin\java.exe")) {
 if (!$env:ANDROID_HOME) {
     $env:ANDROID_HOME = Join-Path $env:LOCALAPPDATA 'Android\Sdk'
 }
-if (!(Test-Path "$env:ANDROID_HOME\platforms\android-36\android.jar")) {
-    throw 'Install SDK Platform 36 or set ANDROID_HOME.'
+$platform = @('android-37.0','android-37') | Where-Object { Test-Path "$env:ANDROID_HOME\platforms\$_\android.jar" } | Select-Object -First 1
+if (!$platform) {
+    throw 'Install SDK Platform 37 or set ANDROID_HOME.'
 }
 Push-Location $PSScriptRoot
 try {
@@ -19,14 +20,16 @@ try {
     if ($LASTEXITCODE) { throw "Gradle failed ($LASTEXITCODE)" }
     $apk = 'app\build\outputs\apk\debug\app-debug.apk'
     $bundle = 'app\build\outputs\bundle\release\app-release.aab'
-    & "$env:ANDROID_HOME\build-tools\35.0.0\apksigner.bat" verify --verbose $apk
+    $buildTools = (Get-ChildItem -LiteralPath "$env:ANDROID_HOME\build-tools" -Directory | Sort-Object Name -Descending | Select-Object -First 1).FullName
+    if (!$buildTools) { throw 'Install Android SDK Build-Tools.' }
+    & "$buildTools\apksigner.bat" verify --verbose $apk
     if ($LASTEXITCODE) { throw 'APK signature verification failed' }
-    & "$env:ANDROID_HOME\build-tools\35.0.0\zipalign.exe" -c -P 16 4 $apk
+    & "$buildTools\zipalign.exe" -c -P 16 4 $apk
     if ($LASTEXITCODE) { throw 'APK alignment check failed' }
     $signedRelease = "app/build/outputs/apk/release/app-release.apk"
     if (Test-Path $signedRelease) { Write-Host "Signed release built. Check it with: .\Check-AndroidRelease.ps1 -Apk $signedRelease -CertificateSha256 <your release cert SHA-256>" }
     else { & "$PSScriptRoot/Check-AndroidRelease.ps1" -Apk "app/build/outputs/apk/release/app-release-unsigned.apk" -InspectUnsigned }
-    $permissions = & "$env:ANDROID_HOME\build-tools\35.0.0\aapt.exe" dump permissions $apk
+    $permissions = & "$buildTools\aapt.exe" dump permissions $apk
     if ($LASTEXITCODE) { throw 'Cannot read APK permissions' }
     # Allow-list: INTERNET (optional sign-in + update check, docs/NETWORK.md) and the
     # signature-level receiver permission AndroidX adds. Anything else fails the build.

@@ -1,9 +1,0 @@
-<!-- Copy to account.local.props (gitignored) to enable optional sign-in in NexCut Studio.
-     Only PUBLIC values belong here: the project URL and the publishable (anon) key.
-     Never put the service role / secret key in this file or anywhere in the app. -->
-<Project>
-  <PropertyGroup>
-    <NexCutSupabaseUrl>https://YOUR-PROJECT-REF.supabase.co</NexCutSupabaseUrl>
-    <NexCutSupabasePublishableKey>sb_publishable_...</NexCutSupabasePublishableKey>
-  </PropertyGroup>
-</Project>

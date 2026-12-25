@@ -145,7 +145,7 @@ public partial class Studio
         await ExerciseReview(net,picked,dest,log,()=>Volatile.Read(ref requests));
         var restored=await Local.Open(Local.Recovery,default);
         var note=restored.Credits?.Single();
-        if(note?.Creator!="NexCut Studio"||note.Path!=dest||note.Domain!=origin.IdnHost||note.License!="Original recording"||!note.Uses.Contains("Local editing"))throw new Exception("Lost attribution");
+        if(note?.Creator!="Cutvia Studio"||note.Path!=dest||note.Domain!=origin.IdnHost||note.License!="Original recording"||!note.Uses.Contains("Local editing"))throw new Exception("Lost attribution");
         if(File.ReadAllText(Local.Recovery).Contains(picked.AbsoluteUri))throw new Exception("Full URL retained");
         log("PASS credit fields and domain restored without download URL");
         await CheckCredits(root,log);

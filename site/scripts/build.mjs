@@ -4,12 +4,10 @@
 //   node scripts/build.mjs --offline  build from release.fallback.json only
 //
 // Environment (all optional, set them in Vercel → Settings → Environment Variables):
-//   NEXCUT_SUPABASE_URL                https://<ref>.supabase.co   (enables /delete-account)
-//   NEXCUT_SUPABASE_PUBLISHABLE_KEY    publishable / anon key only. Never the service role key.
 //   GITHUB_TOKEN                       raises the GitHub API rate limit during builds
 //   NEXCUT_CONTACT_EMAIL               public contact address; overrides contactEmail in release.config.json
 //
-// The contact address is printed on /privacy, /terms and /delete-account. The build refuses personal
+// The contact address is printed on /privacy and /terms when set. The build refuses personal
 // webmail addresses (Gmail, Outlook, iCloud and similar) so a private mailbox is never published.
 //
 // Release details come from the GitHub API at build time. If that fails, the last good
@@ -27,10 +25,48 @@ const ASSETS = [".css", ".svg", ".png", ".jpg", ".webp", ".ico", ".js", ".woff2"
 
 const escape = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
-function productVersion(product, tag, notes) {
-  // Same convention as the Android update check: "NexCut Mobile 0.2.0-alpha01" in the notes.
-  const match = new RegExp(product.replace(/ /g, "\\s+") + "\\s+v?(\\d[\\w.\\-]*)", "i").exec(notes || "");
-  return match ? match[1] : String(tag || "").replace(/^v/, "");
+function productVersion(product, tag, notes, legacyProduct) {
+  // Same convention as the Android update check: "Cutvia Mobile 0.3.0" in the notes.
+  const names = [product, legacyProduct].filter(Boolean);
+  for (const name of names) {
+    const labeled = new RegExp(name.replace(/ /g, "\\s+") + "[\\s\\S]{0,80}?v?(\\d+\\.\\d+\\.\\d+[\\w.\\-]*)", "i").exec(notes || "");
+    if (labeled) return labeled[1];
+    const simple = new RegExp(name.replace(/ /g, "\\s+") + "\\s+v?(\\d[\\w.\\-]*)", "i").exec(notes || "");
+    if (simple) return simple[1];
+  }
+  return String(tag || "").replace(/^v/, "");
+}
+
+function githubHeaders() {
+  const headers = { Accept: "application/vnd.github+json", "User-Agent": "nexcut-site-build" };
+  if (process.env.GITHUB_TOKEN) headers.Authorization = `Bearer ${process.env.GITHUB_TOKEN}`;
+  return headers;
+}
+
+function assetNames(key) {
+  return [config[key].asset, ...(config[key].aliases || [])].filter(Boolean);
+}
+
+function readAsset(asset) {
+  const sha = /^sha256:([0-9a-f]{64})$/i.exec(asset.digest || "");
+  return {
+    name: asset.name,
+    size: asset.size,
+    sha256: sha ? sha[1].toLowerCase() : null,
+    url: asset.browser_download_url,
+  };
+}
+
+/** Prefer the official Cutvia file name on any release, then older published aliases. */
+function pickAsset(releases, key) {
+  for (const name of assetNames(key)) {
+    for (const release of releases) {
+      const asset = (release.assets || []).find((item) => item.name === name);
+      const expected = `https://github.com/${config.owner}/${config.repo}/releases/download/`;
+      if (asset?.browser_download_url?.startsWith(expected)) return { release, asset: readAsset(asset) };
+    }
+  }
+  return null;
 }
 
 function mib(bytes) {
@@ -60,28 +96,28 @@ function notesHtml(md) {
 }
 
 async function fetchRelease() {
-  const url = `https://api.github.com/repos/${config.owner}/${config.repo}/releases/latest`;
-  const headers = { Accept: "application/vnd.github+json", "User-Agent": "nexcut-site-build" };
-  if (process.env.GITHUB_TOKEN) headers.Authorization = `Bearer ${process.env.GITHUB_TOKEN}`;
-  const response = await fetch(url, { headers, signal: AbortSignal.timeout(10000) });
+  // /releases/latest ignores prereleases, and the public test builds are prereleases.
+  const url = `https://api.github.com/repos/${config.owner}/${config.repo}/releases?per_page=30`;
+  const response = await fetch(url, { headers: githubHeaders(), signal: AbortSignal.timeout(10000) });
   if (response.status === 404) return { state: "none", checked: new Date().toISOString() };
   if (!response.ok) throw new Error(`GitHub API ${response.status}`);
-  const body = await response.json();
-  const asset = (name) => {
-    const a = (body.assets || []).find((x) => x.name === name);
-    if (!a) return null;
-    const sha = /^sha256:([0-9a-f]{64})$/i.exec(a.digest || "");
-    return { size: a.size, sha256: sha ? sha[1].toLowerCase() : null };
-  };
+  const releases = (await response.json()).filter((release) => !release.draft);
+  const android = pickAsset(releases, "android");
+  const windows = pickAsset(releases, "windows");
+  if (!android && !windows) return { state: "none", checked: new Date().toISOString() };
+  const primary = android?.release || windows.release;
   return {
     state: "ok",
     checked: new Date().toISOString(),
-    tag: body.tag_name,
-    published: body.published_at,
-    page: body.html_url,
-    notes: String(body.body || "").slice(0, 20000),
-    android: asset(config.android.asset),
-    windows: asset(config.windows.asset),
+    tag: primary.tag_name,
+    published: primary.published_at,
+    page: primary.html_url,
+    notes: String(primary.body || "").slice(0, 20000),
+    prerelease: Boolean(android?.release.prerelease || windows?.release.prerelease),
+    android: android?.asset || null,
+    windows: windows?.asset || null,
+    androidRelease: android ? { tag: android.release.tag_name, notes: String(android.release.body || ""), prerelease: Boolean(android.release.prerelease) } : null,
+    windowsRelease: windows ? { tag: windows.release.tag_name, notes: String(windows.release.body || ""), prerelease: Boolean(windows.release.prerelease) } : null,
   };
 }
 
@@ -113,20 +149,23 @@ function releaseVars(release) {
     "release.has-notes": release.state === "ok" && Boolean(release.notes),
     "release.status": "",
   };
-  if (release.state === "none") vars["release.status"] = "No public release yet. The downloads appear here as soon as the first release is published.";
-  else if (release.stale && release.state === "ok") vars["release.status"] = "Release details couldn’t be refreshed when this page was built and may be out of date. The download buttons always point to the latest release.";
-  else if (release.state === "unknown") vars["release.status"] = "Release details are unavailable right now. The download buttons always point to the latest release.";
+  if (release.state === "none") vars["release.status"] = "No public build is on GitHub Releases yet.";
+  else if (release.state === "ok" && release.prerelease) vars["release.status"] = "These are public test builds. Check the SHA-256 before you install.";
+  else if (release.stale && release.state === "ok") vars["release.status"] = "Release details couldn’t be refreshed when this page was built and may be out of date.";
+  else if (release.state === "unknown") vars["release.status"] = "Release details are unavailable right now.";
 
   for (const key of ["android", "windows"]) {
     const asset = release[key];
+    const meta = release[`${key}Release`] || {};
     const known = release.state === "ok";
-    vars[`${key}.url`] = `${base}/releases/latest/download/${config[key].asset}`;
-    vars[`${key}.file`] = config[key].asset;
-    // Without fresh data we still offer the link; it resolves to whatever is latest.
-    vars[`${key}.available`] = known ? Boolean(asset) : release.state !== "none";
-    vars[`${key}.version`] = known ? productVersion(config[key].product, release.tag, release.notes) : "";
+    vars[`${key}.url`] = asset?.url || "";
+    vars[`${key}.file`] = asset?.name || config[key].asset;
+    // No button without a published file on the public releases repo.
+    vars[`${key}.available`] = known && Boolean(asset?.url);
+    vars[`${key}.version`] = known && asset ? productVersion(config[key].product, meta.tag || release.tag, meta.notes || release.notes, config[key].legacyProduct) : "";
     vars[`${key}.size`] = asset ? mib(asset.size) : "";
     vars[`${key}.sha256`] = asset?.sha256 || "";
+    vars[`${key}.needs`] = key === "android" ? "Android 17" : "Windows 11 version 26H2, 64-bit";
   }
   return vars;
 }
@@ -156,25 +195,14 @@ function pageMeta(source) {
   return { meta, body: match ? source.slice(match[0].length) : source };
 }
 
-const supabaseUrl = (process.env.NEXCUT_SUPABASE_URL || "").trim().replace(/\/+$/, "");
-const supabaseKey = (process.env.NEXCUT_SUPABASE_PUBLISHABLE_KEY || "").trim();
-if (supabaseKey && /service_role|sb_secret_/.test(supabaseKey + atobSafe(supabaseKey))) {
-  throw new Error("NEXCUT_SUPABASE_PUBLISHABLE_KEY looks like a secret / service role key. Use the publishable key.");
-}
-if (supabaseUrl && !/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(supabaseUrl)) {
-  throw new Error("NEXCUT_SUPABASE_URL must look like https://<ref>.supabase.co");
-}
-function atobSafe(key) {
-  try { return Buffer.from(key.split(".")[1] || "", "base64").toString("utf8"); } catch { return ""; }
-}
-
 function publicContact() {
   const address = (process.env.NEXCUT_CONTACT_EMAIL || config.contactEmail || "").trim();
+  if (!address) return ""; // the pages leave the contact line out
   if (!/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(address)) throw new Error("Set a valid public contact email.");
   const personal = /@(gmail|googlemail|outlook|hotmail|live|msn|yahoo|ymail|icloud|me|mac|proton|protonmail|pm|yandex|aol|gmx|mail)\.[a-z.]+$/i;
   // Never echo the address: build logs can be public.
   if (personal.test(address)) throw new Error("The contact email is a personal mailbox and would be published on " +
-    "/privacy, /terms and /delete-account. Use a project address, for example via NEXCUT_CONTACT_EMAIL.");
+    "/privacy and /terms. Use a project address, for example via NEXCUT_CONTACT_EMAIL.");
   return address;
 }
 
@@ -186,7 +214,6 @@ const vars = {
   "contact": publicContact(),
   "policies-updated": config.policiesUpdated,
   "year": String(Math.max(year, 2026)),
-  "account.configured": Boolean(supabaseUrl && supabaseKey),
 };
 
 await rm(out, { recursive: true, force: true });
@@ -204,7 +231,4 @@ for (const page of PAGES) {
 for (const name of await readdir(root)) {
   if (ASSETS.includes(extname(name)) && name !== "release.config.json") await copyFile(join(root, name), join(out, name));
 }
-// The deletion page reads this; it holds only the public URL and publishable key.
-await writeFile(join(out, "account-config.js"),
-  `window.NEXCUT_ACCOUNT=${JSON.stringify(supabaseUrl && supabaseKey ? { url: supabaseUrl, key: supabaseKey } : null)};\n`);
-console.log(`built ${PAGES.length} pages into dist/ (account deletion ${vars["account.configured"] ? "on" : "off"})`);
+console.log(`built ${PAGES.length} pages into dist/`);

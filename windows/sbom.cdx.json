@@ -5,8 +5,8 @@
   "metadata": {
     "component": {
       "type": "application",
-      "name": "NexCut Studio",
-      "version": "0.5.0-dev"
+      "name": "Cutvia Studio",
+      "version": "0.6.0-dev"
     }
   },
   "components": [

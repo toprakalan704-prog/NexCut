@@ -38,7 +38,7 @@ class ExportPlanTest {
 
     @Test fun summaryMatchesSelection() {
         val s = ExportSettings(720, 24, true, 50)
-        assertEquals("1280×720 · 24 fps · MP4 · HEVC · ~${ExportPlan.formatBytes(ExportPlan.estimateBytes(ExportPlan.bitrate(720, 24.0, true, 50), 30_000))}",
+        assertEquals("1280×720 · 24 fps · MP4 · HEVC · up to ${ExportPlan.formatBytes(ExportPlan.estimateBytes(ExportPlan.bitrate(720, 24.0, true, 50), 30_000))}",
             ExportPlan.summary(s, phone30, 1280, 720, 30_000))
     }
 

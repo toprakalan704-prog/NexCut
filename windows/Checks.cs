@@ -73,7 +73,7 @@ static class Checks
         Log(video.Info+" "+music.Info+" "+image.Info);
         var p=new Project([video,music,image],[new Clip(video,1,11,Fade:.2)],music);
         p=p.Split(0,5);
-        p.Clips[0]=p.Clips[0] with {Title="NexCut • 50% 'test' : [local]"};
+        p.Clips[0]=p.Clips[0] with {Title="Cutvia • 50% 'test' : [local]"};
         p.Clips[1]=p.Clips[1] with {Turns=1,Crop=10,Mono=true,Dip=true};
         for(int rev=0;rev<10;rev++)Local.Save(p,Local.Recovery);
         Require(Local.Revisions().Count()==8,"bounded revisions");

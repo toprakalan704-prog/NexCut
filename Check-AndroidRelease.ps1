@@ -12,7 +12,9 @@ $ErrorActionPreference='Stop'
 $apkPath=(Resolve-Path -LiteralPath $Apk).Path
 if([IO.Path]::GetExtension($apkPath) -ne '.apk'){throw 'Expected a standalone APK'}
 $sdk=if($env:ANDROID_HOME){$env:ANDROID_HOME}else{Join-Path $env:LOCALAPPDATA 'Android/Sdk'}
-$tools=Join-Path $sdk 'build-tools/35.0.0'
+$toolsDir=Join-Path $sdk 'build-tools'
+$tools=(Get-ChildItem -LiteralPath $toolsDir -Directory | Sort-Object Name -Descending | Select-Object -First 1).FullName
+if(!$tools){throw 'Install Android SDK Build-Tools or set ANDROID_HOME.'}
 $meta= & "$tools/aapt.exe" dump badging $apkPath
 if($LASTEXITCODE){throw 'Cannot inspect APK'}
 $info=$meta -join "`n"
@@ -22,7 +24,7 @@ $code=[int]$Matches[1]
 $version=$Matches[2]
 $gradle=Get-Content -LiteralPath "$PSScriptRoot/app/build.gradle" -Raw
 if(!$gradle.Contains("versionName '$version'") -or $gradle -notmatch "(?m)^\s*versionCode\s+$code\s*$"){throw 'Version differs from source'}
-foreach($field in "sdkVersion:'26'","targetSdkVersion:'36'","application-label:'NexCut Mobile'"){
+foreach($field in "sdkVersion:'37'","targetSdkVersion:'37'","application-label:'Cutvia'"){
     if($field -notin $meta){throw "Unexpected manifest field. Expected $field"}
 }
 $abiLine=@($meta | Where-Object {$_ -like 'native-code:*'})
@@ -53,7 +55,7 @@ if($PSCmdlet.ParameterSetName -eq 'Signed'){
 }
 [ordered]@{
     status=$state; applicationId='dev.nexcut.studio'; version=$version; versionCode=$code
-    minimumApi=26; targetApi=36; bytes=(Get-Item -LiteralPath $apkPath).Length
+    minimumApi=37; targetApi=37; bytes=(Get-Item -LiteralPath $apkPath).Length
     sha256=$fileHash; fileHashCompared=[bool]$ExpectedFileSha256
     certificateSha256=$CertificateSha256; permissions=@($permissions)
     nativeCode=$abiLine

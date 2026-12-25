@@ -2,14 +2,14 @@ param(
     [Parameter(Mandatory)][string]$Media,
     [Parameter(Mandatory)][string]$Destination,
     [string]$Compiler,
-    [string]$ReleaseTag='0.5.0-dev'
+    [string]$ReleaseTag='0.6.0-dev'
 )
 $ErrorActionPreference='Stop'
 $env:DOTNET_CLI_TELEMETRY_OPTOUT='1'
 $Media=(Resolve-Path -LiteralPath $Media).Path
 $Destination=[IO.Path]::GetFullPath($Destination)
 if ($ReleaseTag -notmatch '^\d+\.\d+\.\d+(-dev)?$') { throw 'Expected x.y.z or x.y.z-dev' }
-$stage=Join-Path $Destination 'NexCut-Windows'
+$stage=Join-Path $Destination 'Cutvia-Windows'
 $tools=Join-Path $stage 'tools'
 $notices=Join-Path $stage 'notices'
 New-Item -ItemType Directory -Force $tools,$notices | Out-Null
@@ -37,13 +37,13 @@ try {
     foreach($item in 'LICENSE.txt','NOTICE.txt'){
         Copy-Item -LiteralPath "$packages/microsoft.web.webview2/1.0.4314.35/$item" -Destination "$notices/WebView2-$item"
     }
-    Copy-Item -LiteralPath AngleSharp-MIT.txt -Destination $notices
+    Copy-Item -LiteralPath AngleSharp-MIT.txt,'Fonts/Inter-OFL.txt','Fonts/Manrope-OFL.txt' -Destination $notices
     dotnet publish -c Release --no-restore @properties -o "$PSScriptRoot\out"
     if($LASTEXITCODE){throw 'Publish failed'}
-    Copy-Item -LiteralPath "$PSScriptRoot\out\NexCut.exe" -Destination $stage
+    Copy-Item -LiteralPath "$PSScriptRoot\out\Cutvia.exe" -Destination $stage
     if($Compiler){
         & $Compiler /Qp "/DStage=$stage" "/DDestination=$Destination" "/DReleaseTag=$ReleaseTag" Setup.iss
         if($LASTEXITCODE){throw 'Installer failed'}
     }
-    Get-FileHash "$stage\NexCut.exe","$tools\*.exe"
+    Get-FileHash "$stage\Cutvia.exe","$tools\*.exe"
 } finally { Pop-Location }

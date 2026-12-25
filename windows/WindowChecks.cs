@@ -67,6 +67,9 @@ public partial class Studio
             win.PreviewEdit(win,new());
             for(int n=0;n<600&&!win.playing;n++)await Task.Delay(20);
             if(!win.playing)throw new Exception("Counter preview did not start");
+            // "playing" can be set a moment before the video has its size on screen.
+            for(int n=0;n<200&&(win.Player.ActualWidth<1||win.Player.ActualHeight<1);n++)await Task.Delay(10);
+            if(win.Player.ActualWidth<1||win.Player.ActualHeight<1)throw new Exception("Counter preview has no size");
             var ids=new HashSet<int>();
             int samples=0;
             var clock=Stopwatch.StartNew();
@@ -126,22 +129,24 @@ public partial class Studio
             if(!pass)throw new Exception(name);
             Log("PASS "+name);
         }
-        void Snapshot(string file){
-            win.UpdateLayout();
-            var bitmap=new RenderTargetBitmap((int)win.ActualWidth,(int)win.ActualHeight,96,96,PixelFormats.Pbgra32);
-            bitmap.Render(win);
+        void Snapshot(string file,Window? other=null){
+            var view=other??win;
+            view.UpdateLayout();
+            var bitmap=new RenderTargetBitmap((int)view.ActualWidth*2,(int)view.ActualHeight*2,192,192,PixelFormats.Pbgra32);
+            bitmap.Render(view);
             var png=new PngBitmapEncoder();
             png.Frames.Add(BitmapFrame.Create(bitmap));
             using var output=File.Create(At(file));
             png.Save(output);
         }
         if(mode=="--window-shot"){
+            if(12.5.ToString("0.0")!="12.5")throw new Exception("Number format depends on the PC language");
             // Workspace screenshots with real thumbnails and waveforms (test builds only).
             Engine.VisualsEnabled=true;
-            await win.LoadFiles([At("test.mp4"),At("card.png"),At("bed.wav")]);
-            win.Bin.SelectedIndex=0;win.Add(win,new());
+            await win.LoadFiles([At("Nightfall.mp4"),At("Harbour.mp4"),At("Evening.wav")]);
+            win.Bin.SelectedIndex=1;win.Add(win,new());
             win.Bin.SelectedIndex=2;win.Soundtrack(win,new());
-            win.Track.SelectedIndex=1;win.Caption.Text="Field test";win.Apply(win,new());
+            win.Track.SelectedIndex=1;win.Caption.Text="First light";win.LookBox.SelectedIndex=2;win.Contrast.Value=20;win.Apply(win,new());
             win.Track.SelectedIndex=0;
             for(int i=0;i<300&&(win.BedWave.Data==null||win.clipThumbs.Any(t=>t.Background is not ImageBrush));i++)await Task.Delay(100);
             Require(win.BedWave.Data!=null&&win.clipThumbs.All(t=>t.Background is ImageBrush),"timeline thumbnails and waveforms");
@@ -150,6 +155,22 @@ public partial class Studio
                 win.Width=w;win.Height=h;await Task.Delay(400);
                 Snapshot($"studio-{w}.png");
             }
+            async Task Dialog(Window dialog,string file){
+                dialog.Owner=win;dialog.ShowActivated=false;dialog.Show();
+                await Task.Delay(500);Snapshot(file,dialog);dialog.Close();
+            }
+            await Dialog(new ExportDialog(await Engine.Analyze(win.model,default),win.model.Duration,false,default),"export.png");
+            await Dialog(new AccountWindow(win.model,"Holiday"),"cloud.png");
+            await Dialog(new AudioLab(win,win.model,0,4,_=>{}),"audio-lab.png");
+            win.ShowShortcuts(win,new());await Task.Delay(200);Snapshot("shortcuts.png");win.HideShortcuts(win,new());
+            // The rendered preview shows that titles and color reach the picture.
+            win.Track.SelectedIndex=1;win.PreviewEdit(win,new());
+            for(int i=0;i<600&&win.job!=null;i++)await Task.Delay(100);
+            Require(win.preview!=null&&File.Exists(win.preview),"graded preview render");
+            File.Copy(win.preview!,At("graded.mp4"));
+            for(int i=0;i<200&&win.Welcome.Visibility==Visibility.Visible;i++)await Task.Delay(100);
+            Log("Preview player: "+(win.Welcome.Visibility==Visibility.Visible?"did not open here. ":"open. ")+win.Status.Text);
+            await Task.Delay(1000);Snapshot("preview.png");
             win.GuidesToggle.IsChecked=true;win.ToggleGuides(win,new());win.Theme(win,new());
             win.Width=1440;win.Height=900;await Task.Delay(400);
             Snapshot("studio-light-guides.png");
@@ -157,7 +178,7 @@ public partial class Studio
         }
         if(mode=="--window-edit"){
             await win.LoadFiles([At("test.mp4"),At("card.png"),At("bed.wav")]);
-            win.StartAt.Text="1";win.EndAt.Text="11";win.Fade.Text="0.15";win.Caption.Text="NexCut   /   Field test";
+            win.StartAt.Text="1";win.EndAt.Text="11";win.Fade.Text="0.15";win.Caption.Text="Cutvia   /   Field test";
             win.Apply(win,new());
             win.Seek.Value=5;win.Split(win,new());
             win.Bin.SelectedIndex=2;win.Soundtrack(win,new());

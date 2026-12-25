@@ -1,3 +1,11 @@
+# Cutvia Mobile 0.3.0-alpha01 and Cutvia Studio 0.6.0-dev · test builds, not released
+
+- Renamed from NexCut to Cutvia, with a new logo, the white, green, black and dark blue theme, and Manrope and Inter fonts.
+- Mobile: color looks and sliders, canvas formats, duplicate and move for clips, a new tool bar and safe-area guides. Android 17 only.
+- Studio: color looks and sliders, duplicate, safe-area guides, preview badges, a light theme to match. Windows 11 26H2 only.
+- Optional backup to your own home cloud server with Google, Microsoft or email sign-in. It replaces the Supabase sign-in.
+- New website.
+
 # NexCut Mobile 0.2.0-alpha03-rev4 · test build, not released
 
 - versionCode 11, installs over rev3.

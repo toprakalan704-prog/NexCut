@@ -30,7 +30,7 @@ try {
     if($LASTEXITCODE){throw 'VFR fixture failed'}
     $before=(Get-FileHash test.mp4).Hash
     foreach($mode in '--check','--window-edit','--window-recover','--window-audio','--window-frames','--window-profile','--window-hub'){
-        $proc=Start-Process "$bin\NexCut.exe" -WindowStyle Hidden -ArgumentList ($mode+' "'+$runDir+'"') -PassThru
+        $proc=Start-Process "$bin\Cutvia.exe" -WindowStyle Hidden -ArgumentList ($mode+' "'+$runDir+'"') -PassThru
         if($mode -eq '--window-edit'){
             for($i=0;$i -lt 200 -and !$proc.HasExited;$i++){
                 Start-Sleep -Milliseconds 100

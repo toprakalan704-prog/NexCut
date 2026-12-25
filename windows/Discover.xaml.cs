@@ -46,7 +46,7 @@ public partial class Discover:Window
                     if(e.IsUserInitiated&&links.TryGetValue(e.Uri,out var target))
                         Dispatcher.InvokeAsync(()=>Visit(target));
                 };
-                Title="Media Hub  ·  NexCut Studio";
+                Title="Media Hub  ·  Cutvia Studio";
                 Bar.IsEnabled=true;NewTab(this,new());Ready.SetResult();
             }catch(Exception ex){Status.Text="Reader unavailable. Check Microsoft Edge WebView2. "+ex.Message;Ready.TrySetException(ex);}
         };
@@ -101,7 +101,7 @@ public partial class Discover:Window
     }
     const string Home="<h1>Find media you can use</h1><p>Paste a direct HTTPS file link or search for a public page. Search terms go to DuckDuckGo. Sites see your requests.</p><p>This temporary reader shows text and links. Scripts, popups, embedded trackers and third-party cookies are blocked. Interactive sites and logins may be unavailable.</p><h2>Bring it into Studio</h2><p>Open a direct MP4, MOV, M4A, WAV, FLAC, MP3, JPEG or PNG link. Confirm your rights and choose a new local filename. Use official exports for streaming services.</p>";
     string document="";
-    void Draw(string html){var content="<!doctype html><meta charset=utf-8><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'\"><style>body{background:#171e28;color:#c5d2e2;max-width:740px;margin:6vh auto;padding:0 32px;font:17px/1.55 Segoe UI;overflow-wrap:anywhere}h1,h2{color:white;font-weight:600}a{display:block;color:#75e5ca;text-decoration:none;border-bottom:1px solid #334252;padding:12px 0}a:hover{text-decoration:underline}small{display:block;color:#aabacf}</style>"+html; document="data:text/html;charset=utf-8;base64,"+Convert.ToBase64String(Encoding.UTF8.GetBytes(content));View.NavigateToString(content);}
+    void Draw(string html){var content="<!doctype html><meta charset=utf-8><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'\"><style>body{background:#05080f;color:#a3b3cc;max-width:740px;margin:6vh auto;padding:0 32px;font:17px/1.55 Segoe UI;overflow-wrap:anywhere}h1,h2{color:white;font-weight:600}a{display:block;color:#2fd08c;text-decoration:none;border-bottom:1px solid #2b4066;padding:12px 0}a:hover{text-decoration:underline}small{display:block;color:#a3b3cc}</style>"+html; document="data:text/html;charset=utf-8;base64,"+Convert.ToBase64String(Encoding.UTF8.GetBytes(content));View.NavigateToString(content);}
     internal async Task Visit(Uri? u,bool add=true){
         pending?.Cancel();
         using var request=new CancellationTokenSource();pending=request;
