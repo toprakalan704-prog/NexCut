@@ -15,7 +15,7 @@ Start in the supplied repository root. SDK and verified tool directories on this
     .\Test.ps1 -Media "$w\media" -Run "$w\run-$([guid]::NewGuid())"
     .\Build.ps1 -Media "$w\media" -Destination "$w\local-package" -Compiler "$w\inno\ISCC.exe"
 
-    .\VerifyRelease.ps1 -Destination "$w\local-package"
+    .\VerifyRelease.ps1 -Destination "$w\local-package" -RequireInstaller
 
 The test script terminates only its own test editor after a ready marker. Keep the disposable run directory for evidence. The build script stages a self-contained portable folder. Omit Compiler for a portable-only build. Test and publish use separate lockfiles. Restore may contact NuGet. No pipeline was enabled.
 
