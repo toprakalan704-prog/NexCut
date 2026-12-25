@@ -34,6 +34,7 @@ jobs:
       - run: |
           test -f site/dist/index.html
           ! grep -rq 'download/[^"]*/NexCut-' site/dist  # old builds must never be offered
+          node -e "const c=require('./site/release.config.json'); if(c.windows.asset!=='Cutvia-Studio-Setup.exe'||c.repo!=='nexcut-releases') process.exit(1)"
   windows:
     runs-on: windows-latest
     timeout-minutes: 40

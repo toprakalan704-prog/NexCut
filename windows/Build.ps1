@@ -12,7 +12,29 @@ if ($ReleaseTag -notmatch '^\d+\.\d+\.\d+(-dev)?$') { throw 'Expected x.y.z or x
 $stage=Join-Path $Destination 'Cutvia-Windows'
 $tools=Join-Path $stage 'tools'
 $notices=Join-Path $stage 'notices'
-New-Item -ItemType Directory -Force $tools,$notices | Out-Null
+$installer=Join-Path $Destination 'Cutvia-Studio-Setup.exe'
+New-Item -ItemType Directory -Force $Destination,$tools,$notices | Out-Null
+function Find-DotNetNotice([string]$Name){
+    $roots=@()
+    if($env:DOTNET_ROOT){$roots+=$env:DOTNET_ROOT}
+    $cmd=Get-Command dotnet.exe -ErrorAction SilentlyContinue
+    if(!$cmd){$cmd=Get-Command dotnet -ErrorAction SilentlyContinue}
+    if($cmd){$roots+=(Split-Path $cmd.Source)}
+    if($env:ProgramFiles){$roots+=(Join-Path $env:ProgramFiles 'dotnet')}
+    foreach($root in $roots | Select-Object -Unique){
+        $path=Join-Path $root $Name
+        if(Test-Path -LiteralPath $path){return $path}
+        $sdkRoot=Join-Path $root 'sdk'
+        if(Test-Path -LiteralPath $sdkRoot){
+            $nested=Get-ChildItem -LiteralPath $sdkRoot -Directory -ErrorAction SilentlyContinue |
+                ForEach-Object { Join-Path $_.FullName $Name } |
+                Where-Object { Test-Path -LiteralPath $_ } |
+                Select-Object -First 1
+            if($nested){return $nested}
+        }
+    }
+    throw "Missing $Name next to the .NET SDK"
+}
 Push-Location $PSScriptRoot
 try {
     $hashes=@{
@@ -27,8 +49,7 @@ try {
     Copy-Item -LiteralPath "$Media\LICENSE" -Destination "$notices\FFmpeg-GPL.txt"
     Copy-Item -LiteralPath "$Media\README.txt" -Destination "$notices\FFmpeg-build.txt"
     Copy-Item -LiteralPath 'NOTICE.md','sbom.cdx.json','assets.json' -Destination $notices
-    $sdk=Split-Path (Get-Command dotnet.exe).Source
-    Copy-Item -LiteralPath "$sdk\LICENSE.txt","$sdk\ThirdPartyNotices.txt" -Destination $notices
+    Copy-Item -LiteralPath (Find-DotNetNotice 'LICENSE.txt'),(Find-DotNetNotice 'ThirdPartyNotices.txt') -Destination $notices
     $properties=@('-r','win-x64','-p:SelfContained=true','-p:PublishSingleFile=true','-p:IncludeNativeLibrariesForSelfExtract=true','-p:EnableCompressionInSingleFile=true',"-p:Version=$ReleaseTag")
     $properties += "-p:NuGetLockFilePath=$PSScriptRoot\publish.lock.json"
     dotnet restore --locked-mode @properties
@@ -42,8 +63,11 @@ try {
     if($LASTEXITCODE){throw 'Publish failed'}
     Copy-Item -LiteralPath "$PSScriptRoot\out\Cutvia.exe" -Destination $stage
     if($Compiler){
+        if(!(Test-Path -LiteralPath $Compiler)){throw "Inno Setup compiler not found: $Compiler"}
         & $Compiler /Qp "/DStage=$stage" "/DDestination=$Destination" "/DReleaseTag=$ReleaseTag" Setup.iss
         if($LASTEXITCODE){throw 'Installer failed'}
+        if(!(Test-Path -LiteralPath $installer)){throw 'Expected Cutvia-Studio-Setup.exe'}
+        Get-FileHash -LiteralPath $installer
     }
     Get-FileHash "$stage\Cutvia.exe","$tools\*.exe"
 } finally { Pop-Location }

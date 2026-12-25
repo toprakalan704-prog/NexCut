@@ -1,0 +1,153 @@
+name: Windows installer
+on:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Upload Cutvia-Studio-Setup.exe to toprakalan704-prog/nexcut-releases
+        type: boolean
+        default: false
+      release_tag:
+        description: Release tag on nexcut-releases
+        type: string
+        default: studio-test-0.6.0-dev
+  push:
+    tags:
+      - 'studio-v*'
+      - 'studio-test-*'
+permissions:
+  contents: read
+concurrency:
+  group: windows-installer-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  package:
+    runs-on: windows-latest
+    timeout-minutes: 50
+    defaults:
+      run: { shell: pwsh }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: windows/global.json
+      - name: Pin .NET SDK 10.0.405
+        working-directory: windows
+        run: |
+          $sdk = (dotnet --version).Trim()
+          if ($sdk -ne '10.0.405') { throw "Expected .NET SDK 10.0.405, found $sdk" }
+          dotnet --info
+      - name: FFmpeg 9.1 (pinned by hash)
+        run: |
+          $zip = Join-Path $env:RUNNER_TEMP 'ffmpeg-9.1-essentials_build.zip'
+          Invoke-WebRequest https://github.com/GyanD/codexffmpeg/releases/download/9.1/ffmpeg-9.1-essentials_build.zip -OutFile $zip
+          $zipHash = (Get-FileHash -LiteralPath $zip).Hash
+          if ($zipHash -ne 'B9BBBB3ACECE000CBEEC994F856649354E52C773807841E78908374B24D658FD') { throw "Unexpected FFmpeg zip $zipHash" }
+          $extract = Join-Path $env:RUNNER_TEMP 'ffmpeg'
+          Expand-Archive -LiteralPath $zip -DestinationPath $extract
+          $bin = (Get-ChildItem $extract -Recurse -Filter ffmpeg.exe).Directory.FullName
+          $media = Split-Path $bin
+          if ((Get-FileHash "$media/bin/ffmpeg.exe").Hash -ne 'ED8F66CB877087A96F5BBB40A2944F0E764F2AD8870D5CB647360D912E62BC07') { throw 'Unexpected FFmpeg' }
+          if ((Get-FileHash "$media/bin/ffprobe.exe").Hash -ne 'DF0199F606FAA88E9AD192732A7C3987ACFB647663534C297772E17730611A08') { throw 'Unexpected FFprobe' }
+          if (!(Test-Path "$media/LICENSE") -or !(Test-Path "$media/README.txt")) { throw 'FFmpeg notices missing' }
+          "MEDIA=$media" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+      - name: Inno Setup 7.1.1 (pinned by hash)
+        run: |
+          $setup = Join-Path $env:RUNNER_TEMP 'innosetup-7.1.1-x64.exe'
+          Invoke-WebRequest https://github.com/jrsoftware/issrc/releases/download/is-7_1_1/innosetup-7.1.1-x64.exe -OutFile $setup
+          $hash = (Get-FileHash -LiteralPath $setup).Hash
+          if ($hash -ne '8A5A6711C3766A6E5FB74F280BA0E3551E719CE94538D901FDBD1F8F9920B3F0') { throw "Unexpected Inno Setup $hash" }
+          $dir = Join-Path $env:RUNNER_TEMP 'inno'
+          $install = Start-Process -FilePath $setup -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/SP-',"/DIR=$dir") -Wait -PassThru
+          if ($install.ExitCode) { throw "Inno Setup install failed: $($install.ExitCode)" }
+          $compiler = Join-Path $dir 'ISCC.exe'
+          if (!(Test-Path -LiteralPath $compiler)) { throw "ISCC.exe missing in $dir" }
+          "ISCC=$compiler" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+      - name: Build Cutvia-Studio-Setup.exe
+        run: |
+          $dest = Join-Path $env:RUNNER_TEMP 'cutvia-package'
+          if (Test-Path -LiteralPath $dest) { Remove-Item -LiteralPath $dest -Recurse -Force }
+          New-Item -ItemType Directory -Path $dest | Out-Null
+          ./windows/Build.ps1 -Media $env:MEDIA -Destination $dest -Compiler $env:ISCC -ReleaseTag '0.6.0-dev'
+      - name: Sign when certificate secrets are present
+        env:
+          WINDOWS_CERTIFICATE_BASE64: ${{ secrets.WINDOWS_CERTIFICATE_BASE64 }}
+          WINDOWS_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+          WINDOWS_TIMESTAMP_URL: ${{ secrets.WINDOWS_TIMESTAMP_URL }}
+        run: |
+          $dest = Join-Path $env:RUNNER_TEMP 'cutvia-package'
+          $published = 'windows/out/Cutvia.exe'
+          $staged = Join-Path $dest 'Cutvia-Windows\Cutvia.exe'
+          $setup = Join-Path $dest 'Cutvia-Studio-Setup.exe'
+          ./windows/Sign.ps1 -Path $published
+          if ($env:WINDOWS_CERTIFICATE_BASE64 -and $env:WINDOWS_CERTIFICATE_PASSWORD) {
+            Copy-Item -LiteralPath $published -Destination $staged -Force
+            & $env:ISCC /Qp "/DStage=$(Join-Path $dest 'Cutvia-Windows')" "/DDestination=$dest" '/DReleaseTag=0.6.0-dev' windows/Setup.iss
+            if ($LASTEXITCODE) { throw 'Signed installer rebuild failed' }
+            ./windows/Sign.ps1 -Path $setup
+          }
+      - name: Verify release package
+        run: |
+          $dest = Join-Path $env:RUNNER_TEMP 'cutvia-package'
+          ./windows/VerifyRelease.ps1 -Destination $dest -RequireInstaller
+          $setup = Join-Path $dest 'Cutvia-Studio-Setup.exe'
+          if (!(Test-Path -LiteralPath $setup)) { throw 'Cutvia-Studio-Setup.exe was not produced' }
+          Get-FileHash -LiteralPath $setup
+          Get-Content -LiteralPath (Join-Path $dest 'SHA256SUMS.txt')
+          $config = Get-Content -Raw site/release.config.json | ConvertFrom-Json
+          if ($config.windows.asset -cne 'Cutvia-Studio-Setup.exe') { throw 'Website must resolve Cutvia-Studio-Setup.exe' }
+          if ($config.repo -cne 'nexcut-releases') { throw 'Website must read toprakalan704-prog/nexcut-releases' }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Cutvia-Studio-Setup
+          path: |
+            ${{ runner.temp }}/cutvia-package/Cutvia-Studio-Setup.exe
+            ${{ runner.temp }}/cutvia-package/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 14
+  publish:
+    needs: package
+    if: github.event_name == 'workflow_dispatch' && inputs.publish || startsWith(github.ref, 'refs/tags/studio-')
+    runs-on: windows-latest
+    timeout-minutes: 15
+    defaults:
+      run: { shell: pwsh }
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Cutvia-Studio-Setup
+          path: dist
+      - name: Require a releases token
+        env:
+          NEXCUT_RELEASES_TOKEN: ${{ secrets.NEXCUT_RELEASES_TOKEN }}
+          RELEASES_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+        run: |
+          $token = $env:NEXCUT_RELEASES_TOKEN
+          if (!$token) { $token = $env:RELEASES_TOKEN }
+          if (!$token) { throw 'Set repository secret NEXCUT_RELEASES_TOKEN or RELEASES_TOKEN with contents:write on toprakalan704-prog/nexcut-releases' }
+          "GH_TOKEN=$token" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+      - name: Upload Cutvia-Studio-Setup.exe
+        env:
+          RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.release_tag || github.ref_name }}
+        run: |
+          $setup = Join-Path (Get-Location) 'dist/Cutvia-Studio-Setup.exe'
+          $sums = Join-Path (Get-Location) 'dist/SHA256SUMS.txt'
+          if (!(Test-Path -LiteralPath $setup)) { throw 'Cutvia-Studio-Setup.exe artifact missing' }
+          $hash = (Get-FileHash -LiteralPath $setup).Hash.ToLower()
+          $notes = @"
+          Cutvia Studio 0.6.0-dev, Windows 11 version 26H2, 64-bit test build.
+
+          File: Cutvia-Studio-Setup.exe
+          SHA-256: $hash
+
+          This installer is a public test build. It is unsigned unless a later release says otherwise. SmartScreen may warn: choose More info, then Run anyway.
+          "@
+          $repo = 'toprakalan704-prog/nexcut-releases'
+          gh release view $env:RELEASE_TAG --repo $repo 2>$null
+          if ($LASTEXITCODE) {
+            gh release create $env:RELEASE_TAG --repo $repo --title "Cutvia Studio 0.6.0-dev (test build)" --notes $notes --prerelease
+            if ($LASTEXITCODE) { throw 'Could not create the nexcut-releases tag' }
+          }
+          gh release upload $env:RELEASE_TAG --repo $repo --clobber $setup $sums
+          if ($LASTEXITCODE) { throw 'Could not upload Cutvia-Studio-Setup.exe' }
+          gh release view $env:RELEASE_TAG --repo $repo

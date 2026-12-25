@@ -16,6 +16,18 @@ never offered: a platform without a Cutvia file shows "coming soon".
 The Inno Setup output is named `Cutvia-Studio-Setup.exe`.
 Keep every download on `nexcut-releases`. Do not point the site at `NexCut` releases.
 
+The Windows installer workflow `.github/workflows/windows-installer.yml` builds that
+file on `windows-latest`. Pull requests upload `Cutvia-Studio-Setup.exe` and
+`SHA256SUMS.txt` as workflow artifacts. Publishing to `nexcut-releases` is opt-in:
+run the workflow with **publish** enabled, or push a `studio-v*` / `studio-test-*` tag.
+That upload needs repository secret `NEXCUT_RELEASES_TOKEN` or `RELEASES_TOKEN`
+with contents write on `toprakalan704-prog/nexcut-releases`. Official signed
+builds also need `WINDOWS_CERTIFICATE_BASE64` and `WINDOWS_CERTIFICATE_PASSWORD`
+(optional `WINDOWS_TIMESTAMP_URL`). Leave those secrets unset for an unsigned
+test build. Never commit certificates, passwords or keystores.
+After the Windows file is on `nexcut-releases`, rebuild the site so the download
+button appears.
+
 ## Release details
 
 At build time the script reads `GET /repos/<owner>/<repo>/releases` and uses prereleases when

@@ -1,13 +1,21 @@
 #ifndef ReleaseTag
 #define ReleaseTag "0.6.0-dev"
 #endif
+#ifndef Stage
+#error Stage is required
+#endif
+#ifndef Destination
+#error Destination is required
+#endif
 [Setup]
-; Unchanged so an older NexCut install is upgraded in place.
+; Unchanged so an older install is upgraded in place.
 AppId=NexCutStudioLocalPreview
 AppName=Cutvia Studio
 AppVersion={#ReleaseTag}
+AppVerName=Cutvia Studio {#ReleaseTag}
 DefaultDirName={localappdata}\Programs\Cutvia Studio
 UninstallDisplayIcon={app}\Cutvia.exe
+UninstallDisplayName=Cutvia Studio
 SetupIconFile=Cutvia.ico
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64os
