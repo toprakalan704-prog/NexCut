@@ -171,6 +171,14 @@ public partial class Studio
             for(int i=0;i<200&&win.Welcome.Visibility==Visibility.Visible;i++)await Task.Delay(100);
             Log("Preview player: "+(win.Welcome.Visibility==Visibility.Visible?"did not open here. ":"open. ")+win.Status.Text);
             await Task.Delay(1000);Snapshot("preview.png");
+            // Phone photos hide a second image or a video after the first one.
+            foreach(var name in new[]{"photo-plain.jpg","photo-hdr.jpg","photo-motion.jpg"}){
+                var photo=await Engine.Probe(At(name),default);
+                var watch=Stopwatch.StartNew();
+                using var limit=new CancellationTokenSource(TimeSpan.FromSeconds(60));
+                await Engine.Render(new Project([photo],[NexCut.Clip.From(photo)]),At(name+".mp4"),360,false,4,new Progress<double>(),limit.Token);
+                Log($"PASS still render {name} in {watch.Elapsed.TotalSeconds:0.0}s");
+            }
             win.GuidesToggle.IsChecked=true;win.ToggleGuides(win,new());win.Theme(win,new());
             win.Width=1440;win.Height=900;await Task.Delay(400);
             Snapshot("studio-light-guides.png");

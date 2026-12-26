@@ -297,7 +297,7 @@
      <ScrollViewer Name="TimelineScroll" Grid.Column="1" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" Background="{DynamicResource Lane}">
       <Grid Name="Lanes" HorizontalAlignment="Left" MinWidth="200">
        <StackPanel>
-        <Canvas Name="Ruler" Height="22" Background="Transparent" Cursor="IBeam" MouseLeftButtonDown="RulerClick" ToolTip="Click to move the playhead"/>
+        <Canvas Name="Ruler" Height="22" HorizontalAlignment="Left" Background="Transparent" Cursor="IBeam" MouseLeftButtonDown="RulerClick" ToolTip="Click to move the playhead"/>
         <ListBox Name="Track" Height="64" Margin="0,0,0,3" ItemContainerStyle="{StaticResource ClipItem}" SelectionChanged="Selected" ScrollViewer.VerticalScrollBarVisibility="Disabled" ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Timeline" HorizontalAlignment="Left">
          <ListBox.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ListBox.ItemsPanel>
         </ListBox>
