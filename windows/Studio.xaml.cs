@@ -96,13 +96,15 @@ public partial class Studio:Window
         if(preview!=null){try{File.Delete(preview);}catch(IOException){}preview=null;}
         Welcome.Visibility=Visibility.Visible;
         Viewer.Text="Program monitor";
-        Seek.Maximum=Current?.Length??0;
+        Seek.Maximum=Current?.Length??Unset;
         Position(0);
         Hint.Text=Current?.Media.Name??"Start with a clip";
         More.Text=Current==null?"Import media or open a saved project":"Press Play to render a preview of the timeline";
         Play.IsEnabled=Current!=null;
     }
     void StartPlayer(){Player.Play();timer.Start();playing=true;Play.Content="Ⅱ  Pause";}
+    /// Not 0: WPF draws the thumb of an empty range at the far end.
+    const double Unset=.001;
     double startAfterRender;
     void Opened(object sender,RoutedEventArgs e){
         if(preview==null)return;
@@ -317,7 +319,7 @@ public partial class Studio:Window
             InspectorEmpty.Visibility=Current!=null?Visibility.Collapsed:Visibility.Visible;
             ClipName.Text=Current is Clip shown?$"Clip {Index+1} of {model.Clips.Length}   ·   {shown.Media.Name}":"";
             if(preview==null){
-                Seek.Maximum=Current?.Length??0;
+                Seek.Maximum=Current?.Length??Unset;
                 Position(0);
                 Hint.Text=Current?.Media.Name??"Start with a clip";
                 More.Text=Current==null?"Import media or open a saved project":"Press Play to render a preview of the timeline";

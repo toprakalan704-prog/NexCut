@@ -111,9 +111,11 @@ static partial class Engine
                 var c=p.Clips[i];
                 var s=c.Media;
                 args.AddRange(Input(s.Path));
-                if(s.Kind=="Still")args.AddRange(["-loop","1","-framerate",fps]);
-                else args.AddRange(["-ss",N(c.In)]);
-                args.AddRange(["-t",N(c.Out-c.In),"-threads","2","-i",s.Path]);
+                // A still is decoded once and held by tpad below. Looping the file never ends for phone photos
+                // with a second image or a video inside (HDR gain map, motion photo).
+                if(s.Kind=="Still")args.AddRange(["-framerate",fps,"-t","0.001"]);
+                else args.AddRange(["-ss",N(c.In),"-t",N(c.Out-c.In)]);
+                args.AddRange(["-threads","2","-i",s.Path]);
                 string len=N(c.Length);
                 filters.Add(AudioChain(c,i)+$"[a{i}]");
                 if(audioOnly)continue;
@@ -126,7 +128,7 @@ static partial class Engine
                     await File.WriteAllTextAsync(Path.Combine(work,$"look{i}.cube"),Grade.Cube(c),token);
                     color=$",format=gbrp,lut3d=file=look{i}.cube:interp=tetrahedral";
                 }
-                v+=$",scale={width}:{height}:force_original_aspect_ratio=decrease:force_divisible_by=2{color},pad={width}:{height}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps={fps},format=yuv420p,tpad=stop_mode=clone:stop_duration=1,trim=duration={len},setpts=PTS-STARTPTS";
+                v+=$",scale={width}:{height}:force_original_aspect_ratio=decrease:force_divisible_by=2{color},pad={width}:{height}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps={fps},format=yuv420p,tpad=stop_mode=clone:{(s.Kind=="Still"?"stop=-1":"stop_duration=1")},trim=duration={len},setpts=PTS-STARTPTS";
                 if(c.Mono)v+=",hue=s=0";
                 if(c.Art!=0){
                     filters.Add(v+$"[canvas{i}]");

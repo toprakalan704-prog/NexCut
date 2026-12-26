@@ -3,6 +3,7 @@
 - Renamed from NexCut to Cutvia, with a new logo, the white, green, black and dark blue theme, and Manrope and Inter fonts.
 - Mobile: color looks and sliders, canvas formats, duplicate and move for clips, a new tool bar and safe-area guides. Android 17 only.
 - Studio: color looks and sliders, duplicate, safe-area guides, preview badges, a light theme to match. Windows 11 26H2 only.
+- Studio: photos from phones (HDR or motion photos) no longer hang the preview and export, and all photos render much faster.
 - Optional backup to your own home cloud server with Google, Microsoft or email sign-in. It replaces the Supabase sign-in.
 - New website.
 
