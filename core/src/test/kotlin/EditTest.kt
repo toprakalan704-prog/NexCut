@@ -60,4 +60,35 @@ class EditTest {
             assertTrue(runCatching(bad).isFailure)
         assertTrue(runCatching { Edit.decode(styled.encode().replace("Typewriter", "Spin")) }.isFailure)
     }
+
+    @Test fun allVersionFormatsRoundTrip() {
+        val v1 = clip
+        val v2 = clip.copy(videoGain = 75, audioGain = 50)
+        val v3 = clip.copy(projectName = "Weekend Trip %25", videoGain = 90)
+        val v4 = clip.copy(
+            title = "Title",
+            fadeMs = 1500,
+            autoLevel = true,
+            titleColor = titleColors[2],
+            titlePosition = 8,
+            titleStyle = TitleStyle.Bold,
+            titleAnimation = TitleAnimation.Slide
+        )
+        val v5 = v4.copy(start = 1000, end = 9000, extraClips = listOf(Clip(12000, 20000), Clip(21000, 25000)))
+        val v6WithClips = v5.copy(
+            canvas = Canvas.Tall,
+            fillCanvas = false,
+            look = Look.Warm,
+            brightness = 15,
+            contrast = -20,
+            saturation = 30
+        )
+        val v6SingleClip = clip.copy(canvas = Canvas.Square, look = Look.Mono)
+
+        listOf("1" to v1, "2" to v2, "3" to v3, "4" to v4, "5" to v5, "6" to v6WithClips, "6" to v6SingleClip).forEach { (ver, edit) ->
+            val encoded = edit.encode()
+            assertTrue("Expected version $ver prefix for $encoded", encoded.startsWith("$ver\n"))
+            assertEquals(edit, Edit.decode(encoded))
+        }
+    }
 }

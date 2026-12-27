@@ -12,6 +12,17 @@ data class ExportSettings(val size: Int, val fps: Int?, val hevc: Boolean, val q
 /** Facts about the source clip and this device's encoders. */
 data class SourceFacts(val shortSide: Int, val fps: Double)
 
+/** What the export sheet needs to know about the source clip. */
+data class SourceProbe(val width: Int, val height: Int, val facts: SourceFacts, val hasAudio: Boolean) {
+    init { require(width > 0 && height > 0) }
+
+    /** Output frame size for a target short side, keeping the source shape (even numbers for encoders). */
+    fun outputSize(size: Int): Pair<Int, Int> {
+        fun scaled(n: Int) = (n.toDouble() * size / minOf(width, height) / 2).roundToInt() * 2
+        return scaled(width) to scaled(height)
+    }
+}
+
 object ExportPlan {
     val sizes = listOf(480, 720, 1080, 1440, 2160)
     val frameRates = listOf(24, 30, 60, 120)

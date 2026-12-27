@@ -11,16 +11,6 @@ import android.os.StatFs
 import android.os.Build
 import android.os.PowerManager
 import java.io.File
-import kotlin.math.roundToInt
-
-/** What the export sheet needs to know about the source clip. */
-data class SourceProbe(val width: Int, val height: Int, val facts: SourceFacts, val hasAudio: Boolean) {
-    /** Output frame size for a target short side, keeping the source shape (even numbers for encoders). */
-    fun outputSize(size: Int): Pair<Int, Int> {
-        fun scaled(n: Int) = (n.toDouble() * size / minOf(width, height) / 2).roundToInt() * 2
-        return scaled(width) to scaled(height)
-    }
-}
 
 /** This device's video encoders, queried once. Used to enable or disable export options honestly. */
 object EncoderCaps {
@@ -81,8 +71,11 @@ data class VideoMode(val width: Int, val height: Int, val mime: String, val bitr
                 }
                 require(x > 0 && y > 0)
                 val frames = if (Build.VERSION.SDK_INT >= 28) value(MediaMetadataRetriever.METADATA_KEY_VIDEO_FRAME_COUNT) else 0
-                val fps = if (frames > 0) frames * 1000.0 / edit.duration else
-                    reader.extractMetadata(MediaMetadataRetriever.METADATA_KEY_CAPTURE_FRAMERATE)?.toDoubleOrNull() ?: 30.0
+                val fps = estimateSourceFps(
+                    frames,
+                    edit.duration,
+                    reader.extractMetadata(MediaMetadataRetriever.METADATA_KEY_CAPTURE_FRAMERATE)?.toDoubleOrNull()
+                )
                 require(fps > 0 && fps <= 240.5)
                 val hasAudio = reader.extractMetadata(MediaMetadataRetriever.METADATA_KEY_HAS_AUDIO) == "yes"
                 // A canvas replaces the frame shape; the source still decides which size is recommended.
@@ -107,6 +100,10 @@ data class VideoMode(val width: Int, val height: Int, val mime: String, val bitr
             val expectAudio = edit.audio != null || source.hasAudio
             return VideoMode(w, h, mime, rate, source.facts.fps, fps, expectAudio)
         }
+
+        internal fun estimateSourceFps(frames: Int, durationMs: Long, captureFps: Double?): Double =
+            if (frames > 0 && durationMs > 0) frames * 1000.0 / durationMs
+            else captureFps ?: 30.0
     }
 }
 
