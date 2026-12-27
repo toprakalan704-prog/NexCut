@@ -1,0 +1,48 @@
+<!--page title="Sürüm Notları ve Dağıtımlar: Cutvia" description="Cutvia Studio (Windows 11 26H2) ve Cutvia Mobile (Android 17) için yayınlanan ön sürümler ve derleme durumu." path="/tr/changelog" nav="changelog"-->
+{{> head}}
+<body>
+{{> header-tr}}
+<main id="main" class="band">
+<div class="wrap doc">
+<h1>Sürüm Notları</h1>
+<p class="lede"><code>toprakalan704-prog/nexcut-releases</code> deposundaki herkese açık sürüm bilgileri ve güncel derleme durumu.</p>
+
+<h2>Güncel derleme durumu</h2>
+<div class="scroll"><table>
+<thead><tr><th scope="col">Ürün</th><th scope="col">Hedef İşletim Sistemi</th><th scope="col">Yayın Durumu</th><th scope="col">Dosya</th></tr></thead>
+<tbody>
+<tr>
+<td><strong>Cutvia Studio</strong></td>
+<td>{{windows.needs.tr}}</td>
+<td>{{#if windows.available}}{{windows.version}} ({{windows.size}}){{else}}Yakında (yeni kurulum paketi yerel olarak hazır, yayın onayı bekliyor){{/if}}</td>
+<td><code>{{windows.file}}</code></td>
+</tr>
+<tr>
+<td><strong>Cutvia Mobile</strong></td>
+<td>{{android.needs.tr}}</td>
+<td>{{#if android.available}}Ön sürüm {{android.version}} ({{android.size}}){{else}}Yakında{{/if}}</td>
+<td><code>{{android.file}}</code></td>
+</tr>
+</tbody>
+</table></div>
+
+{{#if release.has-notes}}<h2>Son yayınlanan sürüm ({{release.title}})</h2>
+{{{release.notes}}}
+<p><a href="{{release.page}}" rel="noreferrer">GitHub Releases üzerinde görüntüle</a></p>{{/if}}
+
+<h2>Önceki herkese açık test sürümleri</h2>
+<ul>
+<li><strong>mobile-test-0.3.0-alpha01</strong> (2026-12-25): Cutvia Mobile <code>0.3.0-alpha01</code> Android 17 test derlemesi (<code>Cutvia-Mobile-0.3.0-alpha01.1.apk</code>, 37.4 MB).</li>
+<li><strong>test-2026-12-16</strong> (2026-12-16): Eski NexCut adıyla yayınlanan ilk Windows ve Android test derlemeleri.</li>
+</ul>
+
+<h2>Sıradaki yayın kuyruğu</h2>
+<ul>
+<li><strong>Cutvia Studio 0.6.0-dev (Windows 11 26H2):</strong> One UI Cobalt-Indigo Açık/Koyu tema, Ana ekran kurtarma kartları, donanım algılamalı 1080p/2K/4K dışa aktarım, Audio Lab ve GitHub Releases yayını bekleyen <code>Cutvia-Studio-Setup.exe</code> kurulum dosyası.</li>
+<li><strong>Cutvia Mobile (Android 17):</strong> One UI Cobalt-Indigo tema güncellemeleri ve <code>dev.nexcut.studio</code> kimliğinin <code>dev.cutvia.studio</code> olarak güncellenmesi için fiziksel Android 17 doğrulaması ve imzalama bekleniyor.</li>
+</ul>
+</div>
+</main>
+{{> footer-tr}}
+</body>
+</html>

@@ -9,6 +9,7 @@ import androidx.media3.common.audio.ChannelMixingMatrix
 import androidx.media3.effect.*
 import androidx.media3.transformer.*
 import java.io.File
+import kotlin.math.roundToInt
 
 private fun gainProcessor(percent: Int): AudioProcessor {
     val scale = percent.coerceIn(0, 100) / 100f
@@ -25,34 +26,143 @@ internal fun colorEffects(matrix: FloatArray?): List<Effect> =
     if (matrix == null) emptyList() else listOf(RgbMatrix { _, _ -> matrix })
 
 fun Edit.composition(context: Context, mode: VideoMode): Composition {
-    // One item per clip, played back to back. Every clip gets the same effects; the title keeps timeline time.
+    val hasTransitions = clips.any { it.transitionIn?.type != null && it.transitionIn?.type != TransitionType.None }
+    val hasColorKeyframes = keyframes.any {
+        it.property == KeyframeProperty.Brightness ||
+            it.property == KeyframeProperty.Contrast ||
+            it.property == KeyframeProperty.Saturation ||
+            it.property == KeyframeProperty.Opacity
+    }
+    val hasTransformKeyframes = keyframes.any {
+        it.property == KeyframeProperty.PositionX ||
+            it.property == KeyframeProperty.PositionY ||
+            it.property == KeyframeProperty.Scale ||
+            it.property == KeyframeProperty.Rotation
+    }
+    val hasVisualLayers = mask.isActive ||
+        layers.any { it.visible && it.kind != LayerKind.Audio && it.kind != LayerKind.Video }
+
     val items = clips.mapIndexed { index, part ->
+        val offsetMs = clipStart(index)
         val range = MediaItem.ClippingConfiguration.Builder()
             .setStartPositionMs(part.start).setEndPositionMs(part.end).build()
         val video = MediaItem.Builder().setUri(source).setClippingConfiguration(range).build()
+        val clipAudio = mutableListOf<AudioProcessor>()
         val effects = mutableListOf<Effect>()
+
+        if (part.speed != 1f) {
+            val speedPair = Effects.createExperimentalSpeedChangingEffect(ConstantSpeedProvider(part.speed))
+            clipAudio.add(speedPair.first)
+            effects.add(speedPair.second)
+        }
         // Lower frame rates drop frames evenly. Higher rates than the source are never offered.
-        if (mode.outputFps < mode.sourceFps - 0.5) effects.add(FrameDropEffect.createDefaultFrameDropEffect(mode.outputFps.toFloat()))
+        if (mode.outputFps < mode.sourceFps - 0.5) {
+            effects.add(FrameDropEffect.createDefaultFrameDropEffect(mode.outputFps.toFloat()))
+        }
         // Before scaling, so the bars around a fitted video stay black.
-        effects.addAll(colorEffects(ColorMath.matrix(this).takeUnless { ColorMath.isNeutral(this) }))
-        effects.add(Presentation.createForWidthAndHeight(mode.width, mode.height,
-            if (canvas.ratio != null && fillCanvas) Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP else Presentation.LAYOUT_SCALE_TO_FIT))
-        // Drawn after scaling so text is sharp at the export size and matches the preview layout.
-        if (title.isNotBlank()) effects.add(OverlayEffect(listOf(
-            TitleOverlay(TitleArt(context), this, mode.width, mode.height, clipStart(index)))))
-        val clipAudio = if (videoGain == 100) emptyList() else listOf(gainProcessor(videoGain))
-        EditedMediaItem.Builder(video).setEffects(Effects(clipAudio,effects)).build()
+        if (hasColorKeyframes || hasTransitions) {
+            effects.add(KeyframedRgbMatrix({ this }, offsetMs))
+        } else {
+            effects.addAll(colorEffects(ColorMath.matrix(this).takeUnless { ColorMath.isNeutral(this) }))
+        }
+        if (blendMode != BlendMode.Normal) {
+            effects.add(BlendModeEffect({ this }))
+        }
+        if (hasTransformKeyframes || hasTransitions) {
+            effects.add(KeyframedMatrixTransformation({ this }, offsetMs))
+        }
+        effects.add(
+            Presentation.createForWidthAndHeight(
+                mode.width,
+                mode.height,
+                if (canvas.ratio != null && fillCanvas) Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP
+                else Presentation.LAYOUT_SCALE_TO_FIT
+            )
+        )
+        // Drawn after scaling so text and overlays are sharp at the export size and match preview layout.
+        val overlays = mutableListOf<TextureOverlay>()
+        if (title.isNotBlank()) {
+            overlays.add(TitleOverlay(TitleArt(context), this, mode.width, mode.height, offsetMs))
+        }
+        if (hasVisualLayers) {
+            overlays.add(LayerOverlay(LayerArt(context), this, mode.width, mode.height, offsetMs))
+        }
+        if (overlays.isNotEmpty()) {
+            effects.add(OverlayEffect(overlays))
+        }
+        if (videoGain != 100) {
+            clipAudio.add(gainProcessor(videoGain))
+        }
+        EditedMediaItem.Builder(video).setEffects(Effects(clipAudio, effects)).build()
     }
+
     val tracks = mutableListOf(EditedMediaItemSequence.Builder(items).build())
-    audio?.let {
-        val musicAudio = if (audioGain == 100) emptyList() else listOf(gainProcessor(audioGain))
-        val music = EditedMediaItem.Builder(MediaItem.fromUri(it))
+    audio?.let { musicUri ->
+        val effectiveMusicGain = if (duckMusic && videoGain > 20) (audioGain * 0.55f).roundToInt() else audioGain
+        val musicAudio = if (effectiveMusicGain == 100) emptyList() else listOf(gainProcessor(effectiveMusicGain))
+        val music = EditedMediaItem.Builder(MediaItem.fromUri(musicUri))
             .setRemoveVideo(true)
             .setEffects(Effects(musicAudio, emptyList()))
             .build()
         tracks.add(EditedMediaItemSequence.Builder(music).setIsLooping(true).build())
     }
-    val mix = if (fadeMs > 0 || autoLevel) listOf<AudioProcessor>(ShapeAudioProcessor(length, fadeMs, autoLevel)) else emptyList()
+
+    // Extra audio layers on the multi-layer timeline.
+    layers.filter { it.visible && !it.muted && it.kind == LayerKind.Audio && it.sourceUri != null }.forEach { layer ->
+        val uri = layer.sourceUri ?: return@forEach
+        val layerAudio = mutableListOf<AudioProcessor>()
+        if (layer.speed != 1f) {
+            val speedPair = Effects.createExperimentalSpeedChangingEffect(ConstantSpeedProvider(layer.speed))
+            layerAudio.add(speedPair.first)
+        }
+        val volTrack = layer.keyframes.firstOrNull { it.property == KeyframeProperty.Volume }
+        if (layer.fadeInMs > 0 || layer.fadeOutMs > 0 || volTrack != null || layer.volume != 1f) {
+            val baseVol = layer.volume
+            val track = KeyframeTrack(
+                KeyframeProperty.Volume,
+                listOf(
+                    Keyframe(0L, baseVol),
+                    Keyframe(layer.lengthMs.coerceAtLeast(1L), baseVol)
+                )
+            )
+            val envTrack = volTrack ?: track
+            layerAudio.add(
+                ShapeAudioProcessor(
+                    lengthMs = layer.lengthMs,
+                    fadeMs = 0,
+                    autoLevel = false,
+                    volumeTrack = envTrack,
+                    fadeInMs = layer.fadeInMs,
+                    fadeOutMs = layer.fadeOutMs
+                )
+            )
+        }
+        val item = EditedMediaItem.Builder(
+            MediaItem.Builder().setUri(uri)
+                .setClippingConfiguration(
+                    MediaItem.ClippingConfiguration.Builder()
+                        .setStartPositionMs(0L)
+                        .setEndPositionMs(layer.lengthMs)
+                        .build()
+                ).build()
+        )
+            .setRemoveVideo(true)
+            .setEffects(Effects(layerAudio, emptyList()))
+            .build()
+        val sequence = EditedMediaItemSequence.Builder(emptyList())
+        if (layer.startMs > 0L) {
+            sequence.experimentalSetForceAudioTrack(true)
+            sequence.addGap(layer.startMs * 1000L)
+        }
+        sequence.addItem(item)
+        tracks.add(sequence.build())
+    }
+
+    val masterVolumeTrack = keyframes.firstOrNull { it.property == KeyframeProperty.Volume }
+    val mix = if (fadeMs > 0 || autoLevel || masterVolumeTrack != null) {
+        listOf<AudioProcessor>(ShapeAudioProcessor(effectiveLength, fadeMs, autoLevel, masterVolumeTrack))
+    } else emptyList()
+
     return Composition.Builder(tracks)
         .setHdrMode(Composition.HDR_MODE_TONE_MAP_HDR_TO_SDR_USING_OPEN_GL)
         .setEffects(Effects(mix, emptyList()))
@@ -61,10 +171,14 @@ fun Edit.composition(context: Context, mode: VideoMode): Composition {
 
 class Render(private val context: Context, val output: File, private val mode: VideoMode, done: (String?) -> Unit) {
     private val transformer = Transformer.Builder(context)
-        .setEncoderFactory(DefaultEncoderFactory.Builder(context)
-            .setEnableFallback(false)
-            .setRequestedVideoEncoderSettings(VideoEncoderSettings.Builder().setBitrate(mode.bitrate).build()).build())
-        .setVideoMimeType(mode.mime).setAudioMimeType(MimeTypes.AUDIO_AAC)
+        .setEncoderFactory(
+            DefaultEncoderFactory.Builder(context)
+                .setEnableFallback(false)
+                .setRequestedVideoEncoderSettings(VideoEncoderSettings.Builder().setBitrate(mode.bitrate).build())
+                .build()
+        )
+        .setVideoMimeType(mode.mime)
+        .setAudioMimeType(MimeTypes.AUDIO_AAC)
         .addListener(object : Transformer.Listener {
             override fun onCompleted(composition: Composition, exportResult: ExportResult) = done(null)
             override fun onError(composition: Composition, exportResult: ExportResult, exportException: ExportException) {
@@ -73,7 +187,7 @@ class Render(private val context: Context, val output: File, private val mode: V
             }
         }).build()
 
-    fun start(edit: Edit) = transformer.start(edit.composition(context, mode),output.absolutePath)
+    fun start(edit: Edit) = transformer.start(edit.composition(context, mode), output.absolutePath)
     fun progress(): Int? {
         val p = ProgressHolder()
         return if (transformer.getProgress(p) == Transformer.PROGRESS_STATE_AVAILABLE) p.progress else null

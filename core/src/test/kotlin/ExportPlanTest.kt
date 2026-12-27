@@ -89,4 +89,49 @@ class ExportPlanTest {
         assertFalse(ExportPlan.fpsAllowedBySource(120, fourK60.facts))
         assertTrue(ExportPlan.summary(fourKSettings, fourK60.facts, 3840, 2160, 10_000).startsWith("3840×2160 · 60 fps · MP4 · HEVC"))
     }
+
+    @Test fun gateProducesPlainLanguageReasonsFor2K120And4K60() {
+        val probe = SourceProbe(3840, 2160, SourceFacts(2160, 120.0), true)
+        assertTrue(ExportPlan.requiresHardwareAcceleration(1440, 120.0))
+        assertTrue(ExportPlan.requiresHardwareAcceleration(2160, 60.0))
+        assertFalse(ExportPlan.requiresHardwareAcceleration(1080, 60.0))
+
+        // Software-only device (requireHardware == true fails)
+        val noHighHw: (String, Int, Int, Double, Int?, Boolean) -> Boolean = { _, _, _, _, _, requireHw -> !requireHw }
+
+        val gate2k120 = ExportPlan.gate(ExportSettings(1440, 120, true, 70), probe, noHighHw)
+        assertFalse(gate2k120.supported)
+        assertTrue(gate2k120.reason!!.contains("2K (1440p) at 120 fps") && gate2k120.reason.contains("hardware encoder"))
+
+        val gate4k60 = ExportPlan.gate(ExportSettings(2160, 60, false, 70), probe, noHighHw)
+        assertFalse(gate4k60.supported)
+        assertTrue(gate4k60.reason!!.contains("4K at 60 fps") && gate4k60.reason.contains("hardware encoder"))
+
+        // Bitrate exceeds encoder range
+        val lowBitrateCaps: (String, Int, Int, Double, Int?, Boolean) -> Boolean = { _, _, _, _, bitrate, _ ->
+            bitrate == null || bitrate <= 30_000_000
+        }
+        val gateBitrate = ExportPlan.gate(ExportSettings(2160, 60, false, 100), probe, lowBitrateCaps)
+        assertFalse(gateBitrate.supported)
+        assertTrue(gateBitrate.reason!!.contains("bitrate"))
+
+        // Presets flag recommended and gated entries cleanly
+        val presets = ExportPlan.presets(probe, 60_000L, noHighHw)
+        assertEquals(5, presets.size)
+        assertTrue(presets.first { it.label == "1080p · 60 fps" }.recommended)
+        assertFalse(presets.first { it.label == "2K · 120 fps" }.supported)
+        assertFalse(presets.first { it.label == "4K · 60 fps" }.supported)
+    }
+
+    @Test fun recommendFallsBackToHevcAndLongClipsDoNotOverflow() {
+        val hevcOnly: (Int, Double, Boolean) -> Boolean = { _, _, hevc -> hevc }
+        assertEquals(ExportSettings(1080, null, true, 60), ExportPlan.recommend(phone30, hevcOnly))
+
+        // 2-hour 4K@60 export estimate stays positive and realistic without Int overflow
+        val rate = ExportPlan.bitrate(2160, 60.0, true, 80)
+        val twoHoursMs = 2L * 3600L * 1000L
+        val bytes = ExportPlan.estimateBytes(rate, twoHoursMs)
+        assertTrue("Expected positive multi-GB size, got $bytes", bytes > 10_000_000_000L)
+        assertTrue(ExportPlan.formatBytes(bytes).endsWith("GB"))
+    }
 }

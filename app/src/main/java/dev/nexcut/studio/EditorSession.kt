@@ -29,6 +29,47 @@ import java.io.File
 private fun Edit.forMonitor(hidden: Set<Glyph>) =
     if (Glyph.Audio in hidden) copy(audioGain = 0) else this
 
+internal fun dispatchLayerMove(
+    edit: Edit?,
+    enabled: Boolean,
+    hasPreview: Boolean,
+    id: String,
+    startMs: Long,
+    apply: (Edit) -> Unit
+) {
+    if (enabled && edit != null && !hasPreview) {
+        edit.moveLayer(id, startMs)?.let(apply)
+    }
+}
+
+internal fun dispatchLayerTrim(
+    edit: Edit?,
+    enabled: Boolean,
+    hasPreview: Boolean,
+    id: String,
+    startMs: Long,
+    endMs: Long,
+    apply: (Edit) -> Unit
+) {
+    if (enabled && edit != null && !hasPreview) {
+        edit.trimLayer(id, startMs, endMs)?.let(apply)
+    }
+}
+
+internal fun persistSessionRecovery(
+    files: EditorFiles,
+    projectId: String,
+    snapshot: String,
+    transientUri: Boolean
+): Edit? {
+    if (transientUri) return null
+    val decoded = runCatching { Edit.decode(snapshot) }.getOrNull() ?: return null
+    runCatching { files.saveRecovery(projectId, decoded) }
+    return decoded
+}
+
+internal fun exportDurationMs(edit: Edit): Long = edit.effectiveLength
+
 @Composable
 internal fun EditorScreen(activity: ComponentActivity) {
     val state = remember(activity) { ViewModelProvider(activity)[StudioState::class.java] }
@@ -112,6 +153,7 @@ internal fun EditorScreen(activity: ComponentActivity) {
             if (!state.initialized) {
                 state.initialized = true
                 val restored = session?.let { runCatching { Edit.decode(it) }.getOrNull() }
+                var fromCrashRecovery = false
                 runCatching {
                     withContext(Dispatchers.IO) {
                         cacheDir.listFiles()?.filter { it.name.startsWith("render-") }?.forEach { it.delete() }
@@ -124,13 +166,19 @@ internal fun EditorScreen(activity: ComponentActivity) {
                                 if (projects.all().any { it.id == id && it.edit == legacy }) draft.delete()
                             }
                         }
-                        val latest = projects.all().firstOrNull { it.edit != null }
-                        if (restored == null && latest != null) projectId = latest.id
-                        restored ?: latest?.edit
+                        fromCrashRecovery = restored == null && readRecovery() != null
+                        val recovered = state.recoverDraft(files)
+                        if (restored == null && recovered != null) projectId = recovered.first
+                        restored ?: recovered?.second
                     }
                 }.onSuccess {
                     state.edit = it
+                    if (fromCrashRecovery && it != null) {
+                        dirty = true
+                        session = it.encode()
+                    }
                     state.message = if (it == null) "Choose a video you have permission to edit."
+                    else if (fromCrashRecovery) "Recovered unsaved draft. Autosaving…"
                     else if (session != null) "Edits restored. Save your draft to keep them."
                     else "Draft opened"
                 }.onFailure { state.message = "Draft unreadable. Open Projects to check earlier revisions." }
@@ -143,13 +191,18 @@ internal fun EditorScreen(activity: ComponentActivity) {
             val snapshot = session ?: return@LaunchedEffect
             val id = projectId
             if (state.transientUri) return@LaunchedEffect
+            val decoded = withContext(Dispatchers.IO) {
+                persistSessionRecovery(files, id, snapshot, transientUri = false)
+            } ?: return@LaunchedEffect
             delay(1200)
             try {
-                withContext(Dispatchers.IO) { projects.save(id, Edit.decode(snapshot)) }
-                if (session == snapshot && id == projectId) {
+                val ok = withContext(Dispatchers.IO) { state.autosave(files, id, decoded) }
+                if (ok && session == snapshot && id == projectId) {
                     dirty = false
                     savedAt = System.currentTimeMillis()
                     if (!state.busy && state.job == null) state.message = "Autosaved locally"
+                } else if (!ok && session == snapshot && id == projectId) {
+                    state.message = "Autosave failed. Check storage and save again."
                 }
             } catch (e: CancellationException) { throw e }
             catch (_: Exception) { state.message = "Autosave failed. Check storage and save again." }
@@ -182,7 +235,7 @@ internal fun EditorScreen(activity: ComponentActivity) {
                     val previous = state.edit
                     val previousId = projectId
                     withContext(Dispatchers.IO) {
-                        if (video && previous != null && session != null) projects.save(previousId, previous)
+                        if (video && previous != null && session != null) state.autosave(files, previousId, previous)
                         if (video) pruneGrants(next)
                     }
                     state.transientUri = if (video) !persisted else contentResolver.persistedUriPermissions.none {
@@ -400,7 +453,7 @@ internal fun EditorScreen(activity: ComponentActivity) {
             selected = null
             val id = projectId
             val pending = session != null
-            libraryAction { if (pending && e != null) projects.save(id, e) }
+            libraryAction { if (pending && e != null) state.autosave(files, id, e) }
         }
         fun goHome() {
             if (!enabled) return
@@ -409,7 +462,7 @@ internal fun EditorScreen(activity: ComponentActivity) {
             val id = projectId
             val pending = session != null
             home = true
-            libraryAction(dialog = false) { if (pending && e != null) projects.save(id, e) }
+            libraryAction(dialog = false) { if (pending && e != null) state.autosave(files, id, e) }
         }
         val showHome = e == null || home
         LaunchedEffect(showHome) { if (showHome && homeList == null) libraryAction(dialog = false) {} }
@@ -461,6 +514,12 @@ internal fun EditorScreen(activity: ComponentActivity) {
             trim = { index, from, to ->
                 val now = state.edit
                 if (enabled && now != null && state.preview == null) now.trimClip(index, from, to)?.let { change(it) }
+            },
+            moveLayer = { id, startMs ->
+                dispatchLayerMove(state.edit, enabled, state.preview != null, id, startMs) { change(it) }
+            },
+            trimLayer = { id, startMs, endMs ->
+                dispatchLayerTrim(state.edit, enabled, state.preview != null, id, startMs, endMs) { change(it) }
             },
             export = { live.pause(); selected = null; exporting = true },
             add = { if (e == null) video.launch(arrayOf("video/*")) else confirmReplace = true },
@@ -599,10 +658,14 @@ internal fun EditorScreen(activity: ComponentActivity) {
                             state.busy = true
                             scope.launch {
                                 try {
-                                    withContext(Dispatchers.IO) { projects.save(id, updated) }
-                                    dirty = false
-                                    savedAt = System.currentTimeMillis()
-                                    session = null
+                                    val saved = withContext(Dispatchers.IO) { state.autosave(files, id, updated) }
+                                    if (saved) {
+                                        dirty = false
+                                        savedAt = System.currentTimeMillis()
+                                        session = null
+                                    } else {
+                                        state.message = "Save failed. Check free space."
+                                    }
                                 } catch (_: Exception) { state.message = "Save failed. Check free space." }
                                 finally { state.busy = false }
                             }
@@ -669,7 +732,7 @@ internal fun EditorScreen(activity: ComponentActivity) {
                             } else if (c == null) {
                                 LinearProgressIndicator(Modifier.fillMaxWidth())
                                 Text("Checking your clip and this phone's encoders…", color = Muted)
-                            } else ExportOptions(c, settings, e.length, enabled,
+                            } else ExportOptions(c, settings, exportDurationMs(e), enabled,
                                 change = { picked = true; applySettings(it) }) {
                                 live.pause(); state.prepare(e, settings)
                             }

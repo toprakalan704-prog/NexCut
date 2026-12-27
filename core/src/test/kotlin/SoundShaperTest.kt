@@ -60,4 +60,22 @@ class SoundShaperTest {
         assertTrue(input.contentEquals(run(input.copyOf(), 0, false, 1)))
         assertTrue(!SoundShaper(rate, 1, 10, 0, false).active)
     }
+
+    @Test fun keyframedEnvelopeAutomatesGainAndLimitsPeaks() {
+        val samples = tone(2, 0.8f, 2)
+        val frames = samples.size / 2
+        val track = KeyframeTrack(
+            KeyframeProperty.Volume,
+            listOf(Keyframe(0L, 0.25f), Keyframe(1000L, 1.5f))
+        )
+        val shaper = SoundShaper(rate, 2, frames.toLong(), 0, false) { f ->
+            track.evaluate(f * 1000L / rate, 1f)
+        }
+        assertTrue(shaper.active)
+        shaper.process(samples, frames)
+        val earlyRms = rms(samples, 0, 2000)
+        val lateRms = rms(samples, samples.size - 2000, samples.size)
+        assertTrue("Late automated gain ($lateRms) must exceed early ($earlyRms)", lateRms > earlyRms * 2f)
+        assertTrue(samples.all { abs(it) <= 1f })
+    }
 }

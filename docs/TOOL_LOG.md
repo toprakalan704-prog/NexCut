@@ -91,3 +91,22 @@ Every entry below reflects an actual read-only verification command, MCP tool ca
 - **`gcloud` CLI**: Not installed on this PC (`NOT_FOUND`).
 - **GSC / Google Cloud MCP**: No GSC or Google Cloud MCP server configured in this session.
 - **Action needed**: Flagged for user sign-in/setup if Search Console or Cloud configuration is required in Step 4.
+
+---
+
+## 9. Step 4 Website, SEO, Screenshots & Lighthouse Verification
+
+Recorded on branch `step1/prep-and-fixes`:
+
+- **`gh release list --repo toprakalan704-prog/nexcut-releases --limit 5`**: Verified `mobile-test-0.3.0-alpha01` (`2026-12-25T15:55:20Z`) and `test-2026-12-16` (`2026-12-16T19:20:41Z`).
+- **`gh release view mobile-test-0.3.0-alpha01 --repo toprakalan704-prog/nexcut-releases`**: Verified published asset `Cutvia-Mobile-0.3.0-alpha01.1.apk` (`39,201,152` bytes / `37.4 MB`, `sha256:abf8e81099dab975da57f1e3601f3b8661a509006053e6a1739b887a1fbe53d9`, Android 17 prerelease). Verified `Cutvia-Studio-Setup.exe` is not yet published on `nexcut-releases` (`test-2026-12-16` only has legacy `NexCut-Studio-Setup.exe`).
+- **`vercel-plugin_vercel:get_project` (`prj_LWT3MqpY0f6dtBP1GC2UHeZqMpHU`)**: Verified Vercel project `nexcutstudio`, domains (`nexcutstudio.vercel.app`), Node `26.x`, and SSO settings.
+- **`cmd /c npx -y vercel whoami`**: Returned `> Logged out.` (no local Vercel CLI session; preview deployment deferred to `Waiting for Teto`).
+- **Site build (`node site/scripts/build.mjs`)**: Fetched `mobile-test-0.3.0-alpha01` and built `17` EN + TR pages plus `sitemap.xml`, `robots.txt`, `og-card.png`, and `screenshots/` into `site/dist/`.
+- **Site unit tests (`node --test site/site.test.mjs`)**: **4/4** passed (release variable states, asset/alias filtering, EN/TR rendering, `hreflang`, `sitemap.xml`/`robots.txt`, `SoftwareApplication` JSON-LD without fake ratings, CSP inline-style guard, XSS escaping).
+- **Headless Chrome visual captures (`C:\Program Files\Google\Chrome\Application\chrome.exe`)**:
+  - Generated `site/og-card.png` (`1200x630`, `128,532` bytes) from real `windows-editor.png`.
+  - Captured `docs/screenshots/site-desktop.png` (`1440x900`, `scrollWidth: 1425`) and `docs/screenshots/site-mobile.png` (`390x844` via CDP mobile emulation, `scrollWidth: 390`) and visually inspected both.
+- **Lighthouse (`cmd /c npx -y lighthouse http://127.0.0.1:4173/ ...`)**:
+  - Desktop: **Performance 100, Accessibility 100, Best Practices 100, SEO 100**.
+  - Mobile: **Performance 100, Accessibility 100, Best Practices 100, SEO 100**.

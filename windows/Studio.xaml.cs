@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
@@ -10,13 +11,18 @@ using System.Diagnostics;
 namespace NexCut;
 public partial class Studio:Window
 {
+    sealed record HomeCardItem(string Title,string MetaBadge,string StatusBadge,string Updated,string ActionKind,string? TargetPath);
+
     Project model=Project.Empty;
     readonly List<Project> history=[], future=[];
     readonly DispatcherTimer timer=new(){Interval=TimeSpan.FromMilliseconds(125)};
     CancellationTokenSource? job;
-    bool refreshing,playing,updating,light,closing,dirty,loadingClip;
+    bool refreshing,playing,updating,light,closing,dirty,loadingClip,snapEnabled=true;
+    string themeMode="System";
+    string homeFilter="All";
     int rotation;
     string? preview;
+    double mediaWidth=280,inspectorWidth=315,timelineHeight=250;
     int Index=>Track.SelectedIndex;
     Clip? Current=>Index>=0&&Index<model.Clips.Length?model.Clips[Index]:null;
     static string Num(double d)=>d.ToString("0.###",CultureInfo.InvariantCulture);
@@ -25,6 +31,20 @@ public partial class Studio:Window
     {
         InitializeComponent();
         LookBox.ItemsSource=Grade.Looks.Select((name,i)=>i==0?"No look":name);LookBox.SelectedIndex=0;
+        var prefs=Local.LoadPrefs();
+        mediaWidth=prefs.MediaWidth;inspectorWidth=prefs.InspectorWidth;timelineHeight=prefs.TimelineHeight;
+        snapEnabled=prefs.Snap;
+        SnapToggle.IsChecked=SnapMenuToggle.IsChecked=snapEnabled;
+        TimelineRow.Height=new GridLength(timelineHeight);
+        MediaToggle.IsChecked=prefs.MediaOpen;
+        InspectorToggle.IsChecked=prefs.InspectorOpen;
+        if(!prefs.MediaOpen){MediaColumn.Width=new GridLength(0);MediaPanel.Visibility=MediaSplit.Visibility=Visibility.Collapsed;}
+        else MediaColumn.Width=new GridLength(mediaWidth);
+        if(!prefs.InspectorOpen){InspectorColumn.Width=new GridLength(0);InspectorPanel.Visibility=InspectorSplit.Visibility=Visibility.Collapsed;}
+        else InspectorColumn.Width=new GridLength(inspectorWidth);
+        SyncThemeUi(App.IsLightTheme,App.ActiveThemeMode);
+        SystemEvents.UserPreferenceChanged+=OnSystemPreferenceChanged;
+
         timer.Tick+=(_,_)=>{
             if(!playing)return;
             Position(Player.Position.TotalSeconds);
@@ -34,7 +54,129 @@ public partial class Studio:Window
         Workspace.SizeChanged+=(_,e)=>{if(e.WidthChanged)FitPanels();};
         Mix.ValueChanged+=(_,_)=>{if(!refreshing&&model.Bed!=null&&job==null)Commit(model with{Mix=Mix.Value/100},Index);};
         Refresh(-1);
-        Note(File.Exists(Local.Recovery)?"A local autosave is available. Select Recover before starting another edit.":"Local workspace   /   Ctrl+I to import");
+        ShowHomeIfEmpty();
+        Note(File.Exists(Local.Recovery)?"A local autosave is available. Select Recover before starting another edit.":"Local workspace   /   Ctrl+I to import   /   F1 for shortcuts");
+    }
+    void ShowHomeIfEmpty()
+    {
+#if !STUDIO_TESTS
+        if(model.Bin.Length==0&&model.Clips.Length==0)ShowHome(this,new RoutedEventArgs());
+#endif
+    }
+    void OnSystemPreferenceChanged(object sender,UserPreferenceChangedEventArgs e)
+    {
+        if(themeMode!="System"||closing)return;
+        Dispatcher.InvokeAsync(()=>{
+            bool sysLight=Local.SystemPrefersLight();
+            App.ApplyTheme(sysLight,"System");
+            SyncThemeUi(sysLight,"System");
+        });
+    }
+    void SyncThemeUi(bool isLight,string mode)
+    {
+        light=isLight;themeMode=mode;
+        ThemeToggle.IsChecked=light;
+        SystemThemeToggle.IsChecked=mode=="System";
+        ThemeChip.Content=light?"☀  Light":"◐  Dark";
+        HomeThemeButton.Content=light?"Switch to Dark theme":"Switch to Light theme";
+    }
+    void SaveUiPrefs()
+    {
+        var current=Local.LoadPrefs();
+        Local.SavePrefs(current with{
+            ThemeMode=themeMode,
+            MediaWidth=mediaWidth,
+            InspectorWidth=inspectorWidth,
+            TimelineHeight=timelineHeight,
+            MediaOpen=MediaToggle.IsChecked,
+            InspectorOpen=InspectorToggle.IsChecked,
+            Snap=snapEnabled
+        });
+    }
+    internal void ShowHome(object s,RoutedEventArgs e)
+    {
+        if(job!=null){Note("Home is available after the current job finishes.");return;}
+        HomeOverlay.Visibility=Visibility.Visible;
+        RefreshHomeCards();
+    }
+    internal void HideHome(object s,RoutedEventArgs e)=>HomeOverlay.Visibility=Visibility.Collapsed;
+    void NewProjectFromHome(object s,RoutedEventArgs e)
+    {
+        if(model.Bin.Length>0||model.Clips.Length>0)NewProject(s,e);
+        HideHome(s,e);
+    }
+    void HomeImport(object s,RoutedEventArgs e){HideHome(s,e);Import(s,e);}
+    async void HomeOpen(object s,RoutedEventArgs e)
+    {
+        if(job!=null)return;
+        var dialog=new OpenFileDialog{Filter="Cutvia project|*.nexcut"};
+        if(dialog.ShowDialog(this)==true){HideHome(s,e);await OpenFile(dialog.FileName);}
+    }
+    void HomeFilterAll(object s,RoutedEventArgs e){homeFilter="All";RefreshHomeCards();}
+    void HomeFilterRecent(object s,RoutedEventArgs e){homeFilter="Recent";RefreshHomeCards();}
+    void HomeFilterRecovered(object s,RoutedEventArgs e){homeFilter="Recovered";RefreshHomeCards();}
+    void HomeSearchChanged(object s,TextChangedEventArgs e){
+        HomeSearchHint.Visibility=string.IsNullOrEmpty(HomeSearch.Text)?Visibility.Visible:Visibility.Collapsed;
+        RefreshHomeCards();
+    }
+    async void HomeCardClick(object s,RoutedEventArgs e)
+    {
+        if(s is not Button{Tag:HomeCardItem item})return;
+        switch(item.ActionKind){
+            case "Open" when item.TargetPath!=null:
+                HideHome(s,e);
+                await OpenFile(item.TargetPath);
+                break;
+            case "New":
+                NewProjectFromHome(s,e);
+                break;
+            case "Import":
+                HomeImport(s,e);
+                break;
+            case "BrowseFile":
+                HomeOpen(s,e);
+                break;
+        }
+    }
+    void RefreshHomeCards()
+    {
+        var activeStyle=(Style)FindResource("Accent");
+        var quietStyle=(Style)FindResource("Quiet");
+        HomeTabAll.Style=homeFilter=="All"?activeStyle:quietStyle;
+        HomeTabRecent.Style=homeFilter=="Recent"?activeStyle:quietStyle;
+        HomeTabRecovered.Style=homeFilter=="Recovered"?activeStyle:quietStyle;
+        var query=HomeSearch.Text.Trim();
+        var cards=new List<HomeCardItem>();
+        if(homeFilter is "All" or "Recovered"){
+            if(File.Exists(Local.Recovery)){
+                var dt=File.GetLastWriteTime(Local.Recovery);
+                cards.Add(new HomeCardItem("Current Autosave Draft","Recovery · Local","Instant Recovery Available",dt.ToString("MMM d, HH:mm"),"Open",Local.Recovery));
+            }
+            int revNum=1;
+            foreach(var rev in Local.Revisions().Take(3)){
+                var dt=File.GetLastWriteTime(rev);
+                cards.Add(new HomeCardItem($"Autosave Snapshot #{revNum++}","Revision · SHA-256 Verified","Auto-Recovered",dt.ToString("MMM d, HH:mm"),"Open",rev));
+            }
+        }
+        if(homeFilter is "All" or "Recent"){
+            foreach(var path in (Local.LoadPrefs().Recent??[]).Where(File.Exists)){
+                var dt=File.GetLastWriteTime(path);
+                cards.Add(new HomeCardItem(Path.GetFileNameWithoutExtension(path),".nexcut project","Saved Locally",dt.ToString("MMM d, HH:mm"),"Open",path));
+            }
+        }
+        if(cards.Count==0&&string.IsNullOrEmpty(query)){
+            cards.Add(new HomeCardItem("Blank Timeline Project","1080p / 2K / 4K","Ready · Local Workspace","Start fresh","New",null));
+            cards.Add(new HomeCardItem("Import Local Media","MP4 · MOV · WAV · PNG","Zero Uploads","Drop or browse","Import",null));
+            cards.Add(new HomeCardItem("Open Existing Project",".nexcut v1 / v2","Relink Supported","Browse PC","BrowseFile",null));
+        }
+        if(!string.IsNullOrEmpty(query))
+            cards=cards.Where(c=>c.Title.Contains(query,StringComparison.OrdinalIgnoreCase)||c.MetaBadge.Contains(query,StringComparison.OrdinalIgnoreCase)).ToList();
+        HomeCards.ItemsSource=cards;
+        try{
+            var root=Path.GetPathRoot(Local.Root)??"C:\\";
+            double freeGb=new DriveInfo(root).AvailableFreeSpace/1073741824.0;
+            HomeStorageText.Text=$"Local storage: {freeGb:0.#} GB available on {root.TrimEnd('\\')} · No cloud upload required";
+        }catch{HomeStorageText.Text="Local storage ready";}
     }
     void Note(string text)=>Status.Text=text;
     void Error(Exception e){
@@ -69,6 +211,7 @@ public partial class Studio:Window
     void Leaving(object? s,CancelEventArgs e){
         if(job!=null){closing=true;e.Cancel=true;job.Cancel();return;}
         closing=true;
+        SystemEvents.UserPreferenceChanged-=OnSystemPreferenceChanged;
         if(reader is {HasExited:false})reader.CloseMainWindow();
         ResetPlayer();
     }
@@ -129,6 +272,13 @@ public partial class Studio:Window
         if(preview==null){PreviewEdit(s,e);return;}
         if(playing)Pause();else StartPlayer();
     }
+    void StepBy(double delta){
+        if(Current==null||job!=null)return;
+        if(playing)Pause();
+        Seek.Value=Math.Clamp(Seek.Value+delta,0,Seek.Maximum);
+    }
+    void StepBackward(object s,RoutedEventArgs e)=>StepBy(-1.0);
+    void StepForward(object s,RoutedEventArgs e)=>StepBy(1.0);
     async void PreviewEdit(object s,RoutedEventArgs e){
         if(job!=null||Current==null)return;
         double pos=preview==null?model.Clips.Take(Index).Sum(c=>c.Length)+Seek.Value:Seek.Value;
@@ -166,6 +316,7 @@ public partial class Studio:Window
     }
     void Refresh(int index){
         refreshing=true;
+        if(model.Bin.Length>0||model.Clips.Length>0)HomeOverlay.Visibility=Visibility.Collapsed;
         int bin=Bin.SelectedIndex;
         Bin.ItemsSource=model.Bin;
         Bin.SelectedIndex=Math.Clamp(bin,0,Math.Max(0,model.Bin.Length-1));
@@ -174,18 +325,18 @@ public partial class Studio:Window
         Track.Items.Clear();AudioLane.Children.Clear();clipThumbs.Clear();clipWaves.Clear();
         double time=0;
         foreach(var c in model.Clips){
-            var thumb=new Border{Background=new SolidColorBrush(c.Media.Kind=="Audio"?Color.FromRgb(0x12,0x29,0x4A):Color.FromRgb(0x16,0x36,0x5F))};
-            var label=new StackPanel{Margin=new Thickness(6,4,6,0),VerticalAlignment=VerticalAlignment.Top};
+            var thumb=new Border{Background=new SolidColorBrush(c.Media.Kind=="Audio"?Color.FromRgb(0x18,0x24,0x40):Color.FromRgb(0x1D,0x2B,0x4F))};
+            var label=new StackPanel{Margin=new Thickness(8,5,8,0),VerticalAlignment=VerticalAlignment.Top};
             label.Children.Add(new TextBlock{Text=(c.Title!=""?"T  ":"")+c.Media.Name,TextTrimming=TextTrimming.CharacterEllipsis,FontWeight=FontWeights.SemiBold,Foreground=Brushes.White});
-            label.Children.Add(new TextBlock{Text=$"{Num(c.Length)} s"+(c.Rate!=1?$"  ·  {Num(c.Rate)}×":""),FontSize=11,Foreground=new SolidColorBrush(Color.FromArgb(220,255,255,255))});
-            var shade=new Border{Background=new LinearGradientBrush(Color.FromArgb(190,5,8,15),Color.FromArgb(0,5,8,15),90),Height=34,VerticalAlignment=VerticalAlignment.Top};
+            label.Children.Add(new TextBlock{Text=$"{Num(c.Length)} s"+(c.Rate!=1?$"  ·  {Num(c.Rate)}×":"")+(c.Motion!=0?"  ·  Motion":""),FontSize=11,Foreground=new SolidColorBrush(Color.FromArgb(220,255,255,255))});
+            var shade=new Border{Background=new LinearGradientBrush(Color.FromArgb(195,14,17,23),Color.FromArgb(0,14,17,23),90),Height=38,VerticalAlignment=VerticalAlignment.Top};
             var block=new Grid{ClipToBounds=true};block.Children.Add(thumb);block.Children.Add(shade);block.Children.Add(label);
             var item=new ListBoxItem{Content=block,ToolTip=$"{c.Media.Name}\nStarts {Time(time)}   ·   {Num(c.Length)} s"};
             System.Windows.Automation.AutomationProperties.SetName(item,$"Clip {Track.Items.Count+1}: {c.Media.Name}, {Num(c.Length)} seconds");
             Track.Items.Add(item);
             clipThumbs.Add(thumb);
-            var wave=new System.Windows.Shapes.Path{Stretch=Stretch.Fill,Fill=(Brush)FindResource("Sky"),Opacity=.8,Margin=new Thickness(0,4,0,4)};
-            AudioLane.Children.Add(new Border{Background=new SolidColorBrush(c.Media.Audio?Color.FromRgb(0x12,0x29,0x4A):Color.FromRgb(0x0E,0x17,0x28)),CornerRadius=new CornerRadius(4),
+            var wave=new System.Windows.Shapes.Path{Stretch=Stretch.Fill,Fill=(Brush)FindResource("Sky"),Opacity=.85,Margin=new Thickness(0,4,0,4)};
+            AudioLane.Children.Add(new Border{Background=new SolidColorBrush(c.Media.Audio?Color.FromRgb(0x1A,0x24,0x3E):Color.FromRgb(0x14,0x19,0x24)),CornerRadius=new CornerRadius(6),
                 BorderBrush=(Brush)FindResource("Lane"),BorderThickness=new Thickness(0,0,1,0),ClipToBounds=true,
                 Child=c.Media.Audio?wave:new TextBlock{Text="no audio",FontSize=11,Foreground=Brushes.Gray,Margin=new Thickness(6,0,0,0),VerticalAlignment=VerticalAlignment.Center}});
             clipWaves.Add(wave);
@@ -294,7 +445,10 @@ public partial class Studio:Window
                Gain.Text!=Num(c.Gain*100)||Fade.Text!=Num(c.Fade)||Crop.Text!=c.Crop.ToString()||
                Caption.Text!=c.Title||(Mono.IsChecked==true)!=c.Mono||(Dip.IsChecked==true)!=c.Dip||
                Art.SelectedIndex!=c.Art||rotation!=c.Turns||LookBox.SelectedIndex!=c.Look||
-               (int)Bright.Value!=c.Brightness||(int)Contrast.Value!=c.Contrast||(int)Satur.Value!=c.Saturation;
+               (int)Bright.Value!=c.Brightness||(int)Contrast.Value!=c.Contrast||(int)Satur.Value!=c.Saturation||
+               (int)OpacitySlider.Value!=(int)Math.Round(c.Opacity*100)||MotionBox.SelectedIndex!=c.Motion||
+               EasingBox.SelectedIndex!=c.Easing||MaskBox.SelectedIndex!=c.Mask||BlendBox.SelectedIndex!=c.Blend||
+               TitleAnimBox.SelectedIndex!=c.TitleAnim;
     }
     internal void UpdateInspectorState(){
         if(loadingClip||!IsInitialized)return;
@@ -331,13 +485,16 @@ public partial class Studio:Window
             }
             if(Current is not Clip c){
                 foreach(var box in new[]{StartAt,EndAt,Rate,Gain,Fade,Crop,Caption})box.Clear();
-                Art.SelectedIndex=LookBox.SelectedIndex=0;Bright.Value=Contrast.Value=Satur.Value=0;Mono.IsChecked=Dip.IsChecked=false;return;
+                Art.SelectedIndex=LookBox.SelectedIndex=MotionBox.SelectedIndex=EasingBox.SelectedIndex=MaskBox.SelectedIndex=BlendBox.SelectedIndex=TitleAnimBox.SelectedIndex=0;
+                Bright.Value=Contrast.Value=Satur.Value=0;OpacitySlider.Value=100;Mono.IsChecked=Dip.IsChecked=false;return;
             }
             Track.ScrollIntoView(Track.SelectedItem);
             StartAt.Text=Num(c.In);EndAt.Text=Num(c.Out);Rate.Text=Num(c.Rate);
             Gain.Text=Num(c.Gain*100);Fade.Text=Num(c.Fade);Crop.Text=c.Crop.ToString();
             Caption.Text=c.Title;Mono.IsChecked=c.Mono;Dip.IsChecked=c.Dip;
             LookBox.SelectedIndex=c.Look;Bright.Value=c.Brightness;Contrast.Value=c.Contrast;Satur.Value=c.Saturation;
+            OpacitySlider.Value=Math.Round(c.Opacity*100);MotionBox.SelectedIndex=c.Motion;EasingBox.SelectedIndex=c.Easing;
+            MaskBox.SelectedIndex=c.Mask;BlendBox.SelectedIndex=c.Blend;TitleAnimBox.SelectedIndex=c.TitleAnim;
             Art.SelectedIndex=c.Art;rotation=c.Turns;Rotate.Content=$"↻ {rotation*90}°";
         }finally{
             loadingClip=false;
@@ -370,8 +527,24 @@ public partial class Studio:Window
         var clips=model.Clips.ToArray();
         clips[Index]=c with{In=Read(StartAt),Out=Read(EndAt),Fade=Read(Fade),Gain=Read(Gain)/100,
             Crop=(int)Read(Crop),Turns=rotation,Rate=Read(Rate),Title=Caption.Text,Mono=Mono.IsChecked==true,Dip=Dip.IsChecked==true,Art=Art.SelectedIndex,
-            Look=LookBox.SelectedIndex,Brightness=(int)Bright.Value,Contrast=(int)Contrast.Value,Saturation=(int)Satur.Value};
+            Look=LookBox.SelectedIndex,Brightness=(int)Bright.Value,Contrast=(int)Contrast.Value,Saturation=(int)Satur.Value,
+            Opacity=OpacitySlider.Value/100d,Motion=MotionBox.SelectedIndex,Easing=EasingBox.SelectedIndex,
+            Mask=MaskBox.SelectedIndex,Blend=BlendBox.SelectedIndex,TitleAnim=TitleAnimBox.SelectedIndex};
         Commit(model with{Clips=clips},Index);
+    });
+    void MarkIn(object s,RoutedEventArgs e)=>Try(()=>{
+        if(Current is not Clip c)return;
+        double localOffset=preview!=null?Math.Clamp(Seek.Value-Offset(Index),0,c.Length):Seek.Value;
+        double nextIn=Math.Min(c.Out-0.1,c.In+localOffset*c.Rate);
+        StartAt.Text=Num(nextIn);
+        Apply(s,e);
+    });
+    void MarkOut(object s,RoutedEventArgs e)=>Try(()=>{
+        if(Current is not Clip c)return;
+        double localOffset=preview!=null?Math.Clamp(Seek.Value-Offset(Index),0,c.Length):Seek.Value;
+        double nextOut=Math.Max(c.In+0.1,c.In+localOffset*c.Rate);
+        EndAt.Text=Num(nextOut);
+        Apply(s,e);
     });
     void Split(object s,RoutedEventArgs e)=>Try(()=>{
         if(Current==null)return;
@@ -431,7 +604,7 @@ public partial class Studio:Window
     void Save(object s,RoutedEventArgs e)=>Try(()=>{
         var dialog=new SaveFileDialog{Filter="Cutvia project|*.nexcut",FileName=projectName+".nexcut"};
         if(dialog.ShowDialog(this)!=true)return;
-        Local.Save(model,dialog.FileName);dirty=false;projectName=Path.GetFileNameWithoutExtension(dialog.FileName);Note("Saved   /   "+dialog.FileName);
+        Local.Save(model,dialog.FileName);Local.RememberRecent(dialog.FileName);dirty=false;projectName=Path.GetFileNameWithoutExtension(dialog.FileName);Note("Saved   /   "+dialog.FileName);
         SaveNote($"Saved {DateTime.Now:HH:mm}   ·   {Path.GetFileName(dialog.FileName)}");
     });
     void NewProject(object s,RoutedEventArgs e)=>Try(()=>{
@@ -449,7 +622,9 @@ public partial class Studio:Window
                 var locate=new OpenFileDialog{Title=$"Locate {missing.Name}",FileName=missing.Name,Filter=$"Matching media (*{ext})|*{ext}|All supported media|*.mp4;*.mov;*.m4a;*.wav;*.flac;*.mp3;*.jpg;*.jpeg;*.png"};
                 return locate.ShowDialog(this)==true?locate.FileName:null;
             }).Task);
-            model=next;history.Clear();future.Clear();dirty=path==Local.Recovery||Local.Revisions().Contains(path);projectName=dirty?"Untitled":Path.GetFileNameWithoutExtension(path);Refresh(0);Note("Opened   /   "+path);
+            model=next;history.Clear();future.Clear();dirty=path==Local.Recovery||Local.Revisions().Contains(path);
+            if(!dirty)Local.RememberRecent(path);
+            projectName=dirty?"Untitled":Path.GetFileNameWithoutExtension(path);Refresh(0);Note("Opened   /   "+path);
             SaveNote(dirty?"Recovered draft   ·   not saved to a project file":$"Opened   ·   {Path.GetFileName(path)}");
         });
     }
@@ -468,11 +643,17 @@ public partial class Studio:Window
         if(dialog.ShowDialog(this)==true)await OpenFile(dialog.FileName);
     }
     void Theme(object s,RoutedEventArgs e){
-        light=!light;
-        foreach(var (key,a,b) in new[]{("Ground","#05080F","#E6ECF4"),("Panel","#0B1424","#FFFFFF"),("Field","#17253F","#E3EAF4"),("Line","#2B4066","#B9C7DB"),
-                                       ("Ink","#F6F9FD","#0B1424"),("Muted","#A3B3CC","#4A5B76"),("Lane","#080E1A","#F1F5FA"),("SectionInk","#9BEBCB","#0F6B45")})
-            Application.Current.Resources[key]=new SolidColorBrush((Color)ColorConverter.ConvertFromString(light?b:a));
-        ThemeToggle.IsChecked=light;
+        bool nextLight=!light;
+        string nextMode=nextLight?"Light":"Dark";
+        App.ApplyTheme(nextLight,nextMode);
+        SyncThemeUi(nextLight,nextMode);
+        SaveUiPrefs();
+    }
+    void FollowSystemTheme(object s,RoutedEventArgs e){
+        bool sysLight=Local.SystemPrefersLight();
+        App.ApplyTheme(sysLight,"System");
+        SyncThemeUi(sysLight,"System");
+        SaveUiPrefs();
     }
     void ExitApp(object s,RoutedEventArgs e)=>Close();
     void About(object s,RoutedEventArgs e){
@@ -481,10 +662,9 @@ public partial class Studio:Window
         MessageBox.Show(this,$"Cutvia Studio {version}\n\nFree, local-first video editing. No ads, no subscriptions, no watermarks and no required account. Your media stays on this PC.",
             "About Cutvia Studio",MessageBoxButton.OK,MessageBoxImage.Information);
     }
-    double mediaWidth=280,inspectorWidth=310;
     /// Keeps the preview usable on small screens: side panels shrink before the monitor does.
     void FitPanels(){
-        double room=Workspace.ActualWidth-12-12-360;
+        double room=Workspace.ActualWidth-16-16-360;
         double media=MediaToggle.IsChecked?mediaWidth:0,inspector=InspectorToggle.IsChecked?inspectorWidth:0;
         if(room<=0||media+inspector<=room){
             if(MediaToggle.IsChecked)MediaColumn.Width=new GridLength(mediaWidth);
@@ -492,24 +672,59 @@ public partial class Studio:Window
             return;
         }
         double scale=room/(media+inspector);
-        if(MediaToggle.IsChecked)MediaColumn.Width=new GridLength(Math.Max(190,media*scale));
-        if(InspectorToggle.IsChecked)InspectorColumn.Width=new GridLength(Math.Max(230,inspector*scale));
+        if(MediaToggle.IsChecked)MediaColumn.Width=new GridLength(Math.Max(200,media*scale));
+        if(InspectorToggle.IsChecked)InspectorColumn.Width=new GridLength(Math.Max(240,inspector*scale));
+    }
+    void PanelResized(object s,DragCompletedEventArgs e){
+        if(MediaToggle.IsChecked&&MediaColumn.ActualWidth>0){
+            mediaWidth=Math.Clamp(MediaColumn.ActualWidth,210,520);
+            MediaColumn.Width=new GridLength(mediaWidth);
+        }
+        if(InspectorToggle.IsChecked&&InspectorColumn.ActualWidth>0){
+            inspectorWidth=Math.Clamp(InspectorColumn.ActualWidth,250,540);
+            InspectorColumn.Width=new GridLength(inspectorWidth);
+        }
+        if(TimelineRow.ActualHeight>0){
+            timelineHeight=Math.Clamp(TimelineRow.ActualHeight,180,460);
+            TimelineRow.Height=new GridLength(timelineHeight);
+        }
+        FitPanels();
+        SaveUiPrefs();
     }
     void TogglePanels(object s,RoutedEventArgs e){
         if(MediaToggle.IsChecked!=(MediaColumn.ActualWidth>0)){
             if(MediaToggle.IsChecked)MediaColumn.Width=new GridLength(mediaWidth);
-            else{mediaWidth=Math.Max(200,MediaColumn.ActualWidth);MediaColumn.Width=new GridLength(0);}
+            else{mediaWidth=Math.Clamp(MediaColumn.ActualWidth,210,520);MediaColumn.Width=new GridLength(0);}
         }
         if(InspectorToggle.IsChecked!=(InspectorColumn.ActualWidth>0)){
             if(InspectorToggle.IsChecked)InspectorColumn.Width=new GridLength(inspectorWidth);
-            else{inspectorWidth=Math.Max(240,InspectorColumn.ActualWidth);InspectorColumn.Width=new GridLength(0);}
+            else{inspectorWidth=Math.Clamp(InspectorColumn.ActualWidth,250,540);InspectorColumn.Width=new GridLength(0);}
         }
         MediaPanel.Visibility=MediaSplit.Visibility=MediaToggle.IsChecked?Visibility.Visible:Visibility.Collapsed;
         InspectorPanel.Visibility=InspectorSplit.Visibility=InspectorToggle.IsChecked?Visibility.Visible:Visibility.Collapsed;
+        FitPanels();
+        SaveUiPrefs();
     }
     void ToggleGuides(object s,RoutedEventArgs e){
+        GuidesQuick.IsChecked=GuidesToggle.IsChecked;
         Guides.Visibility=GuidesToggle.IsChecked?Visibility.Visible:Visibility.Collapsed;
         DrawGuides();
+    }
+    void ToggleGuidesQuick(object s,RoutedEventArgs e){
+        GuidesToggle.IsChecked=GuidesQuick.IsChecked==true;
+        ToggleGuides(s,e);
+    }
+    void ToggleSnap(object s,RoutedEventArgs e){
+        snapEnabled=SnapMenuToggle.IsChecked;
+        SnapToggle.IsChecked=snapEnabled;
+        Note(snapEnabled?"Timeline snapping enabled":"Timeline snapping disabled");
+        SaveUiPrefs();
+    }
+    void ToggleSnapQuick(object s,RoutedEventArgs e){
+        snapEnabled=SnapToggle.IsChecked==true;
+        SnapMenuToggle.IsChecked=snapEnabled;
+        Note(snapEnabled?"Timeline snapping enabled":"Timeline snapping disabled");
+        SaveUiPrefs();
     }
     /// Action-safe (90%) and title-safe (80%) frames, rule-of-thirds lines and a centre mark, sized to the video frame.
     void DrawGuides(){
@@ -531,9 +746,25 @@ public partial class Studio:Window
     void NextClip(object s,RoutedEventArgs e){if(Current!=null&&Index<model.Clips.Length-1)Track.SelectedIndex=Index+1;}
     double Offset(int i)=>model.Clips.Take(i).Sum(c=>c.Length);
     double TimelineTime=>preview!=null?Seek.Value:Index>=0?Offset(Index)+Seek.Value:0;
+    double SnapTime(double t){
+        if(!snapEnabled)return t;
+        double tol=Math.Max(0.12,10.0/Zoom.Value);
+        double best=t,bestDist=tol;
+        double acc=0;
+        for(int i=0;i<=model.Clips.Length;i++){
+            double d=Math.Abs(acc-t);
+            if(d<bestDist){bestDist=d;best=acc;}
+            if(i<model.Clips.Length)acc+=model.Clips[i].Length;
+        }
+        if(bestDist==tol){
+            double q=Math.Round(t*4)/4;
+            if(Math.Abs(q-t)<Math.Min(0.06,tol*0.5))best=q;
+        }
+        return Math.Clamp(best,0,model.Duration);
+    }
     void RulerClick(object s,MouseButtonEventArgs e){
         if(job!=null||model.Clips.Length==0)return;
-        double t=Math.Clamp(e.GetPosition(Ruler).X/Zoom.Value,0,model.Duration);
+        double t=SnapTime(Math.Clamp(e.GetPosition(Ruler).X/Zoom.Value,0,model.Duration));
         if(preview!=null){Seek.Value=t;return;}
         int i=0;
         while(i<model.Clips.Length-1&&t>=Offset(i+1))i++;
@@ -578,8 +809,12 @@ public partial class Studio:Window
             return;
         }
         if(e.Key==Key.F1){ShowShortcuts(s,e);e.Handled=true;return;}
-        if(e.Key==Key.Escape){job?.Cancel();return;}
-        if(Keyboard.FocusedElement is TextBox||job!=null)return;
+        if(e.Key==Key.Escape){
+            if(job!=null)job.Cancel();
+            else if(HomeOverlay.Visibility==Visibility.Visible&&model.Bin.Length>0)HideHome(s,e);
+            return;
+        }
+        if(Keyboard.FocusedElement is TextBox||job!=null||HomeOverlay.Visibility==Visibility.Visible)return;
         if(Keyboard.Modifiers==ModifierKeys.Control){
             switch(e.Key){
                 case Key.L:OpenAudio(s,e);break;
@@ -587,16 +822,35 @@ public partial class Studio:Window
                 case Key.K:EditCredit(s,e);break;
                 case Key.N:NewProject(s,e);break;
                 case Key.I:Import(s,e);break; case Key.O:Open(s,e);break;case Key.S:Save(s,e);break;
-                case Key.Z:Undo(s,e);break;case Key.Y:Redo(s,e);break;case Key.E:Export(s,e);break;default:return;
+                case Key.Z:Undo(s,e);break;case Key.Y:Redo(s,e);break;case Key.E:Export(s,e);break;
+                case Key.T:Theme(s,e);break;
+                default:return;
             }
         }else if(Keyboard.Modifiers==ModifierKeys.Alt){
             if(e.Key==Key.Left)Earlier(s,e);
             else if(e.Key==Key.Right)Later(s,e);
             else return;
         }else if(Keyboard.Modifiers==ModifierKeys.Shift){
-            if(e.Key==Key.Z)FitTimeline(s,e);else return;
+            if(e.Key==Key.Z)FitTimeline(s,e);
+            else if(e.Key==Key.Left)StepBy(-1.0);
+            else if(e.Key==Key.Right)StepBy(1.0);
+            else if(e.Key==Key.J)StepBy(-0.2);
+            else if(e.Key==Key.L)StepBy(1.0);
+            else return;
         }else if(Keyboard.Modifiers!=ModifierKeys.None)return;
         else if(e.Key==Key.Space)Toggle(s,e);
+        else if(e.Key==Key.K)Pause();
+        else if(e.Key==Key.J)StepBy(-1.0);
+        else if(e.Key==Key.L){if(preview!=null&&!playing)StartPlayer();else StepBy(1.0);}
+        else if(e.Key==Key.Left)StepBy(-0.1);
+        else if(e.Key==Key.Right)StepBy(0.1);
+        else if(e.Key==Key.Home)Seek.Value=0;
+        else if(e.Key==Key.End)Seek.Value=Seek.Maximum;
+        else if(e.Key==Key.I)MarkIn(s,e);
+        else if(e.Key==Key.O)MarkOut(s,e);
+        else if(e.Key==Key.N){SnapToggle.IsChecked=!snapEnabled;ToggleSnapQuick(s,e);}
+        else if(e.Key==Key.OemOpenBrackets)Zoom.Value=Math.Clamp(Zoom.Value*0.8,Zoom.Minimum,Zoom.Maximum);
+        else if(e.Key==Key.OemCloseBrackets)Zoom.Value=Math.Clamp(Zoom.Value*1.25,Zoom.Minimum,Zoom.Maximum);
         else if(e.Key==Key.S)Split(s,e);else if(e.Key==Key.Delete)Remove(s,e);
         else if(e.Key==Key.D)Duplicate(s,e);
         else if(e.Key==Key.P)PreviewEdit(s,e);

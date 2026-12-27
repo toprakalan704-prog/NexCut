@@ -3,15 +3,10 @@
 //   node scripts/build.mjs            fetch the latest GitHub release, then build
 //   node scripts/build.mjs --offline  build from release.fallback.json only
 //
-// Environment (all optional, set them in Vercel → Settings → Environment Variables):
+// Environment (all optional, set them in Vercel -> Settings -> Environment Variables):
 //   GITHUB_TOKEN                       raises the GitHub API rate limit during builds
 //   NEXCUT_CONTACT_EMAIL               public contact address; overrides contactEmail in release.config.json
-//
-// The contact address is printed on /privacy and /terms when set. The build refuses personal
-// webmail addresses (Gmail, Outlook, iCloud and similar) so a private mailbox is never published.
-//
-// Release details come from the GitHub API at build time. If that fails, the last good
-// copy in release.fallback.json is used and the page says the details may be out of date.
+//   GOOGLE_SITE_VERIFICATION           optional Search Console verification token (omitted when unset)
 import { readFile, writeFile, mkdir, readdir, copyFile, rm } from "node:fs/promises";
 import { join, dirname, extname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -20,8 +15,12 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const out = join(root, "dist");
 const config = JSON.parse(await readFile(join(root, "release.config.json"), "utf8"));
 const offline = process.argv.includes("--offline");
-const PAGES = ["index", "android", "windows", "guide", "privacy", "terms", "delete-account", "404"];
-const ASSETS = [".css", ".svg", ".png", ".jpg", ".webp", ".ico", ".js", ".woff2", ".txt"];
+
+const EN_PAGES = ["index", "android", "windows", "guide", "changelog", "privacy", "terms", "delete-account"];
+const TR_PAGES = EN_PAGES.map((p) => `tr/${p}`);
+const PAGES = [...EN_PAGES, "404", ...TR_PAGES];
+const ASSETS = [".css", ".svg", ".png", ".jpg", ".webp", ".ico", ".js", ".woff2", ".txt", ".xml"];
+const SKIP_ASSET_DIRS = new Set(["dist", "node_modules", "partials", "scripts"]);
 
 const escape = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
@@ -141,23 +140,34 @@ async function loadRelease() {
 function releaseVars(release) {
   const base = `https://github.com/${config.owner}/${config.repo}`;
   const vars = {
-    "release.page": release.page || `${base}/releases/latest`,
+    "release.page": release.page || `${base}/releases`,
     "release.tag": release.tag || "",
     "release.title": [release.tag, release.published && new Date(release.published).toISOString().slice(0, 10)]
       .filter(Boolean).join(" · "),
     "release.notes": notesHtml(release.notes).replace(/\{/g, "&#123;"), // never seen as a template tag
     "release.has-notes": release.state === "ok" && Boolean(release.notes),
     "release.status": "",
+    "release.status.tr": "",
   };
   if (release.state === "none") {
     vars["release.status"] = "No public build is on GitHub Releases yet.";
+    vars["release.status.tr"] = "GitHub Releases üzerinde henüz herkese açık bir derleme yok.";
   } else if (release.state === "ok") {
     const status = [];
-    if (release.prerelease) status.push("These are public test builds. Check the SHA-256 before you install.");
-    if (release.stale) status.push("Release details couldn’t be refreshed when this page was built and may be out of date.");
+    const statusTr = [];
+    if (release.prerelease) {
+      status.push("These are public test builds. Check the SHA-256 before you install.");
+      statusTr.push("Bunlar herkese açık test derlemeleridir. Kurmadan önce SHA-256 özetini doğrulayın.");
+    }
+    if (release.stale) {
+      status.push("Release details couldn’t be refreshed when this page was built and may be out of date.");
+      statusTr.push("Sayfa oluşturulurken sürüm bilgileri yenilenemedi ve güncel olmayabilir.");
+    }
     vars["release.status"] = status.join(" ");
+    vars["release.status.tr"] = statusTr.join(" ");
   } else if (release.state === "unknown") {
     vars["release.status"] = "Release details are unavailable right now.";
+    vars["release.status.tr"] = "Sürüm bilgileri şu anda alınamıyor.";
   }
 
   for (const key of ["android", "windows"]) {
@@ -172,6 +182,7 @@ function releaseVars(release) {
     vars[`${key}.size`] = asset ? mib(asset.size) : "";
     vars[`${key}.sha256`] = asset?.sha256 || "";
     vars[`${key}.needs`] = key === "android" ? "Android 17" : "Windows 11 version 26H2, 64-bit";
+    vars[`${key}.needs.tr`] = key === "android" ? "Android 17" : "Windows 11 sürüm 26H2, 64-bit";
   }
   return vars;
 }
@@ -212,15 +223,112 @@ function publicContact(overrideEmail) {
   return address;
 }
 
+function softwareJsonLd(pageVars) {
+  const nav = pageVars["page.nav"];
+  if (!["home", "android", "windows"].includes(nav)) return "";
+
+  const isTr = pageVars["page.lang"] === "tr";
+  const schema = {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    name: nav === "windows" ? "Cutvia Studio" : nav === "android" ? "Cutvia Mobile" : "Cutvia",
+    applicationCategory: "MultimediaApplication",
+    operatingSystem: nav === "windows" ? "Windows 11 26H2" : nav === "android" ? "Android 17" : "Windows 11 26H2, Android 17",
+    inLanguage: isTr ? "tr" : "en",
+    url: `${pageVars.site}${pageVars["page.path"]}`,
+    image: `${pageVars.site}/og-card.png`,
+    description: pageVars["page.description"],
+    isAccessibleForFree: true,
+    offers: {
+      "@type": "Offer",
+      price: "0",
+      priceCurrency: "USD",
+    },
+    publisher: {
+      "@type": "Organization",
+      name: "Cutvia",
+      url: pageVars.site,
+    },
+  };
+
+  if (nav === "android" && pageVars["android.available"]) {
+    if (pageVars["android.version"]) schema.softwareVersion = pageVars["android.version"];
+    if (pageVars["android.url"]) schema.downloadUrl = pageVars["android.url"];
+    if (pageVars["android.size"]) schema.fileSize = pageVars["android.size"];
+  } else if (nav === "windows" && pageVars["windows.available"]) {
+    if (pageVars["windows.version"]) schema.softwareVersion = pageVars["windows.version"];
+    if (pageVars["windows.url"]) schema.downloadUrl = pageVars["windows.url"];
+    if (pageVars["windows.size"]) schema.fileSize = pageVars["windows.size"];
+  }
+
+  return `<script type="application/ld+json">${JSON.stringify(schema).replace(/</g, "\\u003c")}</script>`;
+}
+
+function buildSitemap(siteUrl) {
+  const routes = EN_PAGES.map((page) => {
+    const enPath = page === "index" ? "/" : `/${page}`;
+    const trPath = page === "index" ? "/tr" : `/tr/${page}`;
+    return { enPath, trPath };
+  });
+
+  const urlNodes = [];
+  for (const { enPath, trPath } of routes) {
+    for (const locPath of [enPath, trPath]) {
+      urlNodes.push(
+        `  <url>\n` +
+        `    <loc>${escape(`${siteUrl}${locPath}`)}</loc>\n` +
+        `    <xhtml:link rel="alternate" hreflang="en" href="${escape(`${siteUrl}${enPath}`)}" />\n` +
+        `    <xhtml:link rel="alternate" hreflang="tr" href="${escape(`${siteUrl}${trPath}`)}" />\n` +
+        `    <xhtml:link rel="alternate" hreflang="x-default" href="${escape(`${siteUrl}${enPath}`)}" />\n` +
+        `  </url>`,
+      );
+    }
+  }
+
+  return (
+    '<?xml version="1.0" encoding="UTF-8"?>\n' +
+    '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"\n' +
+    '        xmlns:xhtml="http://www.w3.org/1999/xhtml">\n' +
+    urlNodes.join("\n") +
+    "\n</urlset>\n"
+  );
+}
+
+function buildRobots(siteUrl) {
+  return `User-agent: *\nAllow: /\n\nSitemap: ${siteUrl}/sitemap.xml\n`;
+}
+
+async function copyStaticAssets(srcDir, destDir) {
+  for (const entry of await readdir(srcDir, { withFileTypes: true })) {
+    if (entry.isDirectory()) {
+      if (SKIP_ASSET_DIRS.has(entry.name)) continue;
+      const subDest = join(destDir, entry.name);
+      await mkdir(subDest, { recursive: true });
+      await copyStaticAssets(join(srcDir, entry.name), subDest);
+      continue;
+    }
+    if (
+      ASSETS.includes(extname(entry.name)) &&
+      entry.name !== "release.config.json" &&
+      entry.name !== "release.fallback.json"
+    ) {
+      await copyFile(join(srcDir, entry.name), join(destDir, entry.name));
+    }
+  }
+}
+
 async function buildSite({ outDir = out, releaseOverride = null, contactEmail = undefined } = {}) {
   const release = releaseOverride ?? await loadRelease();
   const year = new Date().getUTCFullYear();
+  const gscToken = (process.env.GOOGLE_SITE_VERIFICATION || "").trim();
   const vars = {
     ...releaseVars(release),
     "site": config.site,
     "contact": publicContact(contactEmail),
     "policies-updated": config.policiesUpdated,
     "year": String(Math.max(year, 2026)),
+    "has-gsc": Boolean(gscToken),
+    "gsc-token": gscToken,
   };
 
   await rm(outDir, { recursive: true, force: true });
@@ -229,15 +337,39 @@ async function buildSite({ outDir = out, releaseOverride = null, contactEmail = 
   for (const name of await readdir(join(root, "partials"))) {
     partials[name.replace(/\.html$/, "")] = await readFile(join(root, "partials", name), "utf8");
   }
+
   for (const page of PAGES) {
     const { meta, body } = pageMeta(await readFile(join(root, `${page}.html`), "utf8"));
-    const pageVars = { "page.nav": "", "page.script": "", ...vars, ...meta };
-    for (const nav of ["home", "android", "windows", "guide"]) pageVars[`nav.${nav}`] = pageVars["page.nav"] === nav ? ' aria-current="page"' : "";
-    await writeFile(join(outDir, `${page}.html`), render(body, pageVars, partials));
+    const isTr = page.startsWith("tr/");
+    const baseName = isTr ? page.slice(3) : page;
+    const hasAlternates = page !== "404";
+    const defaultEnPath = !hasAlternates || baseName === "index" ? "/" : `/${baseName}`;
+    const defaultTrPath = !hasAlternates || baseName === "index" ? "/tr" : `/tr/${baseName}`;
+    const pageVars = {
+      "page.nav": "",
+      "page.script": "",
+      "page.lang": isTr ? "tr" : "en",
+      "page.og-locale": isTr ? "tr_TR" : "en_US",
+      "page.og-alternate": isTr ? "en_US" : "tr_TR",
+      "page.en-path": defaultEnPath,
+      "page.tr-path": defaultTrPath,
+      "page.has-alternates": hasAlternates,
+      ...vars,
+      ...meta,
+    };
+    pageVars["page.jsonld"] = softwareJsonLd(pageVars);
+    for (const nav of ["home", "android", "windows", "guide", "changelog"]) {
+      pageVars[`nav.${nav}`] = pageVars["page.nav"] === nav ? ' aria-current="page"' : "";
+    }
+    const targetFile = join(outDir, `${page}.html`);
+    await mkdir(dirname(targetFile), { recursive: true });
+    await writeFile(targetFile, render(body, pageVars, partials));
   }
-  for (const name of await readdir(root)) {
-    if (ASSETS.includes(extname(name)) && name !== "release.config.json") await copyFile(join(root, name), join(outDir, name));
-  }
+
+  await copyStaticAssets(root, outDir);
+  await writeFile(join(outDir, "sitemap.xml"), buildSitemap(config.site));
+  await writeFile(join(outDir, "robots.txt"), buildRobots(config.site));
+
   return { pages: PAGES.length, vars };
 }
 
@@ -248,8 +380,12 @@ if (isMain) {
 }
 
 export {
+  EN_PAGES,
   PAGES,
+  TR_PAGES,
+  buildRobots,
   buildSite,
+  buildSitemap,
   config,
   escape,
   notesHtml,
@@ -259,4 +395,5 @@ export {
   publicContact,
   releaseVars,
   render,
+  softwareJsonLd,
 };

@@ -1,6 +1,11 @@
 package dev.nexcut.studio.editor
 
-import org.junit.Assert.assertEquals
+import androidx.compose.ui.graphics.Color
+import dev.nexcut.studio.*
+import dev.nexcut.studio.ui.theme.CobaltIndigo
+import dev.nexcut.studio.ui.theme.DarkCutviaColors
+import dev.nexcut.studio.ui.theme.LightCutviaColors
+import org.junit.Assert.*
 import org.junit.Test
 
 class EditorLayoutTest {
@@ -24,5 +29,49 @@ class EditorLayoutTest {
 
     @Test fun tinyLandscapeWindowsFallBackToTheColumn() {
         assertEquals(EditorLayout.Column, editorLayout(520f, 300f))
+    }
+
+    @Test fun toolLabelsAndOneUiCobaltIndigoThemeTokensAreConsistent() {
+        assertEquals("Trim", toolLabel(Glyph.Edit))
+        assertEquals("Canvas", toolLabel(Glyph.Ratio))
+        assertEquals("Keyframes", toolLabel(Glyph.Keyframe))
+        assertEquals("Mask", toolLabel(Glyph.Mask))
+        assertEquals("Layers", toolLabel(Glyph.Layers))
+
+        assertEquals(Color(0xFF4F6BFF), CobaltIndigo)
+        assertEquals(CobaltIndigo, LightCutviaColors.accent)
+        assertEquals(CobaltIndigo, DarkCutviaColors.accent)
+        assertFalse(LightCutviaColors.isDark)
+        assertTrue(DarkCutviaColors.isDark)
+        assertNotEquals(LightCutviaColors.background, DarkCutviaColors.background)
+        assertNotEquals(LightCutviaColors.ink, DarkCutviaColors.ink)
+    }
+
+    @Test fun timelineSnapPointsCollectCutsAndLayersExcludingDraggedLayer() {
+        val edit = requireNotNull(Edit("content://video/1", 20_000L).split(0, 5_000L))
+            .let { e ->
+                requireNotNull(
+                    e.addLayer(
+                        Layer("l1", LayerKind.Text, "Title", 2_000L, 6_000L)
+                    )
+                )
+            }
+            .let { e ->
+                requireNotNull(
+                    e.addLayer(
+                        Layer("l2", LayerKind.Shape, "Badge", 8_000L, 11_000L)
+                    )
+                )
+            }
+
+        val pts = TimelineSnap.snapPoints(edit, playheadMs = 3_000L, excludeLayerId = "l1")
+        assertTrue(pts.any { it.timeMs == 5_000L && it.kind == SnapTargetKind.ClipCut })
+        assertTrue(pts.any { it.timeMs == 8_000L && it.kind == SnapTargetKind.LayerStart })
+        assertFalse(pts.any { it.timeMs == 2_000L && it.kind == SnapTargetKind.LayerStart })
+
+        val threshold = TimelineSnap.thresholdMsForZoom(1000f, 20_000L, snapPx = 12f)
+        assertTrue(threshold >= 16L)
+        val snapped = TimelineSnap.snap(5_100L, pts, threshold)
+        assertEquals(5_000L, snapped.timeMs)
     }
 }

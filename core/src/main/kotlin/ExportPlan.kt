@@ -1,8 +1,8 @@
 package dev.nexcut.studio
 
-import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
+import kotlin.math.pow
 
 /** What the user picked in the export sheet. [fps] null keeps the source frame rate. */
 data class ExportSettings(val size: Int, val fps: Int?, val hevc: Boolean, val quality: Int) {
@@ -13,7 +13,13 @@ data class ExportSettings(val size: Int, val fps: Int?, val hevc: Boolean, val q
 data class SourceFacts(val shortSide: Int, val fps: Double)
 
 /** What the export sheet needs to know about the source clip. */
-data class SourceProbe(val width: Int, val height: Int, val facts: SourceFacts, val hasAudio: Boolean) {
+data class SourceProbe(
+    val width: Int,
+    val height: Int,
+    val facts: SourceFacts,
+    val hasAudio: Boolean,
+    val isHdr: Boolean = false
+) {
     init { require(width > 0 && height > 0) }
 
     /** Output frame size for a target short side, keeping the source shape (even numbers for encoders). */
@@ -23,12 +29,39 @@ data class SourceProbe(val width: Int, val height: Int, val facts: SourceFacts, 
     }
 }
 
+/** Outcome of gating one export combination against source facts and real hardware capabilities. */
+data class ExportGate(val supported: Boolean, val reason: String?)
+
+/** One evaluated preset option for the export UI. */
+data class ExportPreset(
+    val settings: ExportSettings,
+    val label: String,
+    val width: Int,
+    val height: Int,
+    val estimatedBytes: Long,
+    val supported: Boolean,
+    val reason: String?,
+    val recommended: Boolean
+)
+
 object ExportPlan {
     val sizes = listOf(480, 720, 1080, 1440, 2160)
     val frameRates = listOf(24, 30, 60, 120)
     const val AUDIO_BPS = 192_000
 
     fun sizeLabel(size: Int) = if (size == 2160) "4K" else "${size}p"
+
+    fun displayLabel(size: Int) = when (size) {
+        1440 -> "2K"
+        2160 -> "4K"
+        else -> "${size}p"
+    }
+
+    /** High-resolution (4K) and high-frame-rate (>60 fps, including 2K @ 120 fps) require hardware encoders. */
+    fun requiresHardwareAcceleration(size: Int, fps: Double): Boolean = size >= 2160 || fps > 60.0
+
+    fun requiresHardwareDimensions(width: Int, height: Int, fps: Double): Boolean =
+        minOf(width, height) >= 2160 || fps > 60.0
 
     /** Encoded frame rate: the requested rate, never above the source (frames are dropped, not invented). */
     fun outputFps(settings: ExportSettings, source: SourceFacts): Double =
@@ -91,20 +124,97 @@ object ExportPlan {
     }
 
     /**
+     * Evaluates [settings] against [probe] and hardware/encoder capabilities [supports], returning
+     * a plain-language reason whenever an option is unavailable on this device or source clip.
+     */
+    fun gate(
+        settings: ExportSettings,
+        probe: SourceProbe,
+        supports: (mime: String, width: Int, height: Int, fps: Double, bitrate: Int?, requireHardware: Boolean) -> Boolean
+    ): ExportGate {
+        if (settings.fps != null && !fpsAllowedBySource(settings.fps, probe.facts)) {
+            return ExportGate(false, "${settings.fps} fps: your clip is ${probe.facts.fps.roundToInt()} fps, so it can't be raised.")
+        }
+        val (w, h) = probe.outputSize(settings.size)
+        val fps = outputFps(settings, probe.facts)
+        val mime = if (settings.hevc) "video/hevc" else "video/avc"
+        val codecName = if (settings.hevc) "HEVC" else "H.264"
+        val requireHw = requiresHardwareAcceleration(settings.size, fps)
+        if (!supports(mime, w, h, fps, null, requireHw)) {
+            val reason = when {
+                settings.size == 1440 && fps > 60.0 ->
+                    "2K (1440p) at ${fps.roundToInt()} fps isn't supported by this device's $codecName hardware encoder."
+                settings.size >= 2160 && fps > 30.0 ->
+                    "4K at ${fps.roundToInt()} fps isn't supported by this device's $codecName hardware encoder."
+                settings.size >= 2160 ->
+                    "4K isn't supported by this device's $codecName hardware encoder."
+                fps > 60.0 ->
+                    "${fps.roundToInt()} fps at ${sizeLabel(settings.size)} isn't supported by this device's $codecName hardware encoder."
+                else ->
+                    "${sizeLabel(settings.size)} at ${fps.roundToInt()} fps isn't supported by this device's $codecName encoder."
+            }
+            return ExportGate(false, reason)
+        }
+        val rate = bitrate(settings.size, fps, settings.hevc, settings.quality)
+        if (!supports(mime, w, h, fps, rate, requireHw)) {
+            return ExportGate(false, "This quality bitrate (${rate / 1_000_000} Mbps) exceeds what this device's $codecName encoder accepts. Lower the quality slider.")
+        }
+        return ExportGate(true, null)
+    }
+
+    /**
      * Default choice: H.264 for compatibility, up to 1080p and 60 fps, never above the source,
-     * and only combinations [supported] says this device can encode.
+     * and only combinations [supported] says this device can encode. Falls back to HEVC if H.264 is unavailable.
      */
     fun recommend(source: SourceFacts, supported: (size: Int, fps: Double, hevc: Boolean) -> Boolean): ExportSettings? {
-        // Keep the source rate when it's 60 fps or less; otherwise step down. Never above the source.
         val fpsOptions = buildList { if (source.fps <= 60.5) add(null); addAll(listOf(60, 30, 24)) }
             .filter { it == null || fpsAllowedBySource(it, source) }
-        for (size in sizes.filter { it <= 1080 && it <= maxOf(480, source.shortSide) }.reversed()) {
-            for (fps in fpsOptions) {
-                val choice = ExportSettings(size, fps, false, 60)
-                if (supported(size, outputFps(choice, source), false)) return choice
+        val candidateSizes = sizes.filter { it <= 1080 && it <= maxOf(480, source.shortSide) }.reversed()
+        for (hevc in listOf(false, true)) {
+            for (size in candidateSizes) {
+                for (fps in fpsOptions) {
+                    val choice = ExportSettings(size, fps, hevc, 60)
+                    if (supported(size, outputFps(choice, source), hevc)) return choice
+                }
             }
         }
         return null
     }
 
+    /** Evaluates standard export presets (including 2K @ 120 fps and 4K @ 60 fps) with honest device gating. */
+    fun presets(
+        probe: SourceProbe,
+        lengthMs: Long,
+        supports: (mime: String, width: Int, height: Int, fps: Double, bitrate: Int?, requireHardware: Boolean) -> Boolean
+    ): List<ExportPreset> {
+        val rec = recommend(probe.facts) { size, fps, hevc ->
+            val (w, h) = probe.outputSize(size)
+            val mime = if (hevc) "video/hevc" else "video/avc"
+            val rate = bitrate(size, fps, hevc, 60)
+            supports(mime, w, h, fps, rate, requiresHardwareAcceleration(size, fps))
+        }
+        val candidates = listOf(
+            ExportSettings(720, 30, false, 60) to "720p · 30 fps",
+            ExportSettings(1080, 30, false, 60) to "1080p · 30 fps",
+            ExportSettings(1080, 60, false, 60) to "1080p · 60 fps",
+            ExportSettings(1440, 120, true, 70) to "2K · 120 fps",
+            ExportSettings(2160, 60, true, 75) to "4K · 60 fps"
+        )
+        return candidates.map { (settings, label) ->
+            val (w, h) = probe.outputSize(settings.size)
+            val fps = outputFps(settings, probe.facts)
+            val rate = bitrate(settings.size, fps, settings.hevc, settings.quality)
+            val gated = gate(settings, probe, supports)
+            ExportPreset(
+                settings = settings,
+                label = label,
+                width = w,
+                height = h,
+                estimatedBytes = estimateBytes(rate, lengthMs),
+                supported = gated.supported,
+                reason = gated.reason,
+                recommended = settings == rec
+            )
+        }
+    }
 }

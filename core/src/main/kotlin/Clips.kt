@@ -1,5 +1,7 @@
 package dev.nexcut.studio
 
+import kotlin.math.roundToLong
+
 // Timeline positions run over all clips back to back; source positions are inside the video file.
 
 /** Timeline position where clip [index] begins. */
@@ -18,12 +20,14 @@ fun Edit.clipAt(position: Long): Int {
     return clips.lastIndex
 }
 
-/** The source time shown at a timeline position (clamped to the timeline). */
+/** The source time shown at a timeline position (clamped to the timeline), honoring clip speed. */
 fun Edit.sourceTime(position: Long): Long {
     val at = position.coerceIn(0, length)
     val index = clipAt(at)
     val clip = clips[index]
-    return (clip.start + at - clipStart(index)).coerceAtMost(clip.end)
+    val offset = at - clipStart(index)
+    val sourceOffset = if (clip.speed == 1f) offset else (offset * clip.speed.toDouble()).roundToLong()
+    return (clip.start + sourceOffset).coerceAtMost(clip.end)
 }
 
 /** Timeline positions of the cuts between clips. */
@@ -40,44 +44,115 @@ fun Edit.split(index: Int, position: Long): Edit? {
     val clip = clips[index]
     val offset = position - clipStart(index)
     if (offset < MIN_CLIP_MS || clip.length - offset < MIN_CLIP_MS) return null
-    val cut = clip.start + offset
-    return withClips(clips.take(index) + Clip(clip.start, cut) + Clip(cut, clip.end) + clips.drop(index + 1))
+    val sourceOffset = if (clip.speed == 1f) offset else (offset * clip.speed.toDouble()).roundToLong()
+    val cut = (clip.start + sourceOffset).coerceIn(clip.start + 1, clip.end - 1)
+    val first = Clip(clip.start, cut, clip.speed, clip.transitionIn)
+    val second = Clip(cut, clip.end, clip.speed, null)
+    return withClips(clips.take(index) + first + second + clips.drop(index + 1))
 }
 
 /** Changes the in and out points of clip [index]; returns null when they are not valid for the source. */
 fun Edit.trimClip(index: Int, start: Long, end: Long): Edit? {
     if (index !in clips.indices || start < 0 || end <= start || end > duration) return null
-    return withClips(clips.mapIndexed { i, c -> if (i == index) Clip(start, end) else c })
+    return withClips(clips.mapIndexed { i, c -> if (i == index) c.copy(start = start, end = end) else c })
 }
 
 fun Edit.withClips(list: List<Clip>): Edit {
     require(list.isNotEmpty())
-    return copy(start = list[0].start, end = list[0].end, extraClips = list.drop(1))
+    val first = list[0]
+    return copy(start = first.start, end = first.end, speed = first.speed, extraClips = list.drop(1))
 }
 
 /** Removes clip [index] from the timeline. Returns null for the last remaining clip. Other clips keep their frames. */
 fun Edit.removeClip(index: Int): Edit? {
     if (index !in clips.indices || clips.size < 2) return null
-    return withClips(clips.filterIndexed { i, _ -> i != index })
+    val next = clips.filterIndexed { i, _ -> i != index }
+    return withClips(next.mapIndexed { i, c -> if (i == 0) c.copy(transitionIn = null) else c })
 }
 
 /** Moves clip [index] by [step] places (-1 = earlier, 1 = later). Returns null when it is already at that end. */
 fun Edit.moveClip(index: Int, step: Int): Edit? {
     val to = index + step
     if (step == 0 || index !in clips.indices || to !in clips.indices) return null
-    return withClips(clips.toMutableList().apply { add(to, removeAt(index)) })
+    val reordered = clips.toMutableList().apply { add(to, removeAt(index)) }
+    return withClips(reordered.mapIndexed { i, c -> if (i == 0) c.copy(transitionIn = null) else c })
 }
 
 /** Adds a copy of clip [index] right after it. Returns null at [MAX_CLIPS]. */
 fun Edit.duplicateClip(index: Int): Edit? {
     if (index !in clips.indices || clips.size >= MAX_CLIPS) return null
-    return withClips(clips.toMutableList().apply { add(index + 1, get(index)) })
+    return withClips(clips.toMutableList().apply { add(index + 1, get(index).copy(transitionIn = null)) })
 }
+
+/** Sets playback [speed] for clip [index]; returns null when invalid. */
+fun Edit.setClipSpeed(index: Int, speed: Float): Edit? {
+    if (index !in clips.indices || !speed.isFinite() || speed !in MIN_SPEED..MAX_SPEED) return null
+    return withClips(clips.mapIndexed { i, c -> if (i == index) c.copy(speed = speed) else c })
+}
+
+/** Sets incoming cut [transition] on clip [index] (must be > 0, i.e., after a cut). */
+fun Edit.setClipTransition(index: Int, transition: Transition?): Edit? {
+    if (index <= 0 || index !in clips.indices) return null
+    val normalized = transition?.takeIf { it.type != TransitionType.None && it.durationMs > 0L }
+    return withClips(clips.mapIndexed { i, c -> if (i == index) c.copy(transitionIn = normalized) else c })
+}
+
+/** Adds or replaces a keyframe on the main video track for [property]. */
+fun Edit.withKeyframe(property: KeyframeProperty, keyframe: Keyframe): Edit {
+    val existing = keyframes.firstOrNull { it.property == property }
+    val updated = existing?.withKeyframe(keyframe) ?: KeyframeTrack(property, listOf(keyframe))
+    return copy(keyframes = keyframes.filterNot { it.property == property } + updated)
+}
+
+/** Removes a keyframe at [timeMs] on the main video track for [property]. */
+fun Edit.withoutKeyframe(property: KeyframeProperty, timeMs: Long): Edit {
+    val next = keyframes.mapNotNull { track ->
+        if (track.property != property) track
+        else track.withoutKeyframe(timeMs).takeIf { it.keyframes.isNotEmpty() }
+    }
+    return copy(keyframes = next)
+}
+
+/** Adds [layer] to the multi-layer timeline. Returns null if [MAX_LAYERS] is reached or id already exists. */
+fun Edit.addLayer(layer: Layer): Edit? {
+    if (layers.size >= MAX_LAYERS || layers.any { it.id == layer.id }) return null
+    return copy(layers = layers + layer)
+}
+
+/** Updates an existing layer by [id]; returns null if [id] is not found. */
+fun Edit.updateLayer(id: String, transform: (Layer) -> Layer): Edit? {
+    val idx = layers.indexOfFirst { it.id == id }
+    if (idx < 0) return null
+    val next = layers.toMutableList()
+    next[idx] = transform(next[idx])
+    return copy(layers = next)
+}
+
+/** Removes layer [id]; returns null if not present. */
+fun Edit.removeLayer(id: String): Edit? =
+    if (layers.none { it.id == id }) null else copy(layers = layers.filterNot { it.id == id })
+
+/** Trims layer [id] to [[startMs], [endMs]); returns null if invalid or not found. */
+fun Edit.trimLayer(id: String, startMs: Long, endMs: Long): Edit? =
+    if (startMs < 0 || endMs <= startMs) null
+    else updateLayer(id) { it.copy(startMs = startMs, endMs = endMs) }
+
+/** Moves layer [id] to start at [newStartMs] while keeping its duration; returns null if invalid or not found. */
+fun Edit.moveLayer(id: String, newStartMs: Long): Edit? =
+    if (newStartMs < 0) null
+    else updateLayer(id) { it.copy(startMs = newStartMs, endMs = newStartMs + it.lengthMs) }
+
+/** Returns visible layers active at [timelineMs], ordered back-to-front by [Layer.zIndex]. */
+fun Edit.layersAt(timelineMs: Long): List<Layer> =
+    layers.withIndex()
+        .filter { it.value.activeAt(timelineMs) }
+        .sortedWith(compareBy({ it.value.zIndex }, { it.index }))
+        .map { it.value }
 
 /**
  * Points the edit at another copy of its video, for a file that was moved or a project restored from the cloud.
  * Returns null when the new video is too short for the clips already cut.
  */
 fun Edit.relink(uri: String, newDuration: Long): Edit? =
-    if (uri == audio || newDuration <= 0 || clips.any { it.end > newDuration }) null
+    if (uri == audio || newDuration <= 0 || clips.any { it.end > newDuration } || layers.any { it.sourceUri == uri }) null
     else copy(source = uri, duration = newDuration)

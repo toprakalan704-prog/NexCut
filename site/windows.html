@@ -3,58 +3,82 @@
 <body>
 {{> header}}
 <main id="main">
-<section class="hero wrap">
-<div class="say">
-<h1>Cutvia Studio</h1>
+<section class="band wrap">
+<div class="pair top-align">
 <div>
-<p class="lede">Arrange clips, layer sound, set the color and export an MP4 on your PC. Projects reopen exactly as you left them.</p>
+<span class="pill">Windows 11 26H2 · 64-bit</span>
+<h1 class="mt-sm">Cutvia Studio</h1>
+<p class="lede">Arrange clips, layer sound, set the color, and export an MP4 on your PC. Projects reopen exactly as you left them.</p>
+<div class="row">
 {{#if windows.available}}<a class="btn" href="{{windows.url}}">Download for Windows</a>{{else}}<span class="btn" aria-disabled="true">Coming soon</span>{{/if}}
-<dl class="facts">
+<a class="btn secondary" href="/guide">First-edit guide</a>
+</div>
+<dl class="facts mt-md">
 <dt>Needs</dt><dd>{{windows.needs}}</dd>
+<dt>Installer</dt><dd><code>{{windows.file}}</code></dd>
 {{#if windows.version}}<dt>Version</dt><dd>{{windows.version}}</dd>{{/if}}
 {{#if windows.size}}<dt>Size</dt><dd>{{windows.size}}</dd>{{/if}}
-{{#if windows.sha256}}<dt>SHA-256</dt><dd><code>{{windows.sha256}}</code></dd>{{/if}}
+{{#if windows.sha256}}<dt>SHA-256</dt><dd><code>{{windows.sha256}}</code> <button type="button" class="copy-btn" data-copy="{{windows.sha256}}" data-copied="Copied">Copy</button></dd>{{/if}}
 </dl>
+{{#if !windows.available}}<p class="quiet note">The vNext One UI Cobalt-Indigo installer (<code>Cutvia-Studio-Setup.exe</code>) is built and awaiting public release on GitHub Releases.</p>{{/if}}
 </div>
-</div>
-<p class="band"><img class="shotwide" src="/studio-light.webp" width="1600" height="1166" alt="Cutvia Studio in its light theme, with two clips, a title and a soundtrack on the timeline" fetchpriority="high"></p>
-</section>
-
-<section class="band light">
-<div class="wrap pair">
-<div>
-<h2>Audio Lab</h2>
-<p class="lede">Up to eight extra sound layers, each with its own timing, pitch, tempo, equalizer and fades. Save the mix as WAV or MP3, or keep it in your video.</p>
-</div>
-<img class="shotwide" src="/audio-lab.webp" width="1400" height="1004" alt="Audio Lab with source list, equalizer fields and a waveform" loading="lazy">
+<figure class="frame-box">
+<img class="shot-dark" src="/screenshots/windows-editor.png" width="1440" height="900" alt="Real screenshot of Cutvia Studio in dark theme on Windows with Media Bin, preview, Inspector, and timeline" fetchpriority="high">
+<img class="shot-light" src="/screenshots/windows-editor-light.png" width="1440" height="900" alt="Real screenshot of Cutvia Studio in light theme on Windows with Media Bin, preview, Inspector, and timeline" fetchpriority="high">
+<figcaption class="frame-caption"><span>Real Cutvia Studio capture (Dark &amp; Light theme)</span><span>Up to 4K 60fps MP4</span></figcaption>
+</figure>
 </div>
 </section>
 
-<section class="band light mist">
+<section class="band alt">
+<div class="wrap">
+<div class="head">
+<h2>Home recovery &amp; hardware-aware export</h2>
+<p class="lede">Real Windows captures showing SHA-256 verified autosave snapshots and hardware encoder probing (QSV, NVENC, AMF, Windows MF) with automatic CPU fallback.</p>
+</div>
+<div class="gallery-2">
+<figure class="frame-box">
+<img class="shot-dark" src="/screenshots/windows-home.png" width="1440" height="900" alt="Real screenshot of Cutvia Studio Home screen in dark theme" loading="lazy">
+<img class="shot-light" src="/screenshots/windows-home-light.png" width="1440" height="900" alt="Real screenshot of Cutvia Studio Home screen in light theme" loading="lazy">
+<figcaption class="frame-caption"><span>Project hub &amp; autosave recovery</span><span>Offline-first</span></figcaption>
+</figure>
+<figure class="frame-box">
+<img class="shot-dark" src="/screenshots/windows-export.png" width="820" height="790" alt="Real screenshot of Cutvia Studio Export Video dialog in dark theme" loading="lazy">
+<img class="shot-light" src="/screenshots/windows-export-light.png" width="820" height="790" alt="Real screenshot of Cutvia Studio Export Video dialog in light theme" loading="lazy">
+<figcaption class="frame-caption"><span>Export Video presets &amp; device probe</span><span>H.264 &amp; HEVC</span></figcaption>
+</figure>
+</div>
+</div>
+</section>
+
+<section class="band">
 <div class="wrap pair top-align">
 <div>
 <h2>Built for the keyboard</h2>
-<p class="lede">Press F1 in Studio for the full list.</p>
-<p><a href="/guide">Read the first-edit guide</a></p>
-</div>
-<table class="keys"><tbody>
+<p class="lede">Press <kbd>F1</kbd> inside Cutvia Studio at any time to open the shortcut overlay.</p>
+<table class="keys mt-md"><tbody>
 <tr><td>Import media</td><td><kbd>Ctrl + I</kbd></td></tr>
-<tr><td>Split at the playhead</td><td><kbd>S</kbd></td></tr>
+<tr><td>Split at playhead</td><td><kbd>S</kbd></td></tr>
 <tr><td>Duplicate clip</td><td><kbd>D</kbd></td></tr>
 <tr><td>Safe-area guides</td><td><kbd>G</kbd></td></tr>
 <tr><td>Audio Lab</td><td><kbd>Ctrl + L</kbd></td></tr>
 <tr><td>Export</td><td><kbd>Ctrl + E</kbd></td></tr>
 </tbody></table>
 </div>
+<figure class="frame-box">
+<img src="/screenshots/windows-shortcuts.png" width="1440" height="900" alt="Real screenshot of Cutvia Studio keyboard shortcuts overlay" loading="lazy">
+<figcaption class="frame-caption"><span>In-app keyboard shortcut reference (<kbd>F1</kbd>)</span><span>Press Esc to close</span></figcaption>
+</figure>
+</div>
 </section>
 
-<section class="band light" id="install">
+<section class="band alt" id="install">
 <div class="wrap">
-<div class="head"><h2>Install it</h2><p class="lede">Setup is for your Windows account only and needs no administrator rights.</p></div>
+<div class="head"><h2>Install it</h2><p class="lede">Setup installs for your Windows account only and needs no administrator rights.</p></div>
 <ol class="steps">
-<li><h3>Check your Windows</h3><p>Press <kbd>Win + R</kbd> and type <code>winver</code>. It should say version 26H2.</p></li>
-<li><h3>Check the file</h3><p>In PowerShell, run <code>Get-FileHash .\{{windows.file}}</code> and compare it with the SHA-256 on this page.</p></li>
-<li><h3>Expect a SmartScreen warning</h3><p>Cutvia has no paid code-signing certificate, so Windows may warn you. If the SHA-256 matches, choose More info, then Run anyway.</p></li>
+<li><h3>Check your Windows</h3><p>Press <kbd>Win + R</kbd> and run <code>winver</code>. Cutvia Studio targets Windows 11 version 26H2 (64-bit).</p></li>
+<li><h3>Check the file hash</h3><p>In PowerShell, run <code>Get-FileHash .\{{windows.file}}</code> and compare it with the SHA-256 listed here.</p></li>
+<li><h3>SmartScreen notice</h3><p>Cutvia does not have a paid EV code-signing certificate yet, so Windows may show a SmartScreen prompt. If the SHA-256 matches, choose More info, then Run anyway.</p></li>
 </ol>
 </div>
 </section>

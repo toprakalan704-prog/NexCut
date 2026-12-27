@@ -27,8 +27,45 @@ object ColorMath {
 
     fun isNeutral(edit: Edit) = edit.look == Look.None && edit.brightness == 0 && edit.contrast == 0 && edit.saturation == 0
 
-    fun matrix(edit: Edit): FloatArray {
-        val look = when (edit.look) {
+    fun isNeutralAt(edit: Edit, timelineMs: Long): Boolean {
+        if (!isNeutral(edit)) return false
+        if (edit.keyframes.any {
+                it.property == KeyframeProperty.Brightness ||
+                    it.property == KeyframeProperty.Contrast ||
+                    it.property == KeyframeProperty.Saturation ||
+                    it.property == KeyframeProperty.Opacity
+            }) return false
+        val tr = TransitionMath.evaluateTimeline(edit, timelineMs)
+        return !tr.active || (tr.brightnessScale == 1f && tr.incomingAlpha == 1f)
+    }
+
+    fun matrix(edit: Edit): FloatArray =
+        matrix(edit.look, edit.brightness.toFloat(), edit.contrast.toFloat(), edit.saturation.toFloat(), 1f)
+
+    /** Evaluates color matrix at [timelineMs], including keyframed grading, opacity, and cut transitions. */
+    fun matrixAt(edit: Edit, timelineMs: Long): FloatArray {
+        var b = edit.brightness.toFloat()
+        var c = edit.contrast.toFloat()
+        var s = edit.saturation.toFloat()
+        var opacity = 1f
+        for (track in edit.keyframes) {
+            when (track.property) {
+                KeyframeProperty.Brightness -> b = track.evaluate(timelineMs, b).coerceIn(-100f, 100f)
+                KeyframeProperty.Contrast -> c = track.evaluate(timelineMs, c).coerceIn(-100f, 100f)
+                KeyframeProperty.Saturation -> s = track.evaluate(timelineMs, s).coerceIn(-100f, 100f)
+                KeyframeProperty.Opacity -> opacity = track.evaluate(timelineMs, opacity).coerceIn(0f, 1f)
+                else -> Unit
+            }
+        }
+        val tr = TransitionMath.evaluateTimeline(edit, timelineMs)
+        val fadeScale = (opacity * tr.brightnessScale * if (tr.active && tr.outgoingAlpha < 1f && tr.incomingAlpha < 1f) {
+            maxOf(tr.incomingAlpha, tr.outgoingAlpha)
+        } else 1f).coerceIn(0f, 1f)
+        return matrix(edit.look, b, c, s, fadeScale)
+    }
+
+    fun matrix(look: Look, brightness: Float, contrast: Float, saturation: Float, scaleRgb: Float = 1f): FloatArray {
+        val lookMat = when (look) {
             Look.None -> identity
             Look.Vivid -> times(contrast(1.12f), saturation(1.35f))
             Look.Warm -> times(gain(1.10f, 1.01f, 0.86f), saturation(1.05f))
@@ -36,9 +73,12 @@ object ColorMath {
             Look.Mono -> saturation(0f)
             Look.Fade -> times(contrast(0.80f), saturation(0.80f))
         }
-        val exposure = 2f.pow(edit.brightness / 100f)
-        return times(contrast(1f + edit.contrast / 200f),
-            times(gain(exposure, exposure, exposure), times(saturation(1f + edit.saturation / 100f), look)))
+        val exposure = 2f.pow(brightness / 100f)
+        val base = times(
+            contrast(1f + contrast / 200f),
+            times(gain(exposure, exposure, exposure), times(saturation(1f + saturation / 100f), lookMat))
+        )
+        return if (scaleRgb == 1f) base else times(gain(scaleRgb, scaleRgb, scaleRgb), base)
     }
 
     /** Applies [m] to one color; used by tests and anywhere a single swatch is needed. */

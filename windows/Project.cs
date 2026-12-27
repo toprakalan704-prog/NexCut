@@ -15,7 +15,8 @@ public record Source(string Path, string Kind, double Seconds, int Width, int He
 
 public record Clip(Source Media, double In, double Out, double Rate=1, double Gain=1,
     double Fade=0, int Crop=0, int Turns=0, string Title="", bool Mono=false, bool Dip=false,
-    Tone? Sound=null, int Art=0, int Look=0, int Brightness=0, int Contrast=0, int Saturation=0)
+    Tone? Sound=null, int Art=0, int Look=0, int Brightness=0, int Contrast=0, int Saturation=0,
+    double Opacity=1, int Motion=0, int Easing=0, int Mask=0, int Blend=0, int TitleAnim=0)
 {
     public double Length => (Out-In)/Rate;
     public static Clip From(Source source) => new(source,0,source.Kind=="Still"?5:source.Seconds);
@@ -24,6 +25,9 @@ public record Clip(Source Media, double In, double Out, double Rate=1, double Ga
         Sound?.Check();
         if(Art is <0 or >2)throw new InvalidDataException("Unknown overlay.");
         if(Look<0||Look>=Grade.Looks.Length||new[]{Brightness,Contrast,Saturation}.Any(v=>v is <-100 or >100))throw new InvalidDataException("Color values must be between −100 and +100.");
+        if(!double.IsFinite(Opacity)||Opacity is <0 or >1)throw new InvalidDataException("Opacity must be between 0% and 100%.");
+        if(Motion is <0 or >4||Easing is <0 or >3||Mask is <0 or >2||Blend is <0 or >3||TitleAnim is <0 or >3)
+            throw new InvalidDataException("Invalid motion, mask, blend or title animation preset.");
         if (!(In>=0 && Out<=Media.Seconds+.001 && Out-In>=.10 && Rate>=.5 && Rate<=2 &&
               Gain>=0 && Gain<=2 && Fade>=0 && Fade<=Length/2 && Crop is >=0 and <=40 &&
               Turns is >=0 and <4 && Title is {Length: <=120} && !Title.Any(char.IsControl)))
@@ -197,4 +201,53 @@ static class Local
         }
         return p;
     }
+    internal static string PrefsPath => Path.Combine(Root,"studio-ui.json");
+    internal static bool SystemPrefersLight()
+    {
+        try{
+            using var key=Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize");
+            return key?.GetValue("AppsUseLightTheme") is int v && v==1;
+        }catch{return false;}
+    }
+    internal static UiPrefs LoadPrefs()
+    {
+        try{
+            if(!File.Exists(PrefsPath)||new FileInfo(PrefsPath).Length>65536)return new UiPrefs();
+            DirectoryFor(PrefsPath);
+            var loaded=JsonSerializer.Deserialize<UiPrefs>(File.ReadAllBytes(PrefsPath));
+            return loaded?.Sanitized()??new UiPrefs();
+        }catch{return new UiPrefs();}
+    }
+    internal static void SavePrefs(UiPrefs prefs)
+    {
+        var tmp=PrefsPath+"."+Guid.NewGuid().ToString("N")+".tmp";
+        try{
+            Directory.CreateDirectory(Root);
+            DirectoryFor(PrefsPath);
+            using(var stream=new FileStream(tmp,FileMode.CreateNew,FileAccess.Write)){
+                JsonSerializer.Serialize(stream,prefs.Sanitized());
+                stream.Flush(true);
+            }
+            File.Move(tmp,PrefsPath,true);
+        }catch{}finally{try{File.Delete(tmp);}catch(IOException){}}
+    }
+    internal static void RememberRecent(string path)
+    {
+        if(!path.EndsWith(".nexcut",StringComparison.OrdinalIgnoreCase))return;
+        var prefs=LoadPrefs();
+        var next=(prefs.Recent??[]).Prepend(path).Distinct(StringComparer.OrdinalIgnoreCase).Take(8).ToArray();
+        SavePrefs(prefs with{Recent=next});
+    }
+}
+
+record UiPrefs(string ThemeMode="System",double MediaWidth=280,double InspectorWidth=315,double TimelineHeight=250,
+    bool MediaOpen=true,bool InspectorOpen=true,bool Snap=true,string[]? Recent=null)
+{
+    public UiPrefs Sanitized()=>this with{
+        ThemeMode=ThemeMode is "Light" or "Dark" or "System"?ThemeMode:"System",
+        MediaWidth=double.IsFinite(MediaWidth)?Math.Clamp(MediaWidth,210,520):280,
+        InspectorWidth=double.IsFinite(InspectorWidth)?Math.Clamp(InspectorWidth,250,540):315,
+        TimelineHeight=double.IsFinite(TimelineHeight)?Math.Clamp(TimelineHeight,180,460):250,
+        Recent=(Recent??[]).Where(p=>!string.IsNullOrWhiteSpace(p)&&p.Length<=400).Distinct(StringComparer.OrdinalIgnoreCase).Take(8).ToArray()
+    };
 }

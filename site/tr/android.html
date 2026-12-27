@@ -1,0 +1,56 @@
+<!--page title="Android 17 için Cutvia Mobile" description="Android 17 telefon veya tabletinizde video kesin, başlık ve renk ekleyin, müzik miksleyin ve filigransız MP4 alın." path="/tr/android" nav="android"-->
+{{> head}}
+<body>
+{{> header-tr}}
+<main id="main">
+<section class="band wrap pair">
+<div>
+<span class="pill">Android 17 · Filigransız</span>
+<h1 class="mt-sm">Cutvia Mobile</h1>
+<p class="lede">Telefonunuzda tam zaman çizelgesi. Klipleri bölün, başlık ekleyin, rengi ayarlayın, müzik miksleyin ve temiz MP4 çıktısı alın.</p>
+<div class="row">
+{{#if android.available}}<a class="btn" href="{{android.url}}">APK İndir (Test Sürümü)</a>{{else}}<span class="btn" aria-disabled="true">Yakında</span>{{/if}}
+<a class="btn secondary" href="/tr/changelog">Sürüm durumu</a>
+</div>
+<dl class="facts mt-md">
+<dt>Gereksinim</dt><dd>{{android.needs.tr}}</dd>
+<dt>Dosya</dt><dd><code>{{android.file}}</code></dd>
+{{#if android.version}}<dt>Sürüm</dt><dd>{{android.version}} (herkese açık ön sürüm)</dd>{{/if}}
+{{#if android.size}}<dt>Boyut</dt><dd>{{android.size}}</dd>{{/if}}
+<dt>Paket</dt><dd><code>dev.nexcut.studio</code> (<code>dev.cutvia.studio</code> geçişi planlandı)</dd>
+{{#if android.sha256}}<dt>SHA-256</dt><dd><code>{{android.sha256}}</code> <button type="button" class="copy-btn" data-copy="{{android.sha256}}" data-copied="Kopyalandı">Kopyala</button></dd>{{/if}}
+</dl>
+<p class="quiet note">Not: Güncellenmiş One UI Cobalt-Indigo temalı ve <code>dev.cutvia.studio</code> kimlikli imzalı Android 17 sürümü cihaz doğrulaması bekliyor (Yakında).</p>
+</div>
+<figure class="center-fig">
+<img class="solo" src="/screenshots/android-editor.png" width="720" height="1279" alt="Cutvia Mobile Android Robolectric arayüz önizlemesi" fetchpriority="high">
+<figcaption class="quiet mt-sm">Android Robolectric arayüz önizlemesi (ön sürüm)</figcaption>
+</figure>
+</section>
+
+<section class="band alt" id="install">
+<div class="wrap">
+<div class="head"><h2>Kurulum</h2><p class="lede">Cutvia bir APK dosyası olarak dağıtılır; Android ilk kurulumda bir kez izin ister.</p></div>
+<ol class="steps">
+<li><h3>İndirin</h3><p>Telefonunuzda APK İndir düğmesine dokunun ve adres çubuğunda bu sitenin yer aldığından emin olun.</p></li>
+<li><h3>Dosyayı açın</h3><p>İndirme bitince Aç’a dokunun veya İndirilenler klasöründe <code>{{android.file}}</code> dosyasını bulun.</p></li>
+<li><h3>Tarayıcıya izin verin</h3><p>Android isterse “Bu kaynaktan yüklemeye izin ver” seçeneğini açıp geri dönün.</p></li>
+<li><h3>Doğrulayıp kurun</h3><p>Google Play Protect’i açık tutun ve kurulumdan önce SHA-256 özetini karşılaştırın.</p></li>
+</ol>
+</div>
+</section>
+
+<section class="band" id="help">
+<div class="wrap doc">
+<h2>Sık sorulanlar</h2>
+<details><summary>Hesap açmam gerekiyor mu?</summary><p>Hayır. Giriş yapma özelliği yalnızca kendi Ev Bulutu sunucunuza proje yedeklemek içindir.</p></details>
+<details><summary>Neden internet izni istiyor?</summary><p>Kurarsanız kendi Ev Bulutu sunucunuz ve açarsanız isteğe bağlı güncelleme denetimi için. Videolarınız ve sesleriniz asla yüklenmez. <a href="/tr/privacy">Tüm ağ isteklerini görün</a>.</p></details>
+<details><summary>Daha önce NexCut kullanıyordum. Projelerim güvende mi?</summary><p>Cutvia, NexCut’ın yeni adıdır ve aynı imzalama anahtarıyla imzalanmış sürümler doğrudan üzerine kurulur. Farklı anahtarlı test derlemelerini değiştirmeden önce projelerinizi dışa aktarın veya Ev Bulutu’na yedekleyin.</p></details>
+<details><summary>Bir proje videosunu bulamadığını söylüyor</summary><p>Dosya taşınmış veya sistem erişim izni sona ermiş olabilir. Proje menüsünden videoyu yeniden seçtiğinizde tüm düzenlemeleriniz korunur.</p></details>
+<details><summary>SHA-256 özetini nasıl kontrol ederim?</summary><p>Bilgisayarda PowerShell üzerinden <code>Get-FileHash .\{{android.file}}</code> komutunu çalıştırıp bu sayfadaki SHA-256 ile karşılaştırın.</p></details>
+</div>
+</section>
+</main>
+{{> footer-tr}}
+</body>
+</html>

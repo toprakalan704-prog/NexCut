@@ -129,6 +129,38 @@ static partial class Engine
                     color=$",format=gbrp,lut3d=file=look{i}.cube:interp=tetrahedral";
                 }
                 v+=$",scale={width}:{height}:force_original_aspect_ratio=decrease:force_divisible_by=2{color},pad={width}:{height}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps={fps},format=yuv420p,tpad=stop_mode=clone:{(s.Kind=="Still"?"stop=-1":"stop_duration=1")},trim=duration={len},setpts=PTS-STARTPTS";
+                if(c.Motion!=0&&s.Kind!="Audio"){
+                    double frames=Math.Max(1,c.Length*settings.Rate.Value);
+                    string pNorm=$"min(1\\,max(0\\,(in-1)/{N(frames)}))";
+                    string ease=c.Easing switch{
+                        1=>$"pow({pNorm}\\,2)",
+                        2=>$"(1-pow(1-{pNorm}\\,2))",
+                        3=>$"(3*pow({pNorm}\\,2)-2*pow({pNorm}\\,3))",
+                        _=>pNorm
+                    };
+                    string zp=c.Motion switch{
+                        1=>$"z='1+0.18*{ease}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)'",
+                        2=>$"z='1.18-0.18*{ease}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)'",
+                        3=>$"z='1.15':x='(iw-iw/zoom)*(1-{ease})':y='ih/2-(ih/zoom/2)'",
+                        _=>$"z='1.15':x='(iw-iw/zoom)*{ease}':y='ih/2-(ih/zoom/2)'"
+                    };
+                    v+=$",zoompan={zp}:d=1:s={width}x{height}:fps={fps},setsar=1,format=yuv420p";
+                }
+                if(c.Blend!=0&&s.Kind!="Audio"){
+                    v+=c.Blend switch{
+                        1=>",curves=all='0/0 0.5/0.62 1/1'",
+                        2=>",curves=all='0/0 0.5/0.38 1/1'",
+                        _=>",curves=all='0/0 0.25/0.18 0.75/0.82 1/1'"
+                    };
+                }
+                if(c.Mask==1&&s.Kind!="Audio")
+                    v+=",drawbox=x=0:y=0:w=iw:h=ih*0.08:color=black@1:t=fill,drawbox=x=0:y=ih*0.92:w=iw:h=ih*0.08:color=black@1:t=fill";
+                else if(c.Mask==2&&s.Kind!="Audio")
+                    v+=",vignette=angle=PI/3.5";
+                if(c.Opacity<0.999&&s.Kind!="Audio"){
+                    string op=N(c.Opacity);
+                    v+=$",lutrgb=r='val*{op}':g='val*{op}':b='val*{op}',format=yuv420p";
+                }
                 if(c.Mono)v+=",hue=s=0";
                 if(c.Art!=0){
                     filters.Add(v+$"[canvas{i}]");
@@ -139,7 +171,13 @@ static partial class Engine
                     var font=Path.Combine(work,"title.ttf");
                     if(!File.Exists(font))File.Copy(ResolveTitleFont(),font);
                     await File.WriteAllTextAsync(Path.Combine(work,$"t{i}.txt"),c.Title,token);
-                    v+=$",drawtext=fontfile=title.ttf:textfile=t{i}.txt:expansion=none:fontcolor=white:fontsize={height/18}:box=1:boxcolor=black@0.68:boxborderw={height/65}:x=(w-tw)/2:y=h*0.8-th/2";
+                    string yExpr=c.TitleAnim==2?"h*0.8-th/2+if(lt(t\\,0.6)\\,(1-t/0.6)*(h*0.06)\\,0)":"h*0.8-th/2";
+                    string alphaExpr=c.TitleAnim switch{
+                        1 or 2=>":alpha='if(lt(t\\,0.6)\\,t/0.6\\,1)'",
+                        3=>":alpha='if(lt(t\\,0.45)\\,t/0.45\\,1)'",
+                        _=>""
+                    };
+                    v+=$",drawtext=fontfile=title.ttf:textfile=t{i}.txt:expansion=none:fontcolor=white:fontsize={height/18}:box=1:boxcolor=black@0.68:boxborderw={height/65}:x=(w-tw)/2:y='{yExpr}'{alphaExpr}";
                 }
                 if(c.Dip){
                     var fade=Math.Min(.35,c.Length/2);

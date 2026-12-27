@@ -1,19 +1,35 @@
 <!doctype html>
-<html lang="en">
+<html lang="{{page.lang}}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{{page.title}}</title>
 <meta name="description" content="{{page.description}}">
-<meta name="theme-color" content="#05080f">
+<meta name="theme-color" content="#f5f7fc" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0d1117" media="(prefers-color-scheme: dark)">
+{{#if has-gsc}}<meta name="google-site-verification" content="{{gsc-token}}">{{/if}}
 <link rel="canonical" href="{{site}}{{page.path}}">
+{{#if page.has-alternates}}<link rel="alternate" hreflang="en" href="{{site}}{{page.en-path}}">
+<link rel="alternate" hreflang="tr" href="{{site}}{{page.tr-path}}">
+<link rel="alternate" hreflang="x-default" href="{{site}}{{page.en-path}}">{{/if}}
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Cutvia">
+<meta property="og:locale" content="{{page.og-locale}}">
+<meta property="og:locale:alternate" content="{{page.og-alternate}}">
 <meta property="og:title" content="{{page.title}}">
 <meta property="og:description" content="{{page.description}}">
 <meta property="og:url" content="{{site}}{{page.path}}">
-<meta property="og:image" content="{{site}}/studio.webp">
+<meta property="og:image" content="{{site}}/og-card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Cutvia Studio video editor on Windows 11 and Android 17">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="{{page.title}}">
+<meta name="twitter:description" content="{{page.description}}">
+<meta name="twitter:image" content="{{site}}/og-card.png">
+{{{page.jsonld}}}
 <link rel="icon" href="/mark.svg" type="image/svg+xml">
 <link rel="preload" href="/manrope.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/site.css">
+<script src="/site.js" defer></script>
 </head>

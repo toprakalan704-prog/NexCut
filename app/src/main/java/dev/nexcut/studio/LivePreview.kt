@@ -6,10 +6,10 @@ import android.os.SystemClock
 import android.view.Choreographer
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
+import androidx.media3.common.Effect
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
-import androidx.media3.effect.RgbMatrix
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.SeekParameters
 import androidx.media3.exoplayer.source.ConcatenatingMediaSource2
@@ -21,19 +21,33 @@ import java.io.File
  * [finished] is for watching the exported file: no effects at all, so its colors and shape are the file's own.
  * [broken] is asked to put a new preview in place of this one after a drawing error; false when it won't.
  */
-internal class LivePreview(private val context: Context, private val source: String?,
-                           private val finished: Boolean, private val report: (String?) -> Unit,
-                           private val broken: () -> Boolean = { false }) {
+internal class LivePreview(
+    private val context: Context,
+    private val source: String?,
+    private val finished: Boolean,
+    private val report: (String?) -> Unit,
+    private val broken: () -> Boolean = { false }
+) {
     private val mediaAttributes = AudioAttributes.Builder()
         .setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build()
     @Volatile private var color = plainColor
+    @Volatile private var activeEdit: Edit? = null
+    private var lastClipSpeed = 1f
+    private var userPreviewSpeed = 1f
+    internal val previewEffects: List<Effect> = if (finished) emptyList() else listOf(
+        KeyframedRgbMatrix({ activeEdit }, fallbackMatrix = { color }),
+        KeyframedMatrixTransformation({ activeEdit }),
+        BlendModeEffect({ activeEdit }, dynamic = true)
+    )
+
     // Only the video player handles audio focus; the music player follows it.
     val video = ExoPlayer.Builder(context).build().apply {
         setAudioAttributes(mediaAttributes, true)
-        // One effect for good, which asks for the current colors with every frame. Swapping effects while a frame is
-        // being drawn could stop the player for good (GL error), so nothing here ever does that. The canvas needs
-        // no effect at all: see FixedSurface.
-        if (!finished) setVideoEffects(listOf(RgbMatrix { _, _ -> color }))
+        // Fixed effect chain registered once: swapping effects mid-frame can trigger GL errors.
+        // LivePreview evaluates keyframes, color looks, blend modes, and cut transitions dynamically per frame.
+        if (previewEffects.isNotEmpty()) {
+            setVideoEffects(previewEffects)
+        }
     }
     private val song = ExoPlayer.Builder(context).build().apply {
         setAudioAttributes(mediaAttributes, false)
@@ -59,8 +73,11 @@ internal class LivePreview(private val context: Context, private val source: Str
         video.addListener(object : Player.Listener {
             override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) = sync(true)
             override fun onIsPlayingChanged(isPlaying: Boolean) = sync(true)
-            override fun onPositionDiscontinuity(oldPosition: Player.PositionInfo,
-                newPosition: Player.PositionInfo, reason: Int) {
+            override fun onPositionDiscontinuity(
+                oldPosition: Player.PositionInfo,
+                newPosition: Player.PositionInfo,
+                reason: Int
+            ) {
                 // Scrub seeks are followed by the throttled tick instead of one music seek per event.
                 if (!scrubbing) sync(true)
             }
@@ -72,12 +89,17 @@ internal class LivePreview(private val context: Context, private val source: Str
             }
             override fun onPlayerError(error: PlaybackException) {
                 song.pause()
-                // Drawing can fail without anything being wrong with the file. Preparing this player again doesn't
-                // help then, so the editor replaces it, which also keeps the position.
                 val drawing = error.errorCode == PlaybackException.ERROR_CODE_VIDEO_FRAME_PROCESSOR_INIT_FAILED ||
                     error.errorCode == PlaybackException.ERROR_CODE_VIDEO_FRAME_PROCESSING_FAILED
-                if (!drawing) report("Can't play this video. Check access or choose it again.")
-                else if (!broken()) report("The preview stopped. Close and open the project to start it again.")
+                val missing = error.errorCode == PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND ||
+                    error.errorCode == PlaybackException.ERROR_CODE_IO_NO_PERMISSION
+                if (missing) {
+                    report("Source video is missing or access expired. Choose it again.")
+                } else if (!drawing) {
+                    report("Can't play this video. Check access or choose it again.")
+                } else if (!broken()) {
+                    report("The preview stopped. Close and open the project to start it again.")
+                }
             }
         })
         song.addListener(object : Player.Listener {
@@ -95,11 +117,13 @@ internal class LivePreview(private val context: Context, private val source: Str
         if (edit != null && (edit.source != source || (rendered != null) != finished)) return
         val live = edit?.previewMix(null)
         val next = edit?.previewMix(rendered?.toURI()?.toString())
+        activeEdit = if (rendered == null) edit else null
         applyLook(edit.takeIf { rendered == null })
         // Opening the same project again is also a way out of an error.
         if (video.playerError != null && next != null) recover()
         val old = current
-        if (old == next && music == live?.music && musicVolume == (live?.musicVolume ?: 0f)) return
+        val clipSpeedChanged = edit?.clips?.any { it.speed != 1f } == true
+        if (old == next && music == live?.music && musicVolume == (live?.musicVolume ?: 0f) && !clipSpeedChanged) return
         current = next
         val changedMusic = music != live?.music
         music = live?.music
@@ -123,7 +147,8 @@ internal class LivePreview(private val context: Context, private val source: Str
             }
         }
         video.volume = next.originalVolume
-        song.volume = if (this.rendered && !scrubbing) 0f else musicVolume
+        val effectiveMusicVol = if (edit.duckMusic && edit.videoGain > 20) next.musicVolume * 0.55f else next.musicVolume
+        song.volume = if (this.rendered && !scrubbing) 0f else effectiveMusicVol
         if (changedVideo) {
             pause()
             // Same video with new cuts (split, trim, undo, redo): stay at the playhead.
@@ -132,22 +157,29 @@ internal class LivePreview(private val context: Context, private val source: Str
             val end = next.end
             if (end != null) item.setClippingConfiguration(
                 MediaItem.ClippingConfiguration.Builder()
-                    .setStartPositionMs(next.start).setEndPositionMs(end).build())
-            if (next.extra.isEmpty() || end == null) video.setMediaItem(item.build(), keep.coerceAtMost(
-                ((end ?: Long.MAX_VALUE) - next.start - 1).coerceAtLeast(0)))
-            else {
+                    .setStartPositionMs(next.start).setEndPositionMs(end).build()
+            )
+            if (next.extra.isEmpty() || end == null) {
+                val clipLen = ((end ?: Long.MAX_VALUE) - next.start - 1).coerceAtLeast(0)
+                video.setMediaItem(item.build(), keep.coerceAtMost(clipLen))
+            } else {
                 // One window for all clips, so positions, seeking and music sync use timeline time.
-                val clips = listOf(Clip(next.start, end)) + next.extra
-                val source = ConcatenatingMediaSource2.Builder().useDefaultMediaSourceFactory(context)
+                val clips = listOf(Clip(next.start, end, edit.speed)) + next.extra
+                val sourceFactory = ConcatenatingMediaSource2.Builder().useDefaultMediaSourceFactory(context)
                 clips.forEach { clip ->
-                    source.add(MediaItem.Builder().setUri(next.uri).setClippingConfiguration(
-                        MediaItem.ClippingConfiguration.Builder()
-                            .setStartPositionMs(clip.start).setEndPositionMs(clip.end).build()).build(), clip.length)
+                    sourceFactory.add(
+                        MediaItem.Builder().setUri(next.uri).setClippingConfiguration(
+                            MediaItem.ClippingConfiguration.Builder()
+                                .setStartPositionMs(clip.start).setEndPositionMs(clip.end).build()
+                        ).build(),
+                        clip.length
+                    )
                 }
-                video.setMediaSource(source.build(), keep.coerceAtMost(clips.sumOf { it.length } - 1))
+                video.setMediaSource(sourceFactory.build(), keep.coerceAtMost((clips.sumOf { it.length } - 1).coerceAtLeast(0)))
             }
             video.prepare()
         }
+        applyClipSpeed()
         if (changedVideo || changedMusic) sync(true)
     }
 
@@ -155,9 +187,13 @@ internal class LivePreview(private val context: Context, private val source: Str
      * Width divided by height as the video is seen, or null while unknown. Read from the file's format, because the
      * player never reports a video size when it has effects (Media3 1.8).
      */
-    val aspect: Float? get() = video.videoFormat?.let { PreviewFit.aspect(it.width, it.height, it.pixelWidthHeightRatio, it.rotationDegrees) }
+    val aspect: Float?
+        get() = video.videoFormat?.let {
+            PreviewFit.aspect(it.width, it.height, it.pixelWidthHeightRatio, it.rotationDegrees)
+        }
 
     private var wanted = plainColor
+    private var lastBlendMode = BlendMode.Normal
     private val turns = DrawTurns()
     private val main = android.os.Handler(android.os.Looper.getMainLooper())
     private val nextTurn = Runnable { frameDrawn() }
@@ -173,10 +209,18 @@ internal class LivePreview(private val context: Context, private val source: Str
      * change at a time. Changes that arrive meanwhile are not queued: only the newest is drawn.
      */
     private fun giveLook() {
-        if (finished || wanted.contentEquals(color)) return
-        if (video.isPlaying || video.mediaItemCount == 0 || video.playbackState == Player.STATE_IDLE) { color = wanted; return }
+        val currentBlend = activeEdit?.blendMode ?: BlendMode.Normal
+        val blendChanged = currentBlend != lastBlendMode
+        val hasDynamicEffects = activeEdit?.let { it.keyframes.isNotEmpty() || it.clips.any { c -> c.transitionIn != null } } == true
+        if (finished || (!hasDynamicEffects && !blendChanged && wanted.contentEquals(color))) return
+        if (video.isPlaying || video.mediaItemCount == 0 || video.playbackState == Player.STATE_IDLE) {
+            color = wanted
+            lastBlendMode = currentBlend
+            return
+        }
         if (!turns.start()) return
         color = wanted
+        lastBlendMode = currentBlend
         redraw()
         // The player reports the frame. The time is only a way out in case it never does.
         main.removeCallbacks(nextTurn)
@@ -205,13 +249,34 @@ internal class LivePreview(private val context: Context, private val source: Str
         video.seekTo((if (back) at - 1 else at + 1).coerceAtLeast(0))
     }
 
+    private fun applyClipSpeed() {
+        val edit = activeEdit ?: return
+        val pos = video.currentPosition.coerceAtLeast(0L)
+        val clipSpeed = edit.clips[edit.clipAt(pos)].speed
+        val currentSpeed = video.playbackParameters.speed
+        if (lastClipSpeed == 1f && clipSpeed == 1f) {
+            userPreviewSpeed = currentSpeed
+            return
+        }
+        if (lastClipSpeed != clipSpeed) {
+            val base = if (lastClipSpeed > 0f) (currentSpeed / lastClipSpeed) else userPreviewSpeed
+            userPreviewSpeed = base.coerceIn(0.25f, 4f)
+            val nextSpeed = (userPreviewSpeed * clipSpeed).coerceIn(0.25f, 8f)
+            video.setPlaybackSpeed(nextSpeed)
+            lastClipSpeed = clipSpeed
+        }
+    }
+
     private fun songHasMusic() = song.mediaItemCount > 0
 
     /** Called periodically by the editor: follows playback drift and the finger while scrubbing. */
-    fun tick() = sync(false)
+    fun tick() {
+        applyClipSpeed()
+        sync(false)
+    }
 
     fun sync(force: Boolean) {
-        current ?: return
+        val mix = current ?: return
         if (music == null || song.playerError != null || !songHasMusic()) return
         val videoPosition = video.currentPosition
         val duration = song.duration
@@ -223,10 +288,13 @@ internal class LivePreview(private val context: Context, private val source: Str
             scrubbing = scrubbing, rendered = rendered, force = force, driftMs = drift,
             sinceRealignMs = now - lastRealignAt
         )
+        val edit = activeEdit
+        val effectiveVol = if (edit != null && edit.duckMusic && edit.videoGain > 20) musicVolume * 0.55f else musicVolume
         if (action != MusicAction.PAUSE) {
-            if (song.playbackParameters != video.playbackParameters)
+            if (song.playbackParameters != video.playbackParameters) {
                 song.playbackParameters = video.playbackParameters
-            song.volume = musicVolume
+            }
+            song.volume = effectiveVol
         }
         when (action) {
             MusicAction.NONE -> Unit
@@ -268,6 +336,7 @@ internal class LivePreview(private val context: Context, private val source: Str
             return
         }
         video.seekTo(position)
+        applyClipSpeed()
         sync(true)
     }
 
@@ -293,6 +362,7 @@ internal class LivePreview(private val context: Context, private val source: Str
         video.setScrubbingModeEnabled(false)
         video.seekTo(position)
         if (rendered && !video.playWhenReady) song.volume = 0f
+        applyClipSpeed()
         sync(true)
     }
 
@@ -300,6 +370,7 @@ internal class LivePreview(private val context: Context, private val source: Str
         choreographer.removeFrameCallback(scrubFrame)
         main.removeCallbacks(nextTurn)
         current = null
+        activeEdit = null
         song.release()
         video.release()
     }

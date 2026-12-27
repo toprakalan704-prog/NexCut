@@ -1,0 +1,52 @@
+<!--page title="Gizlilik politikası: Cutvia" description="Cutvia Mobile, Cutvia Studio ve bu web sitesinin ağ üzerinden ne gönderdiği, ne sakladığı ve nasıl silineceği." path="/tr/privacy"-->
+{{> head}}
+<body>
+{{> header-tr}}
+<main id="main" class="band">
+<div class="wrap doc">
+<h1>Gizlilik politikası</h1>
+<p class="lede">Görüntüleriniz cihazınızda kalır ve hakkınızda veri toplayan bir sunucu işletmeyiz.</p>
+<p class="quiet">Cutvia Mobile, Cutvia Studio ve bu web sitesini kapsar. Güncelleme: {{policies-updated}}.</p>
+
+<h2>Kısa özet</h2>
+<ul>
+<li>Videolar, fotoğraflar, sesler ve dışa aktarımlar asla yüklenmez.</li>
+<li>Uygulamalarda analiz, reklam, takip kodu veya çökme raporlayıcı yoktur; bu web sitesinde izleme çerezi kullanılmaz.</li>
+<li>Hesap açmanız gerekmez. Oturum açma yalnızca sizin veya güvendiğiniz birinin çalıştırdığı Ev Bulutu sunucusuna proje yedeklemek içindir.</li>
+</ul>
+
+<h2>Ev Bulutu yedeklemesi (isteğe bağlı)</h2>
+<p>Bir sunucu adresi girip oturum açarsanız uygulama o sunucuya şunları gönderir:</p>
+<ul>
+<li>oturum açtığınız e-posta adresi;</li>
+<li>Yedekle’ye bastığınızda projeleriniz: kesimler, başlıklar, ayarlar, proje adları ve medya dosyalarınızın cihazınızdaki yolları (Windows’ta dosya yolu Windows kullanıcı adınızı içerebilir).</li>
+</ul>
+<p>Sunucuyu çalıştıran kişi orada saklanan verileri görebilir; bizim sunucumuzdan geçmediği için biz göremeyiz.</p>
+<p>Oturum açma sırasında sunucu, sahibinin kendi anahtarlarıyla Google, Microsoft veya Resend (e-posta kodu için) ile iletişim kurabilir. Parolanız asla Cutvia’ya veya sunucuya ulaşmaz.</p>
+<p>Oturum belirteci Android’de uygulamanın özel alanında, Windows’ta ise kullanıcı hesabınız için şifrelenerek saklanır.</p>
+
+<h2>Uygulamaların yaptığı diğer ağ istekleri</h2>
+<div class="scroll"><table>
+<thead><tr><th scope="col">Ne zaman</th><th scope="col">Nereye</th><th scope="col">Ne gönderilir</th></tr></thead>
+<tbody>
+<tr><td>Android, güncelleme denetimini açarsanız günde en fazla bir kez</td><td>GitHub</td><td>En son sürüm bilgisi isteği. GitHub IP adresinizi görür.</td></tr>
+<tr><td>Windows, Media Hub kullandığınızda</td><td>DuckDuckGo ve açtığınız siteler</td><td>Arama kelimeleriniz ve IP adresiniz dahil standart web istekleri.</td></tr>
+<tr><td>Windows, Media Hub açıkken</td><td>Windows’un parçası olan Microsoft Edge WebView2</td><td>Microsoft’un kendi güncelleme ve güvenlik kontrolleri.</td></tr>
+</tbody></table></div>
+
+<h2>Bu web sitesi</h2>
+<p>Bu statik site Vercel üzerinde barındırılır; sayfaları iletmek için IP adresiniz ve standart HTTP istek bilgileri işlenir. Yazı tipleri ve görseller bu siteden sunulur. İndirme dosyaları GitHub üzerinden gelir ve GitHub IP adresinizi görür.</p>
+
+<h2>Verilerinizi silme</h2>
+<p>Uygulama içindeki Bulut verilerini sil seçeneğini kullanın veya <a href="/tr/delete-account">Verilerinizi silin</a> sayfasındaki adımları izleyin. Diğer her şey kendi cihazınızdadır; projeleri silebilir veya uygulamayı kaldırabilirsiniz. Windows’ta otomatik kayıtlar siz silene kadar <code>%LOCALAPPDATA%\NexCut\Studio</code> klasöründe kalır.</p>
+
+<h2>Çocuklar</h2>
+<p>Cutvia 13 yaşın altındaki çocuklara yönelik değildir. Uygulamalar oturum açmadan tamamen çalışır.</p>
+
+<h2>Değişiklikler{{#if contact}} ve iletişim{{/if}}</h2>
+<p>Bir uygulama yeni bir tür ağ isteği yapmaya başlarsa önce burada listeler ve yukarıdaki tarihi güncelleriz.{{#if contact}} Sorular için: <a href="mailto:{{contact}}">{{contact}}</a>.{{/if}}</p>
+</div>
+</main>
+{{> footer-tr}}
+</body>
+</html>

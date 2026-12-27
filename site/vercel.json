@@ -18,6 +18,11 @@
       "permanent": false
     },
     {
+      "source": "/tr/index",
+      "destination": "/tr",
+      "permanent": false
+    },
+    {
       "source": "/download",
       "destination": "/#download",
       "permanent": false
@@ -25,6 +30,11 @@
     {
       "source": "/downloads",
       "destination": "/#download",
+      "permanent": false
+    },
+    {
+      "source": "/releases",
+      "destination": "/changelog",
       "permanent": false
     },
     {
@@ -49,7 +59,7 @@
       "headers": [
         {
           "key": "Content-Security-Policy",
-          "value": "default-src 'none'; img-src 'self'; style-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+          "value": "default-src 'none'; script-src 'self'; connect-src 'self'; img-src 'self'; style-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
         },
         {
           "key": "X-Content-Type-Options",
@@ -57,7 +67,7 @@
         },
         {
           "key": "Referrer-Policy",
-          "value": "no-referrer"
+          "value": "strict-origin-when-cross-origin"
         },
         {
           "key": "X-Frame-Options",
@@ -74,7 +84,7 @@
       ]
     },
     {
-      "source": "/(.*).woff2",
+      "source": "/(.*)\\.(woff2|png|webp|svg)",
       "headers": [
         {
           "key": "Cache-Control",

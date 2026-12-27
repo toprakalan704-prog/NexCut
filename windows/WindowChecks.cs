@@ -9,7 +9,7 @@ public partial class Studio
     public static async Task TestWindow(string mode,string root){
         string At(string f)=>Path.Combine(root,f);
         void Log(string msg)=>File.AppendAllText(At("window.log"),msg+"\n");
-        Local.Root=At(mode switch {"--window-hub"=>"hub-state","--window-frames"=>"frame-state","--window-audio"=>"audio-state",_=>"ui-state"});
+        Local.Root=At(mode switch {"--window-hub"=>"hub-state","--window-frames"=>"frame-state","--window-audio"=>"audio-state","--window-screenshots"=>"shot-state",_=>"ui-state"});
         Directory.CreateDirectory(Local.Root);
         App.ClearCache();
         await Engine.Verify();
@@ -182,6 +182,64 @@ public partial class Studio
             win.GuidesToggle.IsChecked=true;win.ToggleGuides(win,new());win.Theme(win,new());
             win.Width=1440;win.Height=900;await Task.Delay(400);
             Snapshot("studio-light-guides.png");
+            win.Close();return;
+        }
+        if(mode=="--window-screenshots"){
+            Engine.VisualsEnabled=true;
+            var shotsDir=At("shots");
+            Directory.CreateDirectory(shotsDir);
+            void SaveShot(string file,Window? other=null){
+                var view=other??win;
+                view.UpdateLayout();
+                var bitmap=new RenderTargetBitmap((int)view.ActualWidth,(int)view.ActualHeight,96,96,PixelFormats.Pbgra32);
+                bitmap.Render(view);
+                var png=new PngBitmapEncoder();
+                png.Frames.Add(BitmapFrame.Create(bitmap));
+                using var output=File.Create(Path.Combine(shotsDir,file));
+                png.Save(output);
+            }
+            var mediaPaths=new List<string>{At("test.mp4"),At("bed.wav")};
+            if(File.Exists(At("harbour.jpg")))mediaPaths.Insert(0,At("harbour.jpg"));
+            if(File.Exists(At("nightfall.jpg")))mediaPaths.Insert(0,At("nightfall.jpg"));
+            await win.LoadFiles([..mediaPaths]);
+            win.Bin.SelectedIndex=win.Bin.Items.Count-2;
+            win.Add(win,new());
+            int audioIdx=Array.FindIndex(win.model.Bin,s=>s.Kind=="Audio");
+            if(audioIdx>=0){win.Bin.SelectedIndex=audioIdx;win.Soundtrack(win,new());}
+            win.Track.SelectedIndex=1;
+            win.StartAt.Text="1";win.EndAt.Text="6";
+            win.Caption.Text="Coastal Drive · Cutvia Studio";
+            win.LookBox.SelectedIndex=1;win.MotionBox.SelectedIndex=1;win.EasingBox.SelectedIndex=3;
+            win.TitleAnimBox.SelectedIndex=1;win.Apply(win,new());
+            win.Track.SelectedIndex=0;
+            Local.Save(win.model,At("coastal.nexcut"));
+            Local.RememberRecent(At("coastal.nexcut"));
+            for(int i=0;i<300&&(win.BedWave.Data==null||win.clipThumbs.Any(t=>t.Background is not ImageBrush));i++)await Task.Delay(100);
+            win.FitTimeline(win,new());win.Seek.Value=2.5;
+            win.Track.SelectedIndex=1;
+            win.PreviewEdit(win,new());
+            for(int i=0;i<600&&win.job!=null;i++)await Task.Delay(100);
+            for(int i=0;i<150&&win.Welcome.Visibility==Visibility.Visible;i++)await Task.Delay(100);
+            await Task.Delay(600);
+            win.Pause();
+            win.Width=1440;win.Height=900;await Task.Delay(400);
+            SaveShot("windows-editor.png");
+
+            async Task DialogShot(Window dialog,string file){
+                dialog.Owner=win;dialog.ShowActivated=false;dialog.Show();
+                await Task.Delay(500);SaveShot(file,dialog);dialog.Close();
+            }
+            var info=await Engine.Analyze(win.model,default);
+            await DialogShot(new ExportDialog(info,win.model.Duration,true,default),"windows-export.png");
+
+            win.ShowShortcuts(win,new());await Task.Delay(300);SaveShot("windows-shortcuts.png");win.HideShortcuts(win,new());
+
+            win.ShowHome(win,new());await Task.Delay(400);SaveShot("windows-home.png");
+            win.Theme(win,new());await Task.Delay(300);SaveShot("windows-home-light.png");
+            win.HideHome(win,new());
+            win.GuidesToggle.IsChecked=true;win.ToggleGuides(win,new());
+            await Task.Delay(400);SaveShot("windows-editor-light.png");
+            await DialogShot(new ExportDialog(info,win.model.Duration,true,default),"windows-export-light.png");
             win.Close();return;
         }
         if(mode=="--window-edit"){

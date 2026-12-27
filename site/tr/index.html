@@ -1,0 +1,164 @@
+<!--page title="Cutvia: Android ve Windows için filigransız video düzenleyici" description="Windows 11 26H2 ve Android 17 üzerinde video kesin, başlık ve renk ekleyin, ses miksleyin. Ücretsiz, filigransız, reklamsız ve tamamen cihazınızda." path="/tr" nav="home"-->
+{{> head}}
+<body>
+{{> header-tr}}
+<main id="main">
+<section class="hero wrap">
+<div class="hero-center">
+<span class="pill">Ücretsiz · Filigransız · %100 çevrimdışı düzenleme</span>
+<h1>Videonu kes. Kontrol sende kalsın.</h1>
+<p class="lede">Cutvia; Windows 11 26H2 ve Android 17 için gizlilik odaklı, ücretsiz bir video düzenleyicidir. Reklam yok, abonelik yok; görüntüleriniz cihazınızdan dışarı çıkmaz.</p>
+
+<div class="platform-grid" id="download">
+<div class="card platform-card">
+<div class="platform-card-head">
+<div>
+<h2>Cutvia Studio</h2>
+<p class="quiet">{{windows.needs.tr}}</p>
+</div>
+<span class="pill">Masaüstü</span>
+</div>
+{{#if windows.available}}<a class="btn" href="{{windows.url}}">Windows için İndir</a>{{else}}<span class="btn" aria-disabled="true">Windows: yakında</span>{{/if}}
+<dl class="facts">
+<dt>Dosya</dt><dd><code>{{windows.file}}</code></dd>
+{{#if windows.version}}<dt>Sürüm</dt><dd>{{windows.version}}</dd>{{/if}}
+{{#if windows.size}}<dt>Boyut</dt><dd>{{windows.size}}</dd>{{/if}}
+{{#if windows.sha256}}<dt>SHA-256</dt><dd><code>{{windows.sha256}}</code> <button type="button" class="copy-btn" data-copy="{{windows.sha256}}" data-copied="Kopyalandı">Kopyala</button></dd>{{/if}}
+</dl>
+<p class="quiet"><a class="inline-link" href="/tr/windows">Windows detayları ve kurulum rehberi</a></p>
+</div>
+
+<div class="card platform-card">
+<div class="platform-card-head">
+<div>
+<h2>Cutvia Mobile</h2>
+<p class="quiet">{{android.needs.tr}}</p>
+</div>
+<span class="pill">Mobil</span>
+</div>
+{{#if android.available}}<a class="btn" href="{{android.url}}">APK İndir (Test Sürümü)</a>{{else}}<span class="btn" aria-disabled="true">Android: yakında</span>{{/if}}
+<dl class="facts">
+<dt>Dosya</dt><dd><code>{{android.file}}</code></dd>
+{{#if android.version}}<dt>Sürüm</dt><dd>{{android.version}}</dd>{{/if}}
+{{#if android.size}}<dt>Boyut</dt><dd>{{android.size}}</dd>{{/if}}
+{{#if android.sha256}}<dt>SHA-256</dt><dd><code>{{android.sha256}}</code> <button type="button" class="copy-btn" data-copy="{{android.sha256}}" data-copied="Kopyalandı">Kopyala</button></dd>{{/if}}
+</dl>
+<p class="quiet"><a class="inline-link" href="/tr/android">Android detayları ve kurulum rehberi</a></p>
+</div>
+</div>
+
+{{#if release.status.tr}}<p class="quiet" role="status">{{release.status.tr}}</p>{{/if}}
+</div>
+
+<div class="stage">
+<figure class="frame-box">
+<img class="shot-dark" src="/screenshots/windows-editor.png" width="1440" height="900" alt="Koyu temada Windows Cutvia Studio gerçek ekran görüntüsü: medya kutusu, önizleme oynatıcı, denetçi ve çok kanallı zaman çizelgesi" fetchpriority="high">
+<img class="shot-light" src="/screenshots/windows-editor-light.png" width="1440" height="900" alt="Açık temada Windows Cutvia Studio gerçek ekran görüntüsü: medya kutusu, önizleme oynatıcı, denetçi ve çok kanallı zaman çizelgesi" fetchpriority="high">
+<figcaption class="frame-caption"><span>Windows 11 üzerinde Cutvia Studio (gerçek uygulama görüntüsü, temayla değişir)</span><span>%100 yerel · Filigransız</span></figcaption>
+</figure>
+<figure class="frame-box">
+<img src="/screenshots/android-editor.png" width="720" height="1279" alt="Cutvia Mobile Android Robolectric arayüz önizlemesi">
+<figcaption class="frame-caption"><span>Android Robolectric arayüz önizlemesi</span><span>Android 17</span></figcaption>
+</figure>
+</div>
+</section>
+
+<section class="band alt">
+<div class="wrap">
+<div class="head">
+<h2>Zaman çizelgesinde neler var?</h2>
+<p class="lede">Üstte sade bir önizleme alanı, altta tek dokunuşla ulaşılabilen düzenleme blokları.</p>
+</div>
+<div class="lanes">
+<div class="ruler" aria-hidden="true"><span>0:00</span><span>0:05</span><span>0:10</span><span>0:15</span><span>0:20</span></div>
+<div class="lane v"><b aria-hidden="true">V1</b><div>
+<div class="clip"><h3>Böl, kırp, taşı, çoğalt</h3><p>Gerçek kare önizlemeleri, sürüklenebilir oynatma çubuğu, mıknatıslı hizalama ve geri alma geçmişi.</p></div>
+<div class="clip"><h3>Renk görünümleri ve anahtar kareler</h3><p>Vivid, Warm, Cool veya Fade önayarlarının yanında parlaklık, kontrast, doygunluk ve kırpma/döndürme kontrolleri.</p></div>
+<div class="clip"><h3>Tuval ve güvenli alan kılavuzları</h3><p>9:16, 16:9, 1:1, 4:5 veya 21:9 kadrajlar ve dışa aktarıma asla yazılmayan güvenli alan çizgileri.</p></div>
+</div></div>
+<div class="lane t"><b aria-hidden="true">T</b><div>
+<div class="clip"><h3>Başlıklar ve alt bantlar</h3><p>Mobilde stiller, renk paletleri, konumlar ve animasyonlar; Windows’ta alt bant (lower third) desteği.</p></div>
+<div class="clip"><h3>Hızlı yerel önizleme</h3><p>Tam MP4 çıktısı almadan önce hızlı bir yerel önizleme oluşturup zamanlamayı kontrol edin.</p></div>
+</div></div>
+<div class="lane a"><b aria-hidden="true">A1</b><div>
+<div class="clip"><h3>Ses ve Audio Lab</h3><p>Video sesini müzikle dengeleyin ve geçiş ekleyin. Windows Audio Lab perde, ekolayzır, yankı ve 8 katman sunar.</p></div>
+<div class="clip"><h3>Donanım destekli MP4 dışa aktarım</h3><p>Cihazınızın desteklediği ölçüde 4K 60fps’e kadar filigransız H.264 veya HEVC çıktı.</p></div>
+</div></div>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="wrap">
+<div class="head">
+<h2>Gerçek Windows Studio çalışma alanı</h2>
+<p class="lede">Otomatik kurtarma anlık görüntüleri ve donanım algılamalı 4K dışa aktarım penceresi doğrudan Cutvia Studio’dan yakalanmıştır.</p>
+</div>
+<div class="gallery-2">
+<figure class="frame-box">
+<img class="shot-dark" src="/screenshots/windows-home.png" width="1440" height="900" alt="Koyu temada Cutvia Studio Ana ekran gerçek görüntüsü" loading="lazy">
+<img class="shot-light" src="/screenshots/windows-home-light.png" width="1440" height="900" alt="Açık temada Cutvia Studio Ana ekran gerçek görüntüsü" loading="lazy">
+<figcaption class="frame-caption"><span>Ana ekran ve SHA-256 doğrulamalı kurtarma (gerçek görüntü)</span><span>Yerel .nexcut projeleri</span></figcaption>
+</figure>
+<figure class="frame-box">
+<img class="shot-dark" src="/screenshots/windows-export.png" width="820" height="790" alt="Koyu temada Cutvia Studio Dışa Aktarım penceresi gerçek görüntüsü" loading="lazy">
+<img class="shot-light" src="/screenshots/windows-export-light.png" width="820" height="790" alt="Açık temada Cutvia Studio Dışa Aktarım penceresi gerçek görüntüsü" loading="lazy">
+<figcaption class="frame-caption"><span>Donanım destekli Dışa Aktarım (gerçek görüntü)</span><span>Filigransız</span></figcaption>
+</figure>
+</div>
+</div>
+</section>
+
+<section class="band alt">
+<div class="wrap pair">
+<div>
+<span class="pill warn">Android Robolectric arayüz önizlemesi</span>
+<h2>Araçlar başparmağınızın altında açılır</h2>
+<p class="lede">Kırpma, metin, ses, renk, tuval ve hız araçları tek alt çubukta toplanır; düzenlerken önizleme ekranda kalır. İmzalı yeni Android 17 sürümü cihaz doğrulaması bekliyor.</p>
+<p><a class="inline-link" href="/tr/android">Cutvia Mobile hakkında daha fazlası</a></p>
+</div>
+<div class="shots">
+<figure class="shot-card">
+<img src="/screenshots/android-home.png" width="540" height="1140" alt="Proje listesi Android Robolectric önizlemesi" loading="lazy">
+<figcaption>Projeler (Robolectric)</figcaption>
+</figure>
+<figure class="shot-card">
+<img src="/screenshots/android-adjust.png" width="540" height="1080" alt="Renk paneli Android Robolectric önizlemesi" loading="lazy">
+<figcaption>Renk (Robolectric)</figcaption>
+</figure>
+<figure class="shot-card">
+<img src="/screenshots/android-text.png" width="540" height="1080" alt="Başlık paneli Android Robolectric önizlemesi" loading="lazy">
+<figcaption>Başlıklar (Robolectric)</figcaption>
+</figure>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="wrap pair top-align">
+<div>
+<h2>Kendi bilgisayarınız bulut olabilir</h2>
+<p class="lede">Yedekleme isteğe bağlıdır ve arada üçüncü taraf şirket yoktur. Ev Bulutu sunucusunu kendi PC’nizde çalıştırıp Google, Microsoft veya e-posta kodu ile giriş yapabilirsiniz.</p>
+</div>
+<div class="scroll"><table>
+<thead><tr><th scope="col">Kendi sunucunuza kaydedilenler</th><th scope="col">Yalnızca cihazınızda kalanlar</th></tr></thead>
+<tbody>
+<tr><td>Kesimleriniz, başlıklarınız ve ayarlarınız</td><td>Tüm video, fotoğraf ve müzik dosyalarınız</td></tr>
+<tr><td>Uygulamanın medyayı yeniden bağlayabilmesi için dosya yolları</td><td>Dışa aktardığınız videolar</td></tr>
+<tr><td>Giriş yaptığınız e-posta adresi</td><td>Yedeklemeyi hiç açmazsanız her şey</td></tr>
+</tbody></table></div>
+</div>
+</section>
+
+{{#if release.has-notes}}<section class="band alt">
+<div class="wrap">
+<div class="release-notes">
+<details><summary>Sürüm notları · {{release.title}}</summary>{{{release.notes}}}</details>
+</div>
+<p class="quiet note">Cutvia’yı yalnızca bu web sitesinden veya resmi GitHub Releases sayfasından indirin. Tüm sürümler için <a class="inline-link" href="/tr/changelog">sürüm notları</a> sayfasına bakın.</p>
+</div>
+</section>{{/if}}
+</main>
+{{> footer-tr}}
+</body>
+</html>

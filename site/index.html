@@ -1,102 +1,163 @@
-<!--page title="Cutvia: video editor for Android and Windows, no watermark" description="Cut, title, color and mix video on Android 17 and Windows 11 26H2. No watermark, no ads, no subscription, and your footage stays on your device." path="/" nav="home"-->
+<!--page title="Cutvia: video editor for Android and Windows, no watermark" description="Cut, title, color and mix video on Windows 11 26H2 and Android 17. Free, no watermark, no ads, and your footage stays on your device." path="/" nav="home"-->
 {{> head}}
 <body>
 {{> header}}
 <main id="main">
 <section class="hero wrap">
-<div class="say">
+<div class="hero-center">
+<span class="pill">Free · No watermark · 100% offline editing</span>
 <h1>Cut your video. Keep it yours.</h1>
+<p class="lede">Cutvia is a private video editor for Windows 11 26H2 and Android 17. No ads, no subscription, and your footage never leaves your device.</p>
+
+<div class="platform-grid" id="download">
+<div class="card platform-card">
+<div class="platform-card-head">
 <div>
-<p class="lede">Cutvia is a free editor for your phone and your PC. No watermark, no ads, no subscription. Your footage is never uploaded.</p>
-<a class="btn" href="#download">Get Cutvia</a>
+<h2>Cutvia Studio</h2>
+<p class="quiet">{{windows.needs}}</p>
+</div>
+<span class="pill">Desktop</span>
+</div>
+{{#if windows.available}}<a class="btn" href="{{windows.url}}">Download for Windows</a>{{else}}<span class="btn" aria-disabled="true">Windows: coming soon</span>{{/if}}
+<dl class="facts">
+<dt>File</dt><dd><code>{{windows.file}}</code></dd>
+{{#if windows.version}}<dt>Version</dt><dd>{{windows.version}}</dd>{{/if}}
+{{#if windows.size}}<dt>Size</dt><dd>{{windows.size}}</dd>{{/if}}
+{{#if windows.sha256}}<dt>SHA-256</dt><dd><code>{{windows.sha256}}</code> <button type="button" class="copy-btn" data-copy="{{windows.sha256}}" data-copied="Copied">Copy</button></dd>{{/if}}
+</dl>
+<p class="quiet"><a class="inline-link" href="/windows">Windows details &amp; install guide</a></p>
+</div>
+
+<div class="card platform-card">
+<div class="platform-card-head">
+<div>
+<h2>Cutvia Mobile</h2>
+<p class="quiet">{{android.needs}}</p>
+</div>
+<span class="pill">Mobile</span>
+</div>
+{{#if android.available}}<a class="btn" href="{{android.url}}">Download APK (Test Build)</a>{{else}}<span class="btn" aria-disabled="true">Android: coming soon</span>{{/if}}
+<dl class="facts">
+<dt>File</dt><dd><code>{{android.file}}</code></dd>
+{{#if android.version}}<dt>Version</dt><dd>{{android.version}}</dd>{{/if}}
+{{#if android.size}}<dt>Size</dt><dd>{{android.size}}</dd>{{/if}}
+{{#if android.sha256}}<dt>SHA-256</dt><dd><code>{{android.sha256}}</code> <button type="button" class="copy-btn" data-copy="{{android.sha256}}" data-copied="Copied">Copy</button></dd>{{/if}}
+</dl>
+<p class="quiet"><a class="inline-link" href="/android">Android details &amp; install guide</a></p>
 </div>
 </div>
+
+{{#if release.status}}<p class="quiet" role="status">{{release.status}}</p>{{/if}}
+</div>
+
 <div class="stage">
-<img class="desk" src="/studio.webp" width="1920" height="1259" alt="Cutvia Studio on Windows: media on the left, a preview in the middle, clip settings on the right and a timeline with thumbnails and waveforms below" fetchpriority="high">
-<img class="phone" src="/mobile-editor.webp" width="720" height="1279" alt="Cutvia Mobile: a preview above a timeline with a title, video and music track">
+<figure class="frame-box">
+<img class="shot-dark" src="/screenshots/windows-editor.png" width="1440" height="900" alt="Real screenshot of Cutvia Studio in dark theme on Windows showing Media Bin, preview player, Inspector, and multi-lane timeline" fetchpriority="high">
+<img class="shot-light" src="/screenshots/windows-editor-light.png" width="1440" height="900" alt="Real screenshot of Cutvia Studio in light theme on Windows showing Media Bin, preview player, Inspector, and multi-lane timeline" fetchpriority="high">
+<figcaption class="frame-caption"><span>Cutvia Studio on Windows 11 (real app capture, switches with theme)</span><span>100% local · Zero watermark</span></figcaption>
+</figure>
+<figure class="frame-box">
+<img src="/screenshots/android-editor.png" width="720" height="1279" alt="Android Robolectric UI preview of Cutvia Mobile showing preview canvas, timeline tracks, and bottom tool bar">
+<figcaption class="frame-caption"><span>Android Robolectric UI preview</span><span>Android 17</span></figcaption>
+</figure>
 </div>
 </section>
 
-<section class="band light">
+<section class="band alt">
 <div class="wrap">
-<div class="head"><h2>What’s on the timeline</h2><p class="lede">Everything below works in both apps unless it says otherwise.</p></div>
+<div class="head">
+<h2>What’s on the timeline</h2>
+<p class="lede">Built around an uncluttered preview above and reachable editing blocks below.</p>
+</div>
 <div class="lanes">
 <div class="ruler" aria-hidden="true"><span>0:00</span><span>0:05</span><span>0:10</span><span>0:15</span><span>0:20</span></div>
 <div class="lane v"><b aria-hidden="true">V1</b><div>
-<div class="clip"><h3>Split, trim, move, duplicate</h3><p>Real thumbnails, a playhead you can drag, and undo when a cut goes wrong.</p></div>
-<div class="clip"><h3>Color looks</h3><p>Start from Vivid, Warm, Cool or Fade, then set brightness, contrast and saturation.</p></div>
-<div class="clip"><h3>Canvas</h3><p>9:16, 16:9, 1:1, 4:5 or 21:9 on mobile. Pick the frame when you export on Windows.</p></div>
+<div class="clip"><h3>Split, trim, move, duplicate</h3><p>Real thumbnails, draggable playhead, snapping, and undo/redo history.</p></div>
+<div class="clip"><h3>Color looks &amp; keyframes</h3><p>Vivid, Warm, Cool, or Fade looks with brightness, contrast, saturation, and crop/transform controls.</p></div>
+<div class="clip"><h3>Canvas &amp; safe guides</h3><p>9:16, 16:9, 1:1, 4:5, or 21:9 framing with toggleable safe-area guides never burned into exports.</p></div>
 </div></div>
 <div class="lane t"><b aria-hidden="true">T</b><div>
-<div class="clip"><h3>Titles</h3><p>Styles, colors and simple animations on mobile. Lower thirds on Windows.</p></div>
-<div class="clip"><h3>Safe-area guides</h3><p>Switch them on to keep text clear of the edges. They’re never in the export.</p></div>
+<div class="clip"><h3>Titles &amp; lower thirds</h3><p>Clean styles, color swatches, positions, and animations on mobile; lower thirds on Windows.</p></div>
+<div class="clip"><h3>Instant local preview</h3><p>Render a fast local proxy preview before committing a full MP4 export.</p></div>
 </div></div>
 <div class="lane a"><b aria-hidden="true">A1</b><div>
-<div class="clip"><h3>Sound</h3><p>Balance the original audio with your music and add fades. Audio Lab on Windows adds pitch, an equalizer, reverb and up to eight layers.</p></div>
-<div class="clip"><h3>Export</h3><p>MP4 in H.264 or HEVC, up to 4K where your device supports it.</p></div>
+<div class="clip"><h3>Sound &amp; Audio Lab</h3><p>Mix clip audio with music and fades. Windows Audio Lab adds pitch, EQ, reverb, and up to eight layers.</p></div>
+<div class="clip"><h3>Hardware-aware MP4 export</h3><p>H.264 or HEVC up to 4K 60fps where supported, with zero watermarks.</p></div>
 </div></div>
 </div>
 </div>
 </section>
 
-<section class="band light mist">
-<div class="wrap pair">
-<div>
-<h2>Tools open where your thumb is</h2>
-<p class="lede">Trim, text, audio, color, canvas and speed sit in one bar. Open one and the preview stays on screen, so you see each change as you make it.</p>
-<p><a href="/android">More about Cutvia Mobile</a></p>
+<section class="band">
+<div class="wrap">
+<div class="head">
+<h2>Real Windows Studio workspace</h2>
+<p class="lede">Project recovery, snapshot verification, and hardware-aware 4K export captured directly from Cutvia Studio.</p>
 </div>
-<div class="shots">
-<img src="/mobile-home.webp" width="540" height="1080" alt="Project list with covers and a New project button" loading="lazy">
-<img src="/mobile-adjust.webp" width="540" height="1080" alt="Color panel with looks and sliders" loading="lazy">
-<img src="/mobile-text.webp" width="540" height="1080" alt="Text panel with styles, colors and positions" loading="lazy">
+<div class="gallery-2">
+<figure class="frame-box">
+<img class="shot-dark" src="/screenshots/windows-home.png" width="1440" height="900" alt="Real screenshot of Cutvia Studio Home screen in dark theme showing local projects and SHA-256 verified autosave snapshots" loading="lazy">
+<img class="shot-light" src="/screenshots/windows-home-light.png" width="1440" height="900" alt="Real screenshot of Cutvia Studio Home screen in light theme showing local projects and SHA-256 verified autosave snapshots" loading="lazy">
+<figcaption class="frame-caption"><span>Home &amp; autosave recovery (real Windows capture)</span><span>Local .nexcut projects</span></figcaption>
+</figure>
+<figure class="frame-box">
+<img class="shot-dark" src="/screenshots/windows-export.png" width="820" height="790" alt="Real screenshot of Cutvia Studio Export dialog in dark theme showing 1080p, 2K 120fps, and 4K 60fps presets" loading="lazy">
+<img class="shot-light" src="/screenshots/windows-export-light.png" width="820" height="790" alt="Real screenshot of Cutvia Studio Export dialog in light theme showing 1080p, 2K 120fps, and 4K 60fps presets" loading="lazy">
+<figcaption class="frame-caption"><span>Hardware-aware Export dialog (real Windows capture)</span><span>No watermark</span></figcaption>
+</figure>
 </div>
 </div>
 </section>
 
-<section class="band light">
+<section class="band alt">
+<div class="wrap pair">
+<div>
+<span class="pill warn">Android Robolectric UI preview</span>
+<h2>Tools open where your thumb is</h2>
+<p class="lede">Trim, text, audio, adjust, canvas, and speed sit in one bottom bar so the preview stays visible while you edit. Signed Android 17 release builds are pending verification.</p>
+<p><a class="inline-link" href="/android">More about Cutvia Mobile</a></p>
+</div>
+<div class="shots">
+<figure class="shot-card">
+<img src="/screenshots/android-home.png" width="540" height="1140" alt="Android Robolectric UI preview of project list" loading="lazy">
+<figcaption>Projects (Robolectric)</figcaption>
+</figure>
+<figure class="shot-card">
+<img src="/screenshots/android-adjust.png" width="540" height="1080" alt="Android Robolectric UI preview of Color adjust panel" loading="lazy">
+<figcaption>Color (Robolectric)</figcaption>
+</figure>
+<figure class="shot-card">
+<img src="/screenshots/android-text.png" width="540" height="1080" alt="Android Robolectric UI preview of Text title panel" loading="lazy">
+<figcaption>Titles (Robolectric)</figcaption>
+</figure>
+</div>
+</div>
+</section>
+
+<section class="band">
 <div class="wrap pair top-align">
 <div>
 <h2>Your PC can be the cloud</h2>
-<p class="lede">Backup is optional and has no company in the middle. Run the small server on your PC or laptop, then sign in with Google, Microsoft or an email code.</p>
+<p class="lede">Backup is optional and has no company in the middle. Run the Home Cloud server on your PC or laptop, then sign in with Google, Microsoft, or an email code.</p>
 </div>
 <div class="scroll"><table>
 <thead><tr><th scope="col">Saved to your server</th><th scope="col">Stays on your device</th></tr></thead>
 <tbody>
-<tr><td>Your cuts, titles and settings</td><td>Every video, photo and song</td></tr>
-<tr><td>Where your files are, so the app can find them or ask you to</td><td>Your exports</td></tr>
-<tr><td>The email you sign in with</td><td>Everything, if you never set it up</td></tr>
+<tr><td>Your cuts, titles, and settings</td><td>Every video, photo, and song</td></tr>
+<tr><td>File paths so the app can relink media</td><td>Your rendered exports</td></tr>
+<tr><td>The email you sign in with</td><td>Everything, if you never enable backup</td></tr>
 </tbody></table></div>
 </div>
 </section>
 
-<section class="band" id="download">
+{{#if release.has-notes}}<section class="band alt">
 <div class="wrap">
-<div class="head"><h2>Download</h2>{{#if release.status}}<p class="lede" role="status">{{release.status}}</p>{{/if}}</div>
-<div class="get">
-<div>
-<h3>Cutvia Mobile</h3><p class="quiet">{{android.needs}}</p>
-{{#if android.available}}<a class="btn" href="{{android.url}}">Download for Android</a>{{else}}<span class="btn" aria-disabled="true">Android: coming soon</span>{{/if}}
-<dl class="facts">
-{{#if android.version}}<dt>Version</dt><dd>{{android.version}}</dd>{{/if}}
-{{#if android.size}}<dt>Size</dt><dd>{{android.size}}</dd>{{/if}}
-{{#if android.sha256}}<dt>SHA-256</dt><dd><code>{{android.sha256}}</code></dd>{{/if}}
-</dl>
+<div class="release-notes">
+<details><summary>Release notes · {{release.title}}</summary>{{{release.notes}}}</details>
 </div>
-<div>
-<h3>Cutvia Studio</h3><p class="quiet">{{windows.needs}}</p>
-{{#if windows.available}}<a class="btn" href="{{windows.url}}">Download for Windows</a>{{else}}<span class="btn" aria-disabled="true">Windows: coming soon</span>{{/if}}
-<dl class="facts">
-{{#if windows.version}}<dt>Version</dt><dd>{{windows.version}}</dd>{{/if}}
-{{#if windows.size}}<dt>Size</dt><dd>{{windows.size}}</dd>{{/if}}
-{{#if windows.sha256}}<dt>SHA-256</dt><dd><code>{{windows.sha256}}</code></dd>{{/if}}
-</dl>
+<p class="quiet note">Only download Cutvia from this website or the official GitHub Releases page. Check <a class="inline-link" href="/changelog">the changelog</a> for all public builds.</p>
 </div>
-</div>
-{{#if release.has-notes}}<details><summary>What’s new in {{release.title}}</summary>{{{release.notes}}}</details>{{/if}}
-<p class="quiet note">Only download Cutvia from this website. A copy from anywhere else may have been changed.</p>
-</div>
-</section>
+</section>{{/if}}
 </main>
 {{> footer}}
 </body>

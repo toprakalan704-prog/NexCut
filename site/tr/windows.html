@@ -1,0 +1,88 @@
+<!--page title="Windows 11 için Cutvia Studio" description="Windows 11 sürüm 26H2 için video düzenleyici: zaman çizelgesi, renk görünümleri, Audio Lab ve 4K’ya kadar filigransız MP4 dışa aktarım." path="/tr/windows" nav="windows"-->
+{{> head}}
+<body>
+{{> header-tr}}
+<main id="main">
+<section class="band wrap">
+<div class="pair top-align">
+<div>
+<span class="pill">Windows 11 26H2 · 64-bit</span>
+<h1 class="mt-sm">Cutvia Studio</h1>
+<p class="lede">Klipleri düzenleyin, ses katmanları ekleyin, rengi ayarlayın ve bilgisayarınızda MP4 çıktısı alın. Projeler bıraktığınız haliyle açılır.</p>
+<div class="row">
+{{#if windows.available}}<a class="btn" href="{{windows.url}}">Windows için İndir</a>{{else}}<span class="btn" aria-disabled="true">Yakında</span>{{/if}}
+<a class="btn secondary" href="/tr/guide">İlk düzenleme rehberi</a>
+</div>
+<dl class="facts mt-md">
+<dt>Gereksinim</dt><dd>{{windows.needs.tr}}</dd>
+<dt>Kurulum dosyası</dt><dd><code>{{windows.file}}</code></dd>
+{{#if windows.version}}<dt>Sürüm</dt><dd>{{windows.version}}</dd>{{/if}}
+{{#if windows.size}}<dt>Boyut</dt><dd>{{windows.size}}</dd>{{/if}}
+{{#if windows.sha256}}<dt>SHA-256</dt><dd><code>{{windows.sha256}}</code> <button type="button" class="copy-btn" data-copy="{{windows.sha256}}" data-copied="Kopyalandı">Kopyala</button></dd>{{/if}}
+</dl>
+{{#if !windows.available}}<p class="quiet note">Yeni One UI Cobalt-Indigo kurulum paketi (<code>Cutvia-Studio-Setup.exe</code>) yerel olarak derlendi ve GitHub Releases yayını için onay bekliyor.</p>{{/if}}
+</div>
+<figure class="frame-box">
+<img class="shot-dark" src="/screenshots/windows-editor.png" width="1440" height="900" alt="Koyu temada Windows Cutvia Studio gerçek ekran görüntüsü" fetchpriority="high">
+<img class="shot-light" src="/screenshots/windows-editor-light.png" width="1440" height="900" alt="Açık temada Windows Cutvia Studio gerçek ekran görüntüsü" fetchpriority="high">
+<figcaption class="frame-caption"><span>Gerçek Cutvia Studio görüntüsü (Koyu ve Açık tema)</span><span>4K 60fps MP4 desteği</span></figcaption>
+</figure>
+</div>
+</section>
+
+<section class="band alt">
+<div class="wrap">
+<div class="head">
+<h2>Proje kurtarma ve donanım algılamalı dışa aktarım</h2>
+<p class="lede">SHA-256 doğrulamalı otomatik kayıtlar ile QSV, NVENC, AMF ve Windows MF donanım denemesi (otomatik CPU yedekli) içeren gerçek Windows görüntüleri.</p>
+</div>
+<div class="gallery-2">
+<figure class="frame-box">
+<img class="shot-dark" src="/screenshots/windows-home.png" width="1440" height="900" alt="Koyu temada Cutvia Studio Ana ekran gerçek görüntüsü" loading="lazy">
+<img class="shot-light" src="/screenshots/windows-home-light.png" width="1440" height="900" alt="Açık temada Cutvia Studio Ana ekran gerçek görüntüsü" loading="lazy">
+<figcaption class="frame-caption"><span>Proje merkezi ve otomatik kurtarma</span><span>Çevrimdışı öncelikli</span></figcaption>
+</figure>
+<figure class="frame-box">
+<img class="shot-dark" src="/screenshots/windows-export.png" width="820" height="790" alt="Koyu temada Cutvia Studio Dışa Aktarım penceresi" loading="lazy">
+<img class="shot-light" src="/screenshots/windows-export-light.png" width="820" height="790" alt="Açık temada Cutvia Studio Dışa Aktarım penceresi" loading="lazy">
+<figcaption class="frame-caption"><span>Dışa Aktarım önayarları ve cihaz testi</span><span>H.264 ve HEVC</span></figcaption>
+</figure>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="wrap pair top-align">
+<div>
+<h2>Klavye için tasarlandı</h2>
+<p class="lede">Tüm kısayol listesini görmek için Cutvia Studio içinde <kbd>F1</kbd> tuşuna basın.</p>
+<table class="keys mt-md"><tbody>
+<tr><td>Medya içe aktar</td><td><kbd>Ctrl + I</kbd></td></tr>
+<tr><td>Oynatma çubuğunda böl</td><td><kbd>S</kbd></td></tr>
+<tr><td>Klibi çoğalt</td><td><kbd>D</kbd></td></tr>
+<tr><td>Güvenli alan kılavuzları</td><td><kbd>G</kbd></td></tr>
+<tr><td>Audio Lab</td><td><kbd>Ctrl + L</kbd></td></tr>
+<tr><td>Dışa aktar</td><td><kbd>Ctrl + E</kbd></td></tr>
+</tbody></table>
+</div>
+<figure class="frame-box">
+<img src="/screenshots/windows-shortcuts.png" width="1440" height="900" alt="Cutvia Studio klavye kısayolları penceresi gerçek görüntüsü" loading="lazy">
+<figcaption class="frame-caption"><span>Uygulama içi kısayol penceresi (<kbd>F1</kbd>)</span><span>Kapatmak için Esc</span></figcaption>
+</figure>
+</div>
+</section>
+
+<section class="band alt" id="install">
+<div class="wrap">
+<div class="head"><h2>Kurulum</h2><p class="lede">Kurulum yalnızca kendi Windows kullanıcı hesabınıza yapılır ve yönetici izni gerektirmez.</p></div>
+<ol class="steps">
+<li><h3>Windows sürümünüzü kontrol edin</h3><p><kbd>Win + R</kbd> tuşlarına basıp <code>winver</code> yazın. Cutvia Studio, Windows 11 sürüm 26H2 (64-bit) hedefler.</p></li>
+<li><h3>Dosya özetini doğrulayın</h3><p>PowerShell’de <code>Get-FileHash .\{{windows.file}}</code> komutunu çalıştırıp buradaki SHA-256 ile karşılaştırın.</p></li>
+<li><h3>SmartScreen uyarısı</h3><p>Henüz ücretli kod imzalama sertifikası olmadığı için Windows SmartScreen uyarısı gösterebilir. SHA-256 eşleşiyorsa “Ek bilgi” ve “Yine de çalıştır” adımlarını seçin.</p></li>
+</ol>
+</div>
+</section>
+</main>
+{{> footer-tr}}
+</body>
+</html>

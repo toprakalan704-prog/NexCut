@@ -39,4 +39,22 @@ class DraftsTest {
             assertEquals(emptyList<Revision>(), Drafts(file).all())
         } finally { dir.deleteRecursively() }
     }
+
+    @Test fun retentionNeverDeletesLastValidRevisionWhenNewerRevisionsCorrupt() {
+        val dir = Files.createTempDirectory("drafts-protect").toFile()
+        try {
+            val store = Drafts(dir)
+            val id = UUID.randomUUID().toString()
+            val valid = Edit("content://source", 15_000, title = "Last Good")
+            store.save(id, valid)
+            repeat(5) { idx ->
+                store.save(id, valid.copy(title = "Damaged $idx"))
+                store.all().first { it.id == id }.file.appendText("bad")
+            }
+            val recovered = store.latestValid(id)
+            assertNotNull("Newest valid revision must be preserved even after 5 corrupt saves", recovered)
+            assertEquals("Last Good", recovered?.edit?.title)
+            assertEquals("Last Good", store.latestValidProject()?.edit?.title)
+        } finally { dir.deleteRecursively() }
+    }
 }

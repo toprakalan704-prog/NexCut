@@ -7,7 +7,8 @@ import kotlin.math.sqrt
 import kotlin.math.tanh
 
 /**
- * Export-time audio shaping on the final mix: optional fade in/out and optional Auto Level.
+ * Export-time audio shaping on the final mix: optional fade in/out, optional keyframed volume/ducking
+ * envelope, and optional Auto Level.
  *
  * Auto Level is a slow automatic gain control: it follows the loudness (RMS over ~0.3 s) and
  * steers it toward about -15 dBFS, boosting quiet passages up to 4× and taming loud ones,
@@ -15,8 +16,12 @@ import kotlin.math.tanh
  * every sample inside [-1, 1].
  */
 class SoundShaper(
-    private val sampleRate: Int, private val channels: Int, private val totalFrames: Long,
-    fadeMs: Int, private val autoLevel: Boolean
+    private val sampleRate: Int,
+    private val channels: Int,
+    private val totalFrames: Long,
+    fadeMs: Int,
+    private val autoLevel: Boolean,
+    private val envelopeAtFrame: ((Long) -> Float)? = null
 ) {
     private val fadeFrames = fadeMs.toLong() * sampleRate / 1000
     private val powerKeep = exp(-1.0 / (0.3 * sampleRate)).toFloat()
@@ -25,7 +30,7 @@ class SoundShaper(
     private var gain = 1f
     private var frame = 0L
 
-    val active get() = fadeFrames > 0 || autoLevel
+    val active get() = fadeFrames > 0 || autoLevel || envelopeAtFrame != null
 
     fun reset() { power = 0f; gain = 1f; frame = 0 }
 
@@ -42,6 +47,9 @@ class SoundShaper(
                 val wanted = if (rms < GATE) 1f else (TARGET / rms).coerceIn(MIN_GAIN, MAX_GAIN)
                 gain = gainKeep * gain + (1 - gainKeep) * wanted
                 g = gain
+            }
+            if (envelopeAtFrame != null) {
+                g *= envelopeAtFrame.invoke(frame).coerceIn(0f, 2f)
             }
             if (fadeFrames > 0) {
                 val edge = minOf(frame, totalFrames - 1 - frame).coerceAtLeast(0)

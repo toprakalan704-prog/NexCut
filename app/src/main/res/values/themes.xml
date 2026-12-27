@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Cutvia" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:colorAccent">@color/cutvia_accent</item>
+        <item name="android:windowBackground">@color/cutvia_light_bg</item>
+    </style>
+</resources>

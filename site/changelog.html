@@ -1,0 +1,48 @@
+<!--page title="Changelog & releases: Cutvia" description="Published prereleases and build status for Cutvia Studio (Windows 11 26H2) and Cutvia Mobile (Android 17)." path="/changelog" nav="changelog"-->
+{{> head}}
+<body>
+{{> header}}
+<main id="main" class="band">
+<div class="wrap doc">
+<h1>Changelog &amp; releases</h1>
+<p class="lede">Live release metadata from the public <code>toprakalan704-prog/nexcut-releases</code> repository, plus current build status.</p>
+
+<h2>Current build availability</h2>
+<div class="scroll"><table>
+<thead><tr><th scope="col">Product</th><th scope="col">Target OS</th><th scope="col">Published status</th><th scope="col">Asset</th></tr></thead>
+<tbody>
+<tr>
+<td><strong>Cutvia Studio</strong></td>
+<td>{{windows.needs}}</td>
+<td>{{#if windows.available}}{{windows.version}} ({{windows.size}}){{else}}Coming soon (vNext installer built locally, awaiting release approval){{/if}}</td>
+<td><code>{{windows.file}}</code></td>
+</tr>
+<tr>
+<td><strong>Cutvia Mobile</strong></td>
+<td>{{android.needs}}</td>
+<td>{{#if android.available}}Prerelease {{android.version}} ({{android.size}}){{else}}Coming soon{{/if}}</td>
+<td><code>{{android.file}}</code></td>
+</tr>
+</tbody>
+</table></div>
+
+{{#if release.has-notes}}<h2>Latest published release ({{release.title}})</h2>
+{{{release.notes}}}
+<p><a href="{{release.page}}" rel="noreferrer">View on GitHub Releases</a></p>{{/if}}
+
+<h2>Previous public test milestones</h2>
+<ul>
+<li><strong>mobile-test-0.3.0-alpha01</strong> (2026-12-25): Cutvia Mobile <code>0.3.0-alpha01</code> Android 17 test build (<code>Cutvia-Mobile-0.3.0-alpha01.1.apk</code>, 37.4 MB).</li>
+<li><strong>test-2026-12-16</strong> (2026-12-16): Early NexCut-branded Windows &amp; Android test builds (archived legacy names).</li>
+</ul>
+
+<h2>Upcoming release queue</h2>
+<ul>
+<li><strong>Cutvia Studio 0.6.0-dev (Windows 11 26H2):</strong> One UI Cobalt-Indigo Light/Dark theme, Home recovery cards, hardware-aware 1080p/2K/4K export probe, Audio Lab, and offline installer <code>Cutvia-Studio-Setup.exe</code> awaiting GitHub release publication.</li>
+<li><strong>Cutvia Mobile (Android 17):</strong> One UI Cobalt-Indigo theme updates and planned package ID migration from <code>dev.nexcut.studio</code> to <code>dev.cutvia.studio</code> awaiting physical Android 17 verification and release signing.</li>
+</ul>
+</div>
+</main>
+{{> footer}}
+</body>
+</html>

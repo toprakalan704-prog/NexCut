@@ -1,12 +1,46 @@
 using System.Windows;
+using System.Windows.Media;
+using Microsoft.Win32;
 namespace NexCut;
 public partial class App:Application
 {
     /// Windows 11 version 26H2. Setup.iss checks the same number.
     const int MinimumBuild=26300;
     Mutex? instance;
+    internal static bool IsLightTheme {get;private set;}
+    internal static string ActiveThemeMode {get;private set;}="System";
     /// Same number format on every PC. Set here because a change made inside the async OnStartup is undone when it returns.
     public App()=>CultureInfo.CurrentCulture=CultureInfo.DefaultThreadCurrentCulture=CultureInfo.InvariantCulture;
+    internal static void ApplyTheme(bool light,string? mode=null)
+    {
+        IsLightTheme=light;
+        if(mode!=null)ActiveThemeMode=mode;
+        foreach(var (key,darkHex,lightHex) in new[]{
+            ("Ground","#0E1117","#EFF2F7"),
+            ("Panel","#161A23","#FFFFFF"),
+            ("PanelAlt","#1B202C","#F7F9FC"),
+            ("Field","#1F2634","#E5EAF3"),
+            ("Line","#2C3547","#CFD8E6"),
+            ("Ink","#F3F6FC","#141923"),
+            ("Muted","#98A4B8","#5A657A"),
+            ("Lane","#11151E","#F4F6FA"),
+            ("Brand","#4F6BFF","#4F6BFF"),
+            ("BrandHover","#667EFF","#3B56E8"),
+            ("BrandSoft","#1E294D","#E6EBFF"),
+            ("OnBrand","#FFFFFF","#FFFFFF"),
+            ("Navy","#273452","#364FC7"),
+            ("NavySoft","#7C92FF","#657DFF"),
+            ("Sky","#8AA0FF","#4F6BFF"),
+            ("SectionInk","#94A6FF","#3B55E6"),
+            ("Success","#2EC486","#138A5B"),
+            ("SuccessBg","#152E27","#DCF4EA"),
+            ("Danger","#F05252","#D9383A")
+        }){
+            var brush=new SolidColorBrush((Color)ColorConverter.ConvertFromString(light?lightHex:darkHex));
+            brush.Freeze();
+            Current.Resources[key]=brush;
+        }
+    }
     protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
@@ -36,6 +70,8 @@ public partial class App:Application
             }
 #endif
             if(e.Args is ["--discover"] or ["--discover-owned"]){
+                var prefs=Local.LoadPrefs();
+                ApplyTheme(prefs.ThemeMode=="Light"||(prefs.ThemeMode=="System"&&Local.SystemPrefersLight()),prefs.ThemeMode);
                 var reader=new Discover();
                 reader.Closed+=async (_,_)=>{await reader.Cleanup();Shutdown();};
                 reader.Show();
@@ -58,6 +94,8 @@ public partial class App:Application
             Directory.CreateDirectory(Local.Root);
             ClearCache();
             try{Engine.PruneVisuals();}catch(UnauthorizedAccessException){}
+            var uiPrefs=Local.LoadPrefs();
+            ApplyTheme(uiPrefs.ThemeMode=="Light"||(uiPrefs.ThemeMode=="System"&&Local.SystemPrefersLight()),uiPrefs.ThemeMode);
             await Engine.Verify();
             ShutdownMode=ShutdownMode.OnMainWindowClose;
             Launch();

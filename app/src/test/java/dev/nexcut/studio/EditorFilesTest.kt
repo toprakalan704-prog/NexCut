@@ -12,6 +12,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import java.io.File
+import java.io.FileNotFoundException
 import java.util.UUID
 
 @RunWith(RobolectricTestRunner::class)
@@ -21,23 +22,29 @@ class EditorFilesTest {
     private lateinit var files: EditorFiles
     private lateinit var musicDir: File
     private lateinit var projectsDir: File
+    private val uriProbes = HashMap<String, () -> Long>()
 
     private fun testMusicUri(file: File): Uri =
         "content://${app.packageName}.music/music/${file.name}".toUri()
 
     @Before fun setUp() {
-        files = EditorFiles(app, ::testMusicUri)
+        uriProbes.clear()
+        files = EditorFiles(app, ::testMusicUri) { uri, _ ->
+            uriProbes[uri.toString()]?.invoke() ?: throw FileNotFoundException("Missing $uri")
+        }
         musicDir = File(app.filesDir, "imported-music").apply { mkdirs() }
         projectsDir = File(app.filesDir, "projects").apply { mkdirs() }
         musicDir.listFiles()?.forEach { it.delete() }
         projectsDir.listFiles()?.forEach { it.delete() }
         files.draft.delete()
+        files.clearRecovery()
     }
 
     @After fun tearDown() {
         musicDir.listFiles()?.forEach { it.delete() }
         projectsDir.listFiles()?.forEach { it.delete() }
         files.draft.delete()
+        files.clearRecovery()
     }
 
     private fun musicFile(name: String): Pair<File, String> {
@@ -90,5 +97,73 @@ class EditorFilesTest {
 
         assertTrue("Older readable revision's audio must still be kept", olderAudio.exists())
         assertFalse("Orphaned audio must still be pruned", orphanAudio.exists())
+    }
+
+    @Test fun crashRecoverySnapshotRoundTripsAndPreservesGrants() {
+        val id = UUID.randomUUID().toString()
+        val (recAudio, recAudioUri) = musicFile("rec")
+        val videoUri = "content://media/external/video/rec"
+        app.contentResolver.takePersistableUriPermission(videoUri.toUri(), Intent.FLAG_GRANT_READ_URI_PERMISSION)
+
+        val edit = Edit(videoUri, 12_000L, title = "Crash Snapshot", audio = recAudioUri)
+        files.saveRecovery(id, edit)
+
+        val restored = files.readRecovery()
+        assertNotNull(restored)
+        assertEquals(id, restored!!.first)
+        assertEquals(edit, restored.second)
+
+        files.pruneGrants(null)
+        assertTrue("Audio referenced only in recovery snapshot must be kept", recAudio.exists())
+        assertTrue(videoUri in app.contentResolver.persistedUriPermissions.map { it.uri.toString() })
+
+        // Corrupt recovery file is ignored cleanly without throwing
+        files.recovery.baseFile.writeText("not-a-valid-recovery")
+        assertNull(files.readRecovery())
+    }
+
+    @Test fun checkSourcesAndRelinkHandleMissingPermissionDeniedAndTooShort() {
+        val videoMissing = "content://media/external/video/missing"
+        val videoDenied = "content://media/external/video/denied"
+        val videoOk = "content://media/external/video/ok"
+        val audioOk = "content://media/external/audio/ok"
+        val shortRelink = "content://media/external/video/short"
+        val goodRelink = "content://media/external/video/good_relink"
+
+        uriProbes[videoMissing] = { throw FileNotFoundException("gone") }
+        uriProbes[videoDenied] = { throw SecurityException("revoked") }
+        uriProbes[videoOk] = { 15_000L }
+        uriProbes[audioOk] = { 30_000L }
+        uriProbes[shortRelink] = { 8_000L }
+        uriProbes[goodRelink] = { 25_000L }
+
+        assertEquals(
+            SourceStatus.Missing,
+            files.checkSources(Edit(videoMissing, 15_000L)).video
+        )
+        assertEquals(
+            SourceStatus.PermissionDenied,
+            files.checkSources(Edit(videoDenied, 15_000L)).video
+        )
+        val okCheck = files.checkSources(Edit(videoOk, 15_000L, audio = audioOk))
+        assertTrue(okCheck.allAvailable)
+        assertEquals(15_000L, okCheck.videoDurationMs)
+
+        // Save project pointing to missing video, corrupt its newest file, then relink from older valid revision
+        val id = UUID.randomUUID().toString()
+        files.projects.save(id, Edit(videoMissing, 15_000L, start = 2_000L, end = 12_000L))
+        files.projects.save(id, Edit(videoMissing, 15_000L, title = "corrupt"))
+        files.projects.all().first { it.id == id }.file.appendText("damage")
+
+        app.contentResolver.takePersistableUriPermission(shortRelink.toUri(), Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        val tooShort = files.relinkProject(id, shortRelink.toUri())
+        assertTrue(tooShort is RelinkResult.TooShort)
+        assertEquals(12_000L, (tooShort as RelinkResult.TooShort).neededMs)
+
+        app.contentResolver.takePersistableUriPermission(goodRelink.toUri(), Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        val linked = files.relinkProject(id, goodRelink.toUri())
+        assertTrue(linked is RelinkResult.Linked)
+        assertEquals(goodRelink, (linked as RelinkResult.Linked).edit.source)
+        assertEquals(25_000L, linked.edit.duration)
     }
 }
