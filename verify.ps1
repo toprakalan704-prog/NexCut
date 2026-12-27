@@ -1,9 +1,15 @@
 # Run from a checkout with JDK 21 and Android SDK 37.
 $ErrorActionPreference = 'Stop'
 $localWork = Join-Path $PSScriptRoot '..\..\work'
-$jdk = Join-Path $localWork 'jdk17.0.21_1'
-if (!$env:JAVA_HOME -and (Test-Path "$jdk\bin\java.exe")) {
-    $env:JAVA_HOME = (Resolve-Path $jdk).Path
+$jdk = if (Test-Path $localWork) {
+    @('jdk21*', 'jdk17*') | ForEach-Object {
+        Get-ChildItem -Path $localWork -Directory -Filter $_ -ErrorAction SilentlyContinue |
+            Sort-Object Name -Descending |
+            Where-Object { Test-Path (Join-Path $_.FullName 'bin\java.exe') }
+    } | Select-Object -First 1
+} else { $null }
+if (!$env:JAVA_HOME -and $jdk) {
+    $env:JAVA_HOME = $jdk.FullName
     $env:GRADLE_USER_HOME = Join-Path $localWork 'gradlehome'
     $env:ANDROID_USER_HOME = Join-Path $localWork 'androiduser'
 }
