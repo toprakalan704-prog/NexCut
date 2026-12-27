@@ -13,7 +13,7 @@
 // Release details come from the GitHub API at build time. If that fails, the last good
 // copy in release.fallback.json is used and the page says the details may be out of date.
 import { readFile, writeFile, mkdir, readdir, copyFile, rm } from "node:fs/promises";
-import { join, dirname, extname } from "node:path";
+import { join, dirname, extname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -149,10 +149,16 @@ function releaseVars(release) {
     "release.has-notes": release.state === "ok" && Boolean(release.notes),
     "release.status": "",
   };
-  if (release.state === "none") vars["release.status"] = "No public build is on GitHub Releases yet.";
-  else if (release.state === "ok" && release.prerelease) vars["release.status"] = "These are public test builds. Check the SHA-256 before you install.";
-  else if (release.stale && release.state === "ok") vars["release.status"] = "Release details couldn’t be refreshed when this page was built and may be out of date.";
-  else if (release.state === "unknown") vars["release.status"] = "Release details are unavailable right now.";
+  if (release.state === "none") {
+    vars["release.status"] = "No public build is on GitHub Releases yet.";
+  } else if (release.state === "ok") {
+    const status = [];
+    if (release.prerelease) status.push("These are public test builds. Check the SHA-256 before you install.");
+    if (release.stale) status.push("Release details couldn’t be refreshed when this page was built and may be out of date.");
+    vars["release.status"] = status.join(" ");
+  } else if (release.state === "unknown") {
+    vars["release.status"] = "Release details are unavailable right now.";
+  }
 
   for (const key of ["android", "windows"]) {
     const asset = release[key];
@@ -195,8 +201,8 @@ function pageMeta(source) {
   return { meta, body: match ? source.slice(match[0].length) : source };
 }
 
-function publicContact() {
-  const address = (process.env.NEXCUT_CONTACT_EMAIL || config.contactEmail || "").trim();
+function publicContact(overrideEmail) {
+  const address = (overrideEmail ?? process.env.NEXCUT_CONTACT_EMAIL ?? config.contactEmail ?? "").trim();
   if (!address) return ""; // the pages leave the contact line out
   if (!/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(address)) throw new Error("Set a valid public contact email.");
   const personal = /@(gmail|googlemail|outlook|hotmail|live|msn|yahoo|ymail|icloud|me|mac|proton|protonmail|pm|yandex|aol|gmx|mail)\.[a-z.]+$/i;
@@ -206,29 +212,51 @@ function publicContact() {
   return address;
 }
 
-const release = await loadRelease();
-const year = new Date().getUTCFullYear();
-const vars = {
-  ...releaseVars(release),
-  "site": config.site,
-  "contact": publicContact(),
-  "policies-updated": config.policiesUpdated,
-  "year": String(Math.max(year, 2026)),
-};
+async function buildSite({ outDir = out, releaseOverride = null, contactEmail = undefined } = {}) {
+  const release = releaseOverride ?? await loadRelease();
+  const year = new Date().getUTCFullYear();
+  const vars = {
+    ...releaseVars(release),
+    "site": config.site,
+    "contact": publicContact(contactEmail),
+    "policies-updated": config.policiesUpdated,
+    "year": String(Math.max(year, 2026)),
+  };
 
-await rm(out, { recursive: true, force: true });
-await mkdir(out, { recursive: true });
-const partials = {};
-for (const name of await readdir(join(root, "partials"))) {
-  partials[name.replace(/\.html$/, "")] = await readFile(join(root, "partials", name), "utf8");
+  await rm(outDir, { recursive: true, force: true });
+  await mkdir(outDir, { recursive: true });
+  const partials = {};
+  for (const name of await readdir(join(root, "partials"))) {
+    partials[name.replace(/\.html$/, "")] = await readFile(join(root, "partials", name), "utf8");
+  }
+  for (const page of PAGES) {
+    const { meta, body } = pageMeta(await readFile(join(root, `${page}.html`), "utf8"));
+    const pageVars = { "page.nav": "", "page.script": "", ...vars, ...meta };
+    for (const nav of ["home", "android", "windows", "guide"]) pageVars[`nav.${nav}`] = pageVars["page.nav"] === nav ? ' aria-current="page"' : "";
+    await writeFile(join(outDir, `${page}.html`), render(body, pageVars, partials));
+  }
+  for (const name of await readdir(root)) {
+    if (ASSETS.includes(extname(name)) && name !== "release.config.json") await copyFile(join(root, name), join(outDir, name));
+  }
+  return { pages: PAGES.length, vars };
 }
-for (const page of PAGES) {
-  const { meta, body } = pageMeta(await readFile(join(root, `${page}.html`), "utf8"));
-  const pageVars = { "page.nav": "", "page.script": "", ...vars, ...meta };
-  for (const nav of ["home", "android", "windows", "guide"]) pageVars[`nav.${nav}`] = pageVars["page.nav"] === nav ? ' aria-current="page"' : "";
-  await writeFile(join(out, `${page}.html`), render(body, pageVars, partials));
+
+const isMain = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+if (isMain) {
+  const { pages } = await buildSite();
+  console.log(`built ${pages} pages into dist/`);
 }
-for (const name of await readdir(root)) {
-  if (ASSETS.includes(extname(name)) && name !== "release.config.json") await copyFile(join(root, name), join(out, name));
-}
-console.log(`built ${PAGES.length} pages into dist/`);
+
+export {
+  PAGES,
+  buildSite,
+  config,
+  escape,
+  notesHtml,
+  pageMeta,
+  pickAsset,
+  productVersion,
+  publicContact,
+  releaseVars,
+  render,
+};
