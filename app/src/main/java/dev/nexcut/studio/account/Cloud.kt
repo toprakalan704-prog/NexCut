@@ -109,8 +109,10 @@ object Cloud {
     }
 
     fun verifyCode(code: String) = job {
+        val email = _state.value.codeSentTo?.trim()?.takeIf { it.isNotEmpty() }
+            ?: throw IOException("Ask for a new code")
         val server = prefs.getString("codeServer", null) ?: throw IOException("Ask for a new code")
-        signedIn(call(server, "POST", "/auth/email/verify", JSONObject().put("email", _state.value.codeSentTo).put("code", code.trim())))
+        signedIn(call(server, "POST", "/auth/email/verify", JSONObject().put("email", email).put("code", code.trim())))
     }
 
     fun cancelCode() = _state.update { it.copy(codeSentTo = null, message = null) }

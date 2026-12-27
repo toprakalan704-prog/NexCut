@@ -43,6 +43,22 @@ class CloudTest {
         assertFalse(Cloud.state.value.busy); assertNull(Cloud.state.value.email); assertFalse(Cloud.returned.value)
     }
 
+    @Test fun verifyCodeRejectsMissingCodeSentToWithoutCallingServer() {
+        val noCode = done { Cloud.verifyCode("123456") }
+        assertTrue(noCode.isError)
+        assertEquals("Ask for a new code", noCode.message)
+        assertNull(noCode.email)
+
+        // Even if codeServer preference exists, cancelCode() clears codeSentTo and blocks verifyCode().
+        app.getSharedPreferences("home_cloud", android.content.Context.MODE_PRIVATE)
+            .edit().putString("codeServer", "http://127.0.0.1:1").commit()
+        Cloud.cancelCode()
+        val afterCancel = done { Cloud.verifyCode("123456") }
+        assertTrue(afterCancel.isError)
+        assertEquals("Ask for a new code", afterCancel.message)
+        assertNull(afterCancel.email)
+    }
+
     private fun done(work: () -> Unit): CloudState {
         work()
         val end = System.currentTimeMillis() + 20_000
@@ -54,13 +70,15 @@ class CloudTest {
         val module = listOf("../../ozvia/cloud/server.mjs", "../ozvia/cloud/server.mjs").map { File(it).canonicalFile }.firstOrNull { it.exists() }
         assumeTrue("Home Cloud server not checked out here", module != null)
         assumeTrue(runCatching { ProcessBuilder("node", "--version").start().waitFor() == 0 }.getOrDefault(false))
-        val dir = Files.createTempDirectory("home-cloud").toString().replace("\\", "/")
+        val dirPath = Files.createTempDirectory("home-cloud")
+        val dir = dirPath.toString().replace("\\", "/")
         val js = """
             import { createServer } from "${module!!.toURI()}";
             const s = createServer({ secret: "s".repeat(32), invited: ["me@example.com"], email: { resendKey: "x" }, dataDir: "$dir" }, { sendMail: async (_, to, code, title) => console.log(title + " " + code) });
             s.listen(0, "127.0.0.1", () => console.log(s.address().port));
         """.trimIndent()
-        val p = ProcessBuilder("node", "--input-type=module", "-e", js).redirectError(ProcessBuilder.Redirect.INHERIT).start().also { process = it }
+        val script = dirPath.resolve("test-server.mjs").toFile().apply { writeText(js) }
+        val p = ProcessBuilder("node", script.absolutePath).redirectError(ProcessBuilder.Redirect.INHERIT).start().also { process = it }
         val out: BufferedReader = p.inputStream.bufferedReader()
         val url = "http://127.0.0.1:" + out.readLine()
 
