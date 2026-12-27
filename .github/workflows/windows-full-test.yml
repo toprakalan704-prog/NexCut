@@ -1,0 +1,62 @@
+name: Windows full test
+on:
+  push:
+    branches: [claude/windows-full-test]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  suite:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults: { run: { shell: pwsh } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { global-json-file: windows/global.json }
+      - name: FFmpeg 9.1 (pinned by hash)
+        run: |
+          Invoke-WebRequest https://github.com/GyanD/codexffmpeg/releases/download/9.1/ffmpeg-9.1-essentials_build.zip -OutFile $env:RUNNER_TEMP/ff.zip
+          Expand-Archive $env:RUNNER_TEMP/ff.zip $env:RUNNER_TEMP/ff
+          $media = Split-Path (Get-ChildItem $env:RUNNER_TEMP/ff -Recurse -Filter ffmpeg.exe).Directory.FullName
+          "MEDIA=$media" | Out-File $env:GITHUB_ENV -Append
+      - name: Full test script
+        run: ./windows/Test.ps1 -Media $env:MEDIA -Run "$env:RUNNER_TEMP/run"
+      - name: Logs
+        if: always()
+        run: Get-Content "$env:RUNNER_TEMP/run/check.log","$env:RUNNER_TEMP/run/window.log" -ErrorAction SilentlyContinue
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: full-test-shots, path: "${{ runner.temp }}/run/*.png", if-no-files-found: ignore }
+  installer:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    defaults: { run: { shell: pwsh } }
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { run-id: 51870013086, github-token: "${{ github.token }}", path: setup, merge-multiple: true }
+      - name: Install, launch, uninstall
+        run: |
+          [Environment]::OSVersion.Version
+          $exe = (Get-ChildItem setup -Recurse -Filter Cutvia-Studio-Setup.exe).FullName
+          if ((Get-FileHash $exe).Hash -ne 'CFFF2C5900CF08240760E26E3C789A3981883B8208E06E747895EC7F1C2E3F4A') { throw 'Wrong installer' }
+          $p = Start-Process $exe -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',"/LOG=$env:RUNNER_TEMP\setup.log" -PassThru
+          if (!$p.WaitForExit(180000)) { $p.Kill(); throw 'Installer timed out' }
+          "Installer exit code $($p.ExitCode)"
+          if ($p.ExitCode) { Get-Content "$env:RUNNER_TEMP\setup.log" -Tail 30; throw 'Install failed' }
+          $dir = "$env:LOCALAPPDATA\Programs\NexCut Studio Preview"
+          Get-ChildItem $dir -Recurse -File | Select-Object FullName, Length | Format-Table -AutoSize
+          "Installed hash $((Get-FileHash "$dir\Cutvia.exe").Hash)"
+          $a = Start-Process "$dir\Cutvia.exe" -PassThru
+          Start-Sleep 15
+          $a.Refresh()
+          if ($a.HasExited) { throw "App exited with $($a.ExitCode)" }
+          "PASS app running, window title '$($a.MainWindowTitle)', responding $($a.Responding)"
+          $a.CloseMainWindow() | Out-Null
+          if (!$a.WaitForExit(15000)) { throw 'App did not close' }
+          "PASS app closed with $($a.ExitCode)"
+          $u = Start-Process "$dir\unins000.exe" -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES' -PassThru
+          $u.WaitForExit(90000) | Out-Null; Start-Sleep 5
+          if (Test-Path "$dir\Cutvia.exe") { throw 'Uninstall left the app behind' }
+          'PASS uninstall'
+          Get-WinEvent -FilterHashtable @{LogName='Application';Level=2;StartTime=(Get-Date).AddMinutes(-5)} -ErrorAction SilentlyContinue | Where-Object Message -match 'Cutvia' | Format-List TimeCreated,Message
