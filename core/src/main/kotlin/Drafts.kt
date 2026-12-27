@@ -17,7 +17,8 @@ class Drafts(private val root: File) {
 
     fun all(): List<Revision> = synchronized(lock) {
         if (!root.exists()) return emptyList()
-        requireNotNull(root.listFiles()).mapNotNull { file ->
+        val files = root.listFiles() ?: return emptyList()
+        files.mapNotNull { file ->
             val match = pattern.matchEntire(file.name) ?: return@mapNotNull null
             val edit = runCatching {
                 require(file.length() in 1..262144)

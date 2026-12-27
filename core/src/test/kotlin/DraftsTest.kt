@@ -26,4 +26,17 @@ class DraftsTest {
             assertEquals(b, store.all().single().id)
         } finally { dir.deleteRecursively() }
     }
+
+    @Test fun allHandlesMissingOrNonDirectoryRootSafely() {
+        val dir = Files.createTempDirectory("drafts-null").toFile()
+        try {
+            val missing = dir.resolve("missing")
+            assertEquals(emptyList<Revision>(), Drafts(missing).all())
+
+            val file = dir.resolve("not-a-dir")
+            file.writeText("plain file")
+            assertNull(file.listFiles())
+            assertEquals(emptyList<Revision>(), Drafts(file).all())
+        } finally { dir.deleteRecursively() }
+    }
 }

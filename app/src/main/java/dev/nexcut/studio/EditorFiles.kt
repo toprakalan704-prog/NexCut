@@ -12,7 +12,10 @@ import kotlinx.coroutines.*
 import java.io.File
 import java.util.UUID
 
-internal class EditorFiles(context: Context) : ContextWrapper(context) {
+internal class EditorFiles(
+    context: Context,
+    private val musicUriFor: ((File) -> Uri)? = null,
+) : ContextWrapper(context) {
     val projects by lazy { Drafts(File(filesDir,"projects")) }
     val draft by lazy { AtomicFile(File(filesDir,"edit.v1")) }
 
@@ -27,7 +30,6 @@ internal class EditorFiles(context: Context) : ContextWrapper(context) {
     fun pruneGrants(active: Edit?) {
         val saved = runCatching { readSavedDraft() }.getOrElse { return }
         val history = projects.all()
-        if (history.any { it.edit == null }) return
         val keep = buildSet {
             history.forEach { revision -> revision.edit?.let { add(it.source); it.audio?.let(::add) } }
             active?.let { add(it.source); it.audio?.let(::add) }
@@ -38,7 +40,7 @@ internal class EditorFiles(context: Context) : ContextWrapper(context) {
             if (file.isFile && file.name.endsWith(".audio") && musicUri(file).toString() !in keep)
                 file.delete()
         }
-        for (perm in contentResolver.persistedUriPermissions) {
+        for (perm in contentResolver.persistedUriPermissions.toList()) {
             if (perm.isReadPermission && perm.uri.toString() !in keep) {
                 runCatching {
                     contentResolver.releasePersistableUriPermission(perm.uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
@@ -51,7 +53,8 @@ internal class EditorFiles(context: Context) : ContextWrapper(context) {
         runCatching { DocumentsContract.deleteDocument(contentResolver, uri) }
     }
 
-    private fun musicUri(file: File) = FileProvider.getUriForFile(this, "$packageName.music", file)
+    private fun musicUri(file: File): Uri =
+        musicUriFor?.invoke(file) ?: FileProvider.getUriForFile(this, "$packageName.music", file)
 
     suspend fun keepMusic(uri: Uri): Uri {
         val folder = File(filesDir, "imported-music")
