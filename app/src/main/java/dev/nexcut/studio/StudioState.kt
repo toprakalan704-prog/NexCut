@@ -14,6 +14,8 @@ class StudioState(app: Application) : AndroidViewModel(app) {
     var message by mutableStateOf("Opening draft…")
     var busy by mutableStateOf(true)
     var job by mutableStateOf<Render?>(null)
+    internal var prepareJob: Job? = null
+    internal var inspectMode: (Application, Edit, ExportSettings) -> VideoMode = VideoMode::inspect
     var progress by mutableStateOf<Int?>(null)
     var preview by mutableStateOf<File?>(null)
     var transientUri by mutableStateOf(false)
@@ -23,7 +25,7 @@ class StudioState(app: Application) : AndroidViewModel(app) {
      * render waiting for review is kept. Projects and original media are never in this folder.
      */
     fun clearTemporary(): Long? {
-        if (busy || job != null) return null
+        if (busy || job != null || prepareJob?.isActive == true) return null
         return clearTemporary(getApplication<Application>().cacheDir, preview)
     }
 
@@ -36,17 +38,24 @@ class StudioState(app: Application) : AndroidViewModel(app) {
     private fun detachHeat() { stopHeat?.invoke(); stopHeat = null }
 
     fun prepare(target: Edit, settings: ExportSettings) {
-        if (busy || job != null) return
+        if (busy || job != null || prepareJob?.isActive == true) return
         busy = true
         message = "Checking encoders and free space…"
-        scope.launch {
+        prepareJob = scope.launch {
+            val current = coroutineContext[Job]
             try {
                 val app = getApplication<Application>()
-                val mode = withContext(Dispatchers.IO) { VideoMode.inspect(app, target, settings) }
+                val mode = withContext(Dispatchers.IO) { inspectMode(app, target, settings) }
+                ensureActive()
                 startRender(target, mode)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
             } catch (_: Exception) {
                 message = "This phone can't confirm that combination. Check free space, or pick the recommended settings."
-            } finally { busy = false }
+            } finally {
+                if (prepareJob === current) prepareJob = null
+                busy = false
+            }
         }
     }
     private fun startRender(target: Edit, mode: VideoMode) {
@@ -69,6 +78,9 @@ class StudioState(app: Application) : AndroidViewModel(app) {
                             withContext(Dispatchers.IO) { mode.verify(file, target) }
                             preview = file
                             message = "Preview ready. Review before saving."
+                        } catch (cancelled: CancellationException) {
+                            file.delete()
+                            throw cancelled
                         } catch (_: Exception) {
                             file.delete()
                             message = "Output verification failed. Try another mode."
@@ -105,6 +117,8 @@ class StudioState(app: Application) : AndroidViewModel(app) {
     }
 
     fun cancelRender() {
+        prepareJob?.cancel()
+        prepareJob = null
         detachHeat()
         job?.cancel()
         job = null
@@ -113,6 +127,8 @@ class StudioState(app: Application) : AndroidViewModel(app) {
     }
 
     override fun onCleared() {
+        prepareJob?.cancel()
+        prepareJob = null
         detachHeat()
         scope.cancel()
         job?.cancel()
