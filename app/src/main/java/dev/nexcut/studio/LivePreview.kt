@@ -10,10 +10,32 @@ import androidx.media3.common.Effect
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.SeekParameters
+import androidx.media3.exoplayer.mediacodec.MediaCodecDecoderException
+import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import androidx.media3.exoplayer.source.ConcatenatingMediaSource2
 import java.io.File
+import java.util.concurrent.CopyOnWriteArraySet
+
+/**
+ * Tracks hardware/platform video decoders that threw a runtime MediaCodec error in this session
+ * (for example buggy vendor or emulator decoders) so both [LivePreview] and [Render] seamlessly
+ * fall back to the next available decoder without penalizing healthy hardware decoders.
+ */
+internal object CodecFallback {
+    private val failed = CopyOnWriteArraySet<String>()
+
+    fun markFailed(codecName: String?) {
+        if (!codecName.isNullOrBlank()) failed.add(codecName)
+    }
+
+    val selector = MediaCodecSelector { mimeType, requiresSecureDecoder, requiresTunnelingDecoder ->
+        val all = MediaCodecSelector.DEFAULT.getDecoderInfos(mimeType, requiresSecureDecoder, requiresTunnelingDecoder)
+        if (failed.isEmpty()) all else all.filterNot { it.name in failed }.ifEmpty { all }
+    }
+}
 
 /**
  * One preview shows one video file, [source]. Opening another file in the same player keeps the color tags of the
@@ -42,7 +64,11 @@ internal class LivePreview(
     )
 
     // Only the video player handles audio focus; the music player follows it.
-    val video = ExoPlayer.Builder(context).build().apply {
+    private val renderersFactory = DefaultRenderersFactory(context)
+        .setEnableDecoderFallback(true)
+        .setMediaCodecSelector(CodecFallback.selector)
+
+    val video = ExoPlayer.Builder(context, renderersFactory).build().apply {
         setAudioAttributes(mediaAttributes, true)
         // Fixed effect chain registered once: swapping effects mid-frame can trigger GL errors.
         // LivePreview evaluates keyframes, color looks, blend modes, and cut transitions dynamically per frame.
@@ -92,8 +118,16 @@ internal class LivePreview(
                 song.pause()
                 val drawing = error.errorCode == PlaybackException.ERROR_CODE_VIDEO_FRAME_PROCESSOR_INIT_FAILED ||
                     error.errorCode == PlaybackException.ERROR_CODE_VIDEO_FRAME_PROCESSING_FAILED
+                val decoderFailed = error.errorCode == PlaybackException.ERROR_CODE_DECODING_FAILED ||
+                    error.errorCode == PlaybackException.ERROR_CODE_DECODER_INIT_FAILED ||
+                    error.cause is MediaCodecDecoderException
                 val missing = error.errorCode == PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND ||
                     error.errorCode == PlaybackException.ERROR_CODE_IO_NO_PERMISSION
+                if (decoderFailed) {
+                    val codecName = (error.cause as? MediaCodecDecoderException)?.codecInfo?.name
+                    CodecFallback.markFailed(codecName)
+                    if (broken()) return
+                }
                 if (missing) {
                     report("Source video is missing or access expired. Choose it again.")
                 } else if (!drawing) {

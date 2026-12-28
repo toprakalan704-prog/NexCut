@@ -173,7 +173,8 @@ static partial class Engine
                     v+=$",zoompan={zp}:d=1:s={width}x{height}:fps={fps},setsar=1,format=yuv420p";
                 }
                 if(c.ChromaEnabled&&s.Kind!="Audio"){
-                    string keyHex=System.Text.RegularExpressions.Regex.IsMatch(c.ChromaColor,"^0x[0-9A-Fa-f]{6}$")?c.ChromaColor:"0x00B140";
+                    string rawHex=c.ChromaColor.StartsWith("#")?"0x"+c.ChromaColor[1..]:c.ChromaColor;
+                    string keyHex=System.Text.RegularExpressions.Regex.IsMatch(rawHex,"^0x[0-9A-Fa-f]{6}$")?rawHex:"0x00B140";
                     string despillType=keyHex.Equals("0x0047BB",StringComparison.OrdinalIgnoreCase)?"blue":"green";
                     v+=$",format=rgba,colorkey={keyHex}:{N(c.ChromaSimilarity)}:{N(Math.Max(0.01,c.ChromaBlend))},despill=type={despillType},format=yuv420p";
                 }
@@ -236,10 +237,16 @@ static partial class Engine
                 if(c.TransitionIn>0&&i>0){
                     var trFade=Math.Min(0.45,c.Length/2);
                     v+=c.TransitionIn switch{
-                        1 or 2=>$",fade=in:d={N(trFade)}",
-                        3=>$",fade=in:d={N(trFade/2)}",
-                        _=>$",fade=in:d={N(trFade)}"
+                        1=>$",fade=in:d={N(trFade*0.75)}",
+                        2=>$",fade=in:d={N(trFade)}:color=black",
+                        3=>$",fade=in:d={N(Math.Min(0.28,c.Length/2))}:color=white",
+                        _=>$",fade=in:d={N(Math.Min(0.65,c.Length/2))}"
                     };
+                }
+                // If the next clip requests Dip to Black, dip out the tail of this clip too so the cut is seamless.
+                if(i+1<p.Clips.Length&&p.Clips[i+1].TransitionIn==2){
+                    var tail=Math.Min(0.35,c.Length/2);
+                    v+=$",fade=out:st={N(Math.Max(0,c.Length-tail))}:d={N(tail)}:color=black";
                 }
                 if(c.Dip){
                     var fade=Math.Min(.35,c.Length/2);

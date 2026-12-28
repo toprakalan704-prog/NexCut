@@ -1343,35 +1343,11 @@ internal fun LayersPanel(
             enabled = edit.layers.size < MAX_LAYERS,
             shape = RoundedCornerShape(10.dp)
         ) { Text("+ Shape", fontSize = 12.sp) }
-
-        OutlinedButton(
-            onClick = {
-                bridge.pickAudioLayer?.invoke { uri, durMs ->
-                    val id = "audio-${UUID.randomUUID().toString().take(8)}"
-                    val endAt = (startAt + durMs.coerceAtLeast(1000L)).coerceAtMost(maxOf(edit.effectiveLength, startAt + 10_000L))
-                    val layer = Layer(
-                        id = id,
-                        kind = LayerKind.Audio,
-                        name = "Audio ${edit.layers.count { it.kind == LayerKind.Audio } + 1}",
-                        startMs = startAt,
-                        endMs = endAt,
-                        zIndex = (edit.layers.maxOfOrNull { it.zIndex } ?: 0) + 1,
-                        sourceUri = uri
-                    )
-                    edit.addLayer(layer)?.let {
-                        change(it)
-                        panelCtx.selectLayer(id)
-                    }
-                }
-            },
-            enabled = edit.layers.size < MAX_LAYERS && bridge.pickAudioLayer != null,
-            shape = RoundedCornerShape(10.dp)
-        ) { Text("+ Audio", fontSize = 12.sp) }
     }
 
     if (edit.layers.isEmpty()) {
         Text(
-            "Stack image overlays, animated text, stickers, shapes, GPU effects, or extra audio tracks.",
+            "Stack image overlays, animated text, stickers, or shapes — rendered identically in live preview and export. Use the Audio tool for music tracks and fades.",
             color = Muted,
             fontSize = 12.5.sp,
             modifier = Modifier.padding(top = 6.dp)

@@ -14,18 +14,19 @@ partial class ExportDialog:Window
     CancellationTokenSource? testing;
     bool syncingQuick;
     internal ExportSettings Selection {get;private set;}=null!;
-    internal ExportDialog(TimelineMediaInfo source,double seconds,bool hw,CancellationToken ct){
+    internal ExportDialog(TimelineMediaInfo source,double seconds,bool hw,CancellationToken ct,int canvasAspect=0){
         InitializeComponent();
         info=source;duration=seconds;hardware=hw;parent=ct;
         SourceLabel.Text=$"Timeline {TimeSpan.FromSeconds(seconds):m\\:ss\\.ff} · Project {source.ProjectRate.Value:0.###} fps{(source.Variable?" (VFR)":"")} · Peak source {source.Peak:0.###} fps";
         rates=[source.ProjectRate,new(24000,1001),new(24,1),new(25,1),new(30000,1001),new(30,1),new(50,1),new(60000,1001),new(60,1),new(120,1)];
         Preset.ItemsSource=new[]{"1080p · Full HD","1440p · QHD (2K)","2160p · 4K UHD","720p · Smaller file","480p · Smaller file"};
         Rate.ItemsSource=rates.Select((r,i)=>i==0?"Match timeline":$"{r.Value:0.###} fps").ToArray();
-        Aspect.ItemsSource=new[]{"Match first visual","16 : 9","9 : 16","1 : 1"};
+        Aspect.ItemsSource=new[]{"Match first visual","16 : 9","9 : 16","1 : 1","4 : 5"};
         Codec.ItemsSource=new[]{"H.264 / AVC","H.265 / HEVC"};
         Quality.ItemsSource=new[]{"Compact","Balanced","High"};
         ComboBox[] controls=[Preset,Rate,Aspect,Codec,Quality];
         foreach(var c in controls)c.SelectedIndex=c==Quality?1:0;
+        if(canvasAspect is >=1 and <=3)Aspect.SelectedIndex=canvasAspect+1;
         foreach(var c in controls)c.SelectionChanged+=(_,_)=>{if(!syncingQuick)Update();};
         Closed+=(_,_)=>testing?.Cancel();
         Update();
@@ -70,7 +71,7 @@ partial class ExportDialog:Window
     }
     void Update(){
         try{
-            var (x,y)=Aspect.SelectedIndex switch{1=>(16,9),2=>(9,16),3=>(1,1),_=>(info.Width,info.Height)};
+            var (x,y)=Aspect.SelectedIndex switch{1=>(16,9),2=>(9,16),3=>(1,1),4=>(4,5),_=>(info.Width,info.Height)};
             var fps=rates[Rate.SelectedIndex];
             var s=Selection=ExportSettings.Create(sizes[Preset.SelectedIndex],fps,x,y,Codec.SelectedIndex==1,Quality.SelectedIndex);
             HighlightPresetCards(s);

@@ -681,7 +681,7 @@ public partial class Studio:Window
         if(job!=null||Current==null){Note("Add a clip to the timeline before exporting.");return;}
         await Work("Reading source timestamps…",async ct=>{
             var info=await Engine.Analyze(model,ct);
-            var options=new ExportDialog(info,model.Duration,Accel.IsChecked==true,ct){Owner=this};
+            var options=new ExportDialog(info,model.Duration,Accel.IsChecked==true,ct,model.CanvasAspect){Owner=this};
             if(options.ShowDialog()!=true)return;
             var settings=options.Selection;
             var dialog=new SaveFileDialog{Filter="MP4 video|*.mp4",FileName="Cutvia.mp4",OverwritePrompt=false};
@@ -1072,6 +1072,20 @@ public partial class Studio:Window
         if(job!=null)return;
         var dialog=new OpenFileDialog{Multiselect=true,Filter="Media|*.mp4;*.mov;*.m4a;*.wav;*.flac;*.mp3;*.jpg;*.jpeg;*.png"};
         if(dialog.ShowDialog(this)==true)await LoadFiles(dialog.FileNames);
+    }
+    async void AppendToTimeline(object s,RoutedEventArgs e){
+        if(job!=null)return;
+        var dialog=new OpenFileDialog{Title="Append clips to timeline",Multiselect=true,Filter="Media|*.mp4;*.mov;*.m4a;*.wav;*.flac;*.mp3;*.jpg;*.jpeg;*.png"};
+        if(dialog.ShowDialog(this)!=true)return;
+        await Work("Appending local media to timeline…",async ct=>{
+            if(dialog.FileNames.Length>100)throw new IOException("Import up to 100 items.");
+            var entries=new List<Source>();
+            foreach(var path in dialog.FileNames)entries.Add(await Engine.Probe(path,ct));
+            var bin=model.Bin.Concat(entries).Distinct().ToArray();
+            var appended=entries.Select(NexCut.Clip.From).ToArray();
+            var clips=model.Clips.Concat(appended).ToArray();
+            Commit(model with{Bin=bin,Clips=clips},Math.Max(0,clips.Length-1));
+        });
     }
     async void OnDrop(object s,DragEventArgs e){
         if(e.Data.GetData(DataFormats.FileDrop) is string[] files)await LoadFiles(files);

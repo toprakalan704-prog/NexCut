@@ -126,17 +126,17 @@ internal fun Timeline(
         Modifier.fillMaxWidth()
             .background(SurfaceColor)
             .horizontalScroll(rememberScrollState())
-            .padding(horizontal = 8.dp, vertical = 4.dp),
+            .padding(horizontal = 6.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
+        horizontalArrangement = Arrangement.spacedBy(3.dp)
     ) {
-        ActionIcon(Glyph.Undo, "Undo", tools.editable && tools.canUndo, 36, tools.undo)
-        ActionIcon(Glyph.Redo, "Redo", tools.editable && tools.canRedo, 36, tools.redo)
+        ActionIcon(Glyph.Undo, "Undo", tools.editable && tools.canUndo, 32, tools.undo)
+        ActionIcon(Glyph.Redo, "Redo", tools.editable && tools.canRedo, 32, tools.redo)
         Box(Modifier.size(1.dp, 18.dp).background(Outline))
-        ActionIcon(Glyph.Split, "Split at playhead", tools.editable && tools.canSplit, 36, tools.split)
+        ActionIcon(Glyph.Split, "Split at playhead", tools.editable && tools.canSplit, 32, tools.split)
         if (edit.clips.size > 1) {
-            ActionIcon(Glyph.Earlier, "Move clip earlier", tools.editable && tools.canMoveEarlier, 34) { tools.move(-1) }
-            ActionIcon(Glyph.Later, "Move clip later", tools.editable && tools.canMoveLater, 34) { tools.move(1) }
+            ActionIcon(Glyph.Earlier, "Move clip earlier", tools.editable && tools.canMoveEarlier, 30) { tools.move(-1) }
+            ActionIcon(Glyph.Later, "Move clip later", tools.editable && tools.canMoveLater, 30) { tools.move(1) }
         }
         Box(Modifier.size(1.dp, 18.dp).background(Outline))
 
@@ -193,14 +193,18 @@ internal fun Timeline(
             textAlign = TextAlign.Center,
             modifier = Modifier.widthIn(min = 28.dp)
         )
-        ActionIcon(Glyph.Plus, "Zoom in", zoom < 8f, 32) { zoom = (zoom + 0.35f).coerceAtMost(8f) }
+        ActionIcon(Glyph.Plus, "Zoom in", zoom < 8f, 30) { zoom = (zoom + 0.35f).coerceAtMost(8f) }
         if (abs(zoom - 1f) > 0.1f) {
-            TextButton(
-                onClick = { zoom = 1f },
-                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
-                modifier = Modifier.height(30.dp)
+            Box(
+                Modifier.height(28.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(Raised)
+                    .border(1.dp, Outline, RoundedCornerShape(8.dp))
+                    .clickable(role = Role.Button) { zoom = 1f }
+                    .padding(horizontal = 8.dp),
+                contentAlignment = Alignment.Center
             ) {
-                Text("Fit", color = Muted, fontSize = 11.sp)
+                Text("Fit", color = Ink, fontSize = 11.sp, fontWeight = FontWeight.Medium)
             }
         }
     }

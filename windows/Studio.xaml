@@ -506,7 +506,7 @@
          <ListBox Name="Track" Height="58" ItemContainerStyle="{StaticResource ClipItem}" SelectionChanged="Selected" ScrollViewer.VerticalScrollBarVisibility="Disabled" ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Timeline" HorizontalAlignment="Left">
           <ListBox.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ListBox.ItemsPanel>
          </ListBox>
-         <Button Name="TimelineAppendBtn" Content="＋" Width="32" Height="36" Margin="6,0,0,0" VerticalAlignment="Center" FontSize="16" FontWeight="Bold" Style="{StaticResource Primary}" Click="Import" ToolTip="Append more media · Ctrl+I"/>
+         <Button Name="TimelineAppendBtn" Content="＋" Width="32" Height="36" Margin="6,0,0,0" VerticalAlignment="Center" FontSize="16" FontWeight="Bold" Style="{StaticResource Primary}" Click="AppendToTimeline" ToolTip="Import &amp; append clips directly to timeline"/>
         </StackPanel>
         <StackPanel Name="AudioLane" Orientation="Horizontal" Height="30" Margin="0,0,0,3"/>
         <Border Name="BedLane" Height="30" HorizontalAlignment="Left" Background="{DynamicResource TrackAudioBg}" BorderBrush="{DynamicResource TrackAudio}" BorderThickness="1" CornerRadius="6" ClipToBounds="True">

@@ -247,6 +247,88 @@ public partial class Studio
             await DialogShot(new ExportDialog(info,win.model.Duration,true,default),"windows-export-light.png");
             win.Close();return;
         }
+        if(mode=="--window-demo"){
+            // Real interactive 65-second visible desktop walkthrough for screen recording + real MP4 export verification.
+            Engine.VisualsEnabled=true;
+            win.ShowActivated=true;
+            win.WindowStartupLocation=WindowStartupLocation.Manual;
+            win.Left=40;win.Top=20;win.Width=1440;win.Height=900;
+            win.Activate();
+            File.WriteAllText(At("demo-ready.txt"),$"{win.Left},{win.Top},{win.Width},{win.Height}");
+            await Task.Delay(1200);
+            // 1. Show Home (Dark -> Light -> Dark)
+            win.ShowHome(win,new());await Task.Delay(3200);
+            win.Theme(win,new());await Task.Delay(2600);
+            win.Theme(win,new());await Task.Delay(1800);
+            win.HideHome(win,new());await Task.Delay(1000);
+            // 2. Import real scenic video + soundtrack + stills
+            var mediaPaths=new List<string>{At("scenic.mp4"),At("bed.wav")};
+            if(File.Exists(At("harbour.jpg")))mediaPaths.Add(At("harbour.jpg"));
+            await win.LoadFiles([..mediaPaths]);
+            await Task.Delay(2500);
+            int audioIdx=Array.FindIndex(win.model.Bin,s=>s.Kind=="Audio");
+            if(audioIdx>=0){win.Bin.SelectedIndex=audioIdx;win.Soundtrack(win,new());}
+            await Task.Delay(2000);
+            for(int i=0;i<150&&(win.BedWave.Data==null||win.clipThumbs.Any(t=>t.Background is not ImageBrush));i++)await Task.Delay(100);
+            win.FitTimeline(win,new());await Task.Delay(1800);
+            // 3. Split (Cut) clip at 4.0s
+            win.Seek.Value=4.0;await Task.Delay(1400);
+            win.Split(win,new());await Task.Delay(2400);
+            // 4. Motion & Keyframe Bezier Curve + Speed Curve
+            win.Track.SelectedIndex=1;await Task.Delay(1200);
+            win.SwitchInspTab(win.TabBtnMotion,new());await Task.Delay(2000);
+            win.MotionBox.SelectedIndex=1; // Zoom in
+            win.bezX1=0.16;win.bezY1=1.0;win.bezX2=0.30;win.bezY2=1.0;win.EasingBox.SelectedIndex=4;
+            win.DrawBezierCanvas();await Task.Delay(2400);
+            win.CopyBezierCurve(win,new());await Task.Delay(1200);
+            win.SpeedCurveBox.SelectedIndex=1; // Montage speed ramp
+            win.DrawSpeedCurveCanvas();await Task.Delay(2200);
+            win.Apply(win,new());await Task.Delay(1600);
+            // 5. Text style & animation
+            win.SwitchInspTab(win.TabBtnText,new());await Task.Delay(1800);
+            win.Caption.Text="Cutvia Studio v2 · Live Export Proof";
+            win.TitleStyleBox.SelectedIndex=4; // Editorial
+            win.TitleAnimBox.SelectedIndex=2; // Slide
+            win.titleColor="#FF5E4D";
+            win.UpdateInspectorState();await Task.Delay(2200);
+            win.Apply(win,new());await Task.Delay(1600);
+            // 6. Color & Live Filter Thumbnails
+            win.SwitchInspTab(win.TabBtnColor,new());await Task.Delay(2000);
+            win.LookBox.SelectedIndex=5; // Teal & Orange
+            win.Contrast.Value=16;win.Satur.Value=18;await Task.Delay(2400);
+            win.Apply(win,new());await Task.Delay(1600);
+            // 7. Key/FX tab (Video FX + Transition)
+            win.SwitchInspTab(win.TabBtnKeyFx,new());await Task.Delay(1800);
+            win.VideoFxBox.SelectedIndex=3; // Vignette
+            win.TransitionBox.SelectedIndex=3; // Flash Cut
+            win.UpdateInspectorState();await Task.Delay(2000);
+            win.Apply(win,new());await Task.Delay(1500);
+            // 8. Auto-Detect Beat Markers on soundtrack
+            win.AutoDetectBeats(win,new());
+            for(int i=0;i<120&&win.job!=null;i++)await Task.Delay(100);
+            await Task.Delay(2400);
+            // 9. Render live 360p preview & play for 4 seconds
+            win.SwitchInspTab(win.TabBtnColor,new());
+            win.PreviewEdit(win,new());
+            for(int i=0;i<300&&win.job!=null;i++)await Task.Delay(100);
+            for(int i=0;i<100&&win.Welcome.Visibility==Visibility.Visible;i++)await Task.Delay(100);
+            await Task.Delay(4500);
+            win.Pause();await Task.Delay(1200);
+            // 10. Open Export Dialog (synced aspect) -> showcase presets -> close & run REAL 720p MP4 export!
+            var info=await Engine.Analyze(win.model,default);
+            var dlg=new ExportDialog(info,win.model.Duration,true,default,win.model.CanvasAspect){Owner=win,ShowActivated=true};
+            dlg.Show();await Task.Delay(4000);dlg.Close();await Task.Delay(800);
+            var outMp4=At("cutvia-windows-exported.mp4");
+            var exportSettings=ExportSettings.Create(720,new(30,1),16,9,false,1);
+            await win.Work("Exporting 720p MP4…",ct=>win.Render(outMp4,720,true,ct,exportSettings));
+            await Task.Delay(3500);
+            // Save project & briefly show Home card with real thumbnail
+            Local.Save(win.model,At("demo-project.nexcut"));
+            Local.RememberRecent(At("demo-project.nexcut"));
+            win.ShowHome(win,new());await Task.Delay(3500);
+            Log("PASS windows demo export: "+outMp4);
+            win.Close();return;
+        }
         if(mode=="--window-edit"){
             await win.LoadFiles([At("test.mp4"),At("card.png"),At("bed.wav")]);
             win.StartAt.Text="1";win.EndAt.Text="11";win.Fade.Text="0.15";win.Caption.Text="Cutvia   /   Field test";

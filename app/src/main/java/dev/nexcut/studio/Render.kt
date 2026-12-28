@@ -6,6 +6,7 @@ import androidx.media3.common.*
 import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.audio.ChannelMixingAudioProcessor
 import androidx.media3.common.audio.ChannelMixingMatrix
+import androidx.media3.common.util.Clock
 import androidx.media3.effect.*
 import androidx.media3.transformer.*
 import java.io.File
@@ -193,7 +194,13 @@ fun Edit.composition(context: Context, mode: VideoMode): Composition {
 }
 
 class Render(private val context: Context, val output: File, private val mode: VideoMode, done: (String?) -> Unit) {
+    private val decoderFactory = DefaultDecoderFactory.Builder(context)
+        .setEnableDecoderFallback(true)
+        .setMediaCodecSelector(CodecFallback.selector)
+        .build()
+
     private val transformer = Transformer.Builder(context)
+        .setAssetLoaderFactory(DefaultAssetLoaderFactory(context, decoderFactory, Clock.DEFAULT, null))
         .setEncoderFactory(
             DefaultEncoderFactory.Builder(context)
                 .setEnableFallback(false)
