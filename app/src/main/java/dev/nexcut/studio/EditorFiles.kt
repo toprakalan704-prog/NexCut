@@ -138,28 +138,16 @@ internal class EditorFiles(
         val recovered = readRecovery()?.second
         val history = projects.all()
         val keep = buildSet {
-            history.forEach { revision ->
-                revision.edit?.let { e ->
-                    add(e.source)
-                    e.audio?.let(::add)
-                    e.layers.mapNotNull { it.sourceUri }.forEach(::add)
-                }
-            }
-            active?.let { e ->
+            fun retain(e: Edit) {
                 add(e.source)
                 e.audio?.let(::add)
+                e.extraClips.mapNotNull { it.sourceUri }.forEach(::add)
                 e.layers.mapNotNull { it.sourceUri }.forEach(::add)
             }
-            saved?.let { e ->
-                add(e.source)
-                e.audio?.let(::add)
-                e.layers.mapNotNull { it.sourceUri }.forEach(::add)
-            }
-            recovered?.let { e ->
-                add(e.source)
-                e.audio?.let(::add)
-                e.layers.mapNotNull { it.sourceUri }.forEach(::add)
-            }
+            history.forEach { revision -> revision.edit?.let(::retain) }
+            active?.let(::retain)
+            saved?.let(::retain)
+            recovered?.let(::retain)
         }
         // Retain every copy referenced by the current edit or any saved revision.
         File(filesDir, "imported-music").listFiles()?.forEach { file ->

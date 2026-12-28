@@ -2,9 +2,10 @@ package dev.nexcut.studio.editor
 
 import androidx.compose.ui.graphics.Color
 import dev.nexcut.studio.*
-import dev.nexcut.studio.ui.theme.CobaltIndigo
 import dev.nexcut.studio.ui.theme.DarkCutviaColors
 import dev.nexcut.studio.ui.theme.LightCutviaColors
+import dev.nexcut.studio.ui.theme.SignalCoral
+import dev.nexcut.studio.ui.theme.SignalVermilionLight
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -18,7 +19,6 @@ class EditorLayoutTest {
     @Test fun phoneOnItsSideSplitsLeftAndRight() {
         assertEquals(EditorLayout.Side, editorLayout(780f, 360f))
         assertEquals(EditorLayout.Side, editorLayout(640f, 320f))
-        // A tall-enough landscape window that is still narrow stays side by side.
         assertEquals(EditorLayout.Side, editorLayout(700f, 600f))
     }
 
@@ -31,23 +31,33 @@ class EditorLayoutTest {
         assertEquals(EditorLayout.Column, editorLayout(520f, 300f))
     }
 
-    @Test fun toolLabelsAndOneUiCobaltIndigoThemeTokensAreConsistent() {
+    @Test fun toolLabelsAndObsidianSignalThemeTokensAreConsistent() {
         assertEquals("Trim", toolLabel(Glyph.Edit))
         assertEquals("Canvas", toolLabel(Glyph.Ratio))
         assertEquals("Keyframes", toolLabel(Glyph.Keyframe))
         assertEquals("Mask", toolLabel(Glyph.Mask))
-        assertEquals("Layers", toolLabel(Glyph.Layers))
+        assertEquals("Overlay", toolLabel(Glyph.Layers))
+        assertEquals("Filters", toolLabel(Glyph.Adjust))
+        assertEquals("Stickers", toolLabel(Glyph.Sticker))
+        assertEquals("Effects", toolLabel(Glyph.Effects))
+        assertEquals("Chroma", toolLabel(Glyph.Chroma))
+        assertEquals("Blend", toolLabel(Glyph.Blend))
 
-        assertEquals(Color(0xFF4F6BFF), CobaltIndigo)
-        assertEquals(CobaltIndigo, LightCutviaColors.accent)
-        assertEquals(CobaltIndigo, DarkCutviaColors.accent)
+        assertEquals(Color(0xFFFF5E4D), SignalCoral)
+        assertEquals(SignalCoral, DarkCutviaColors.accent)
+        assertEquals(SignalVermilionLight, LightCutviaColors.accent)
         assertFalse(LightCutviaColors.isDark)
         assertTrue(DarkCutviaColors.isDark)
+        // Distinct semantic track colors instead of one plain accent everywhere.
+        assertNotEquals(DarkCutviaColors.accent, DarkCutviaColors.trackAudio)
+        assertNotEquals(DarkCutviaColors.trackAudio, DarkCutviaColors.trackText)
+        assertNotEquals(DarkCutviaColors.trackText, DarkCutviaColors.trackFx)
+        assertNotEquals(DarkCutviaColors.trackFx, DarkCutviaColors.trackKeyframe)
         assertNotEquals(LightCutviaColors.background, DarkCutviaColors.background)
         assertNotEquals(LightCutviaColors.ink, DarkCutviaColors.ink)
     }
 
-    @Test fun timelineSnapPointsCollectCutsAndLayersExcludingDraggedLayer() {
+    @Test fun timelineSnapPointsCollectCutsLayersAndBeatMarkers() {
         val edit = requireNotNull(Edit("content://video/1", 20_000L).split(0, 5_000L))
             .let { e ->
                 requireNotNull(
@@ -63,15 +73,17 @@ class EditorLayoutTest {
                     )
                 )
             }
+            .copy(beatMarkersMs = listOf(1_250L, 3_750L))
 
         val pts = TimelineSnap.snapPoints(edit, playheadMs = 3_000L, excludeLayerId = "l1")
         assertTrue(pts.any { it.timeMs == 5_000L && it.kind == SnapTargetKind.ClipCut })
         assertTrue(pts.any { it.timeMs == 8_000L && it.kind == SnapTargetKind.LayerStart })
+        assertTrue(pts.any { it.timeMs == 1_250L && it.kind == SnapTargetKind.Marker })
         assertFalse(pts.any { it.timeMs == 2_000L && it.kind == SnapTargetKind.LayerStart })
 
         val threshold = TimelineSnap.thresholdMsForZoom(1000f, 20_000L, snapPx = 12f)
         assertTrue(threshold >= 16L)
-        val snapped = TimelineSnap.snap(5_100L, pts, threshold)
-        assertEquals(5_000L, snapped.timeMs)
+        assertEquals(5_000L, TimelineSnap.snap(5_100L, pts, threshold).timeMs)
+        assertEquals(3_750L, TimelineSnap.snap(3_820L, pts, threshold).timeMs)
     }
 }

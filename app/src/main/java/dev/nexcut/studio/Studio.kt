@@ -31,7 +31,9 @@ class Studio : ComponentActivity() {
         Cloud.init(this)
         if (savedInstanceState == null) Cloud.finishBrowser(intent?.data)
         setContent {
-            NexCutTheme {
+            val prefs = remember { getSharedPreferences("cutvia_ui", MODE_PRIVATE) }
+            var isDarkTheme by remember { mutableStateOf(prefs.getBoolean("dark_theme", true)) }
+            NexCutTheme(darkTheme = isDarkTheme) {
                 val state = remember(this) { ViewModelProvider(this)[StudioState::class.java] }
                 val files = remember(this) { EditorFiles(this) }
                 val scope = rememberCoroutineScope()
@@ -160,6 +162,11 @@ class Studio : ComponentActivity() {
                     relinkProject = { projectId ->
                         relinkTargetId = projectId
                         relinkLauncher.launch(arrayOf("video/*"))
+                    },
+                    isDarkTheme = isDarkTheme,
+                    toggleTheme = {
+                        isDarkTheme = !isDarkTheme
+                        prefs.edit().putBoolean("dark_theme", isDarkTheme).apply()
                     }
                 )
 

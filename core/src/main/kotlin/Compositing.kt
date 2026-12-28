@@ -49,7 +49,7 @@ object BlendMath {
 }
 
 /** Geometric mask shapes evaluated identically in normalized [0..1] frame coordinates. */
-enum class MaskShape { None, Rectangle, Circle, LinearGradient, Vignette }
+enum class MaskShape { None, Rectangle, Circle, LinearGradient, Split, Vignette }
 
 data class MaskSpec(
     val shape: MaskShape = MaskShape.None,
@@ -117,6 +117,10 @@ object MaskMath {
             MaskShape.LinearGradient -> {
                 // Smooth transition across the local Y axis centered at 0.
                 1f - smoothstep(-feather, feather, ry)
+            }
+            MaskShape.Split -> {
+                // Filmstrip / mirror split band centered on local Y axis.
+                1f - smoothstep(halfH - feather * 0.5f, halfH + feather * 0.5f, abs(ry))
             }
             MaskShape.Vignette -> {
                 val nx = rx / halfW.coerceAtLeast(1e-4f)
@@ -221,13 +225,13 @@ object TransitionMath {
 
 const val MAX_LAYERS = 24
 
-enum class LayerKind { Video, Image, Text, Audio, Shape }
+enum class LayerKind { Video, Image, Text, Audio, Shape, Sticker, Effect }
 
 enum class ShapeKind { Rectangle, RoundedRect, Circle, Pill }
 
 /**
- * Multi-layer timeline item supporting video, image, text, audio, and vector shape overlays
- * with independent timing, z-order, transforms, keyframes, masks, blend modes, and audio fades.
+ * Multi-layer timeline item supporting video, image, text, sticker, timed effect, audio, and vector shape
+ * overlays with independent timing, z-order, transforms, keyframes, masks, chroma key, blend modes, and audio fades.
  */
 data class Layer(
     val id: String,
@@ -251,7 +255,12 @@ data class Layer(
     val visible: Boolean = true,
     val speed: Float = 1f,
     val fadeInMs: Int = 0,
-    val fadeOutMs: Int = 0
+    val fadeOutMs: Int = 0,
+    val textAnimation: TitleAnimation = TitleAnimation.None,
+    val stickerKind: StickerKind = StickerKind.Sparkle,
+    val effectKind: VideoEffectKind = VideoEffectKind.None,
+    val effectIntensity: Float = 0.65f,
+    val chromaKey: ChromaKeySpec = ChromaKeySpec()
 ) {
     init {
         require(id.isNotBlank() && id.none { it.isISOControl() }) { "Layer id must be non-blank" }
@@ -262,6 +271,7 @@ data class Layer(
         require(volume.isFinite() && volume in 0f..2f) { "Layer volume must be 0..2" }
         require(speed.isFinite() && speed in MIN_SPEED..MAX_SPEED) { "Layer speed out of range" }
         require(fadeInMs in 0..10_000 && fadeOutMs in 0..10_000) { "Layer audio fades must be 0..10000 ms" }
+        require(effectIntensity.isFinite() && effectIntensity in 0f..1f) { "Effect intensity must be 0..1" }
     }
 
     val lengthMs: Long get() = endMs - startMs

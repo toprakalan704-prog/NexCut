@@ -39,18 +39,29 @@ fun Edit.composition(context: Context, mode: VideoMode): Composition {
             it.property == KeyframeProperty.Scale ||
             it.property == KeyframeProperty.Rotation
     }
-    val hasVisualLayers = mask.isActive ||
-        layers.any { it.visible && it.kind != LayerKind.Audio && it.kind != LayerKind.Video }
+    val hasGpuShader = chromaKey.enabled ||
+        mask.isActive ||
+        layers.any { it.visible && it.kind == LayerKind.Effect && it.effectKind != VideoEffectKind.None } ||
+        clips.any { it.transitionIn?.type == TransitionType.WipeLeft }
+    val hasVisualLayers = layers.any {
+        it.visible && it.kind != LayerKind.Audio && it.kind != LayerKind.Video && it.kind != LayerKind.Effect
+    }
 
     val items = clips.mapIndexed { index, part ->
         val offsetMs = clipStart(index)
         val range = MediaItem.ClippingConfiguration.Builder()
             .setStartPositionMs(part.start).setEndPositionMs(part.end).build()
-        val video = MediaItem.Builder().setUri(source).setClippingConfiguration(range).build()
+        val video = MediaItem.Builder().setUri(part.effectiveSource(this)).setClippingConfiguration(range).build()
         val clipAudio = mutableListOf<AudioProcessor>()
         val effects = mutableListOf<Effect>()
 
-        if (part.speed != 1f) {
+        if (part.speedCurve.isActive) {
+            val speedPair = Effects.createExperimentalSpeedChangingEffect(
+                SpeedCurveProvider(part.speedCurve, part.sourceLength, part.speed)
+            )
+            clipAudio.add(speedPair.first)
+            effects.add(speedPair.second)
+        } else if (part.speed != 1f) {
             val speedPair = Effects.createExperimentalSpeedChangingEffect(ConstantSpeedProvider(part.speed))
             clipAudio.add(speedPair.first)
             effects.add(speedPair.second)
@@ -64,6 +75,9 @@ fun Edit.composition(context: Context, mode: VideoMode): Composition {
             effects.add(KeyframedRgbMatrix({ this }, offsetMs))
         } else {
             effects.addAll(colorEffects(ColorMath.matrix(this).takeUnless { ColorMath.isNeutral(this) }))
+        }
+        if (hasGpuShader) {
+            effects.add(CutviaVideoShaderEffect({ this }, offsetMs))
         }
         if (blendMode != BlendMode.Normal) {
             effects.add(BlendModeEffect({ this }))
@@ -79,7 +93,7 @@ fun Edit.composition(context: Context, mode: VideoMode): Composition {
                 else Presentation.LAYOUT_SCALE_TO_FIT
             )
         )
-        // Drawn after scaling so text and overlays are sharp at the export size and match preview layout.
+        // Drawn after scaling so text, stickers, and overlays are sharp at the export size and match preview layout.
         val overlays = mutableListOf<TextureOverlay>()
         if (title.isNotBlank()) {
             overlays.add(TitleOverlay(TitleArt(context), this, mode.width, mode.height, offsetMs))
@@ -159,8 +173,17 @@ fun Edit.composition(context: Context, mode: VideoMode): Composition {
     }
 
     val masterVolumeTrack = keyframes.firstOrNull { it.property == KeyframeProperty.Volume }
-    val mix = if (fadeMs > 0 || autoLevel || masterVolumeTrack != null) {
-        listOf<AudioProcessor>(ShapeAudioProcessor(effectiveLength, fadeMs, autoLevel, masterVolumeTrack))
+    val mix = if (effectiveFadeInMs > 0 || effectiveFadeOutMs > 0 || autoLevel || masterVolumeTrack != null) {
+        listOf<AudioProcessor>(
+            ShapeAudioProcessor(
+                lengthMs = effectiveLength,
+                fadeMs = 0,
+                autoLevel = autoLevel,
+                volumeTrack = masterVolumeTrack,
+                fadeInMs = effectiveFadeInMs,
+                fadeOutMs = effectiveFadeOutMs
+            )
+        )
     } else emptyList()
 
     return Composition.Builder(tracks)

@@ -7,25 +7,64 @@ import android.os.Build
 import androidx.core.net.toUri
 import androidx.core.graphics.scale
 import dev.nexcut.studio.Edit
+import dev.nexcut.studio.clipAt
+import dev.nexcut.studio.clipStart
 import dev.nexcut.studio.sourceTime
 import kotlinx.coroutines.*
 import java.nio.ByteOrder
 import kotlin.math.abs
 
+/**
+ * Decodes real sequential filmstrip frames across every clip on the timeline,
+ * supporting multi-source timelines where clips were appended via '+'.
+ */
 internal suspend fun filmstrip(context: Context, edit: Edit): List<Bitmap> = withContext(Dispatchers.IO) {
-    val reader = MediaMetadataRetriever()
+    val count = 16
+    val readers = HashMap<String, MediaMetadataRetriever>()
     try {
-        reader.setDataSource(context, edit.source.toUri())
-        (0 until 12).mapNotNull { i ->
+        (0 until count).mapNotNull { i ->
             ensureActive()
-            val us = edit.sourceTime(edit.length * i / 12) * 1000
-            if (Build.VERSION.SDK_INT >= 27) reader.getScaledFrameAtTime(us,
-                MediaMetadataRetriever.OPTION_CLOSEST_SYNC, 144, 82)
-            else reader.getFrameAtTime(us, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)?.let { frame ->
-                frame.scale(144,82).also { if (frame !== it) frame.recycle() }
+            val tMs = edit.length * i / count
+            val clipIdx = edit.clipAt(tMs)
+            val clip = edit.clips[clipIdx]
+            val uri = clip.effectiveSource(edit)
+            val reader = readers.getOrPut(uri) {
+                MediaMetadataRetriever().apply { setDataSource(context, uri.toUri()) }
+            }
+            val us = edit.sourceTime(tMs) * 1000L
+            if (Build.VERSION.SDK_INT >= 27) {
+                reader.getScaledFrameAtTime(us, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, 160, 92)
+            } else {
+                reader.getFrameAtTime(us, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)?.let { frame ->
+                    frame.scale(160, 92).also { if (frame !== it) frame.recycle() }
+                }
             }
         }
-    } finally { reader.release() }
+    } finally {
+        readers.values.forEach { try { it.release() } catch (_: Exception) {} }
+    }
+}
+
+/** Extracts a single crisp frame at [timelineMs] to generate live filter preview thumbnails. */
+internal suspend fun sampleFrame(context: Context, edit: Edit, timelineMs: Long): Bitmap? = withContext(Dispatchers.IO) {
+    val reader = MediaMetadataRetriever()
+    try {
+        val clamped = timelineMs.coerceIn(0L, edit.length)
+        val clip = edit.clips[edit.clipAt(clamped)]
+        reader.setDataSource(context, clip.effectiveSource(edit).toUri())
+        val us = edit.sourceTime(clamped) * 1000L
+        if (Build.VERSION.SDK_INT >= 27) {
+            reader.getScaledFrameAtTime(us, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, 144, 96)
+        } else {
+            reader.getFrameAtTime(us, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)?.let { frame ->
+                frame.scale(144, 96).also { if (frame !== it) frame.recycle() }
+            }
+        }
+    } catch (_: Exception) {
+        null
+    } finally {
+        try { reader.release() } catch (_: Exception) {}
+    }
 }
 
 // Store only peak amplitudes, never a decoded copy of the entire track.
@@ -43,7 +82,7 @@ internal suspend fun waveform(context: Context, uri: String, length: Long): Wave
         require(duration > 0)
         val codec = MediaCodec.createDecoderByType(requireNotNull(format.getString(MediaFormat.KEY_MIME)))
         decoder = codec
-        codec.configure(format,null,null,0)
+        codec.configure(format, null, null, 0)
         codec.start()
         val peaks = FloatArray(2048)
         val info = MediaCodec.BufferInfo()
@@ -60,12 +99,12 @@ internal suspend fun waveform(context: Context, uri: String, length: Long): Wave
                     val time = extractor.sampleTime
                     val bytes = if (time in 0 until duration) extractor.readSampleData(requireNotNull(codec.getInputBuffer(slot)), 0) else -1
                     eos = bytes < 0
-                    codec.queueInputBuffer(slot,0,bytes.coerceAtLeast(0),time.coerceAtLeast(0),
+                    codec.queueInputBuffer(slot, 0, bytes.coerceAtLeast(0), time.coerceAtLeast(0),
                         if (eos) MediaCodec.BUFFER_FLAG_END_OF_STREAM else 0)
                     if (!eos) extractor.advance()
                 }
             }
-            val out = codec.dequeueOutputBuffer(info,10000)
+            val out = codec.dequeueOutputBuffer(info, 10000)
             if (out == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
                 val f = codec.outputFormat
                 channels = f.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
@@ -87,7 +126,7 @@ internal suspend fun waveform(context: Context, uri: String, length: Long): Wave
                     peaks[bin] = maxOf(peaks[bin], abs(sample))
                 }
             }
-            codec.releaseOutputBuffer(out,false)
+            codec.releaseOutputBuffer(out, false)
             if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) break
         }
         if (stalls >= 250) return@withContext null
@@ -99,15 +138,18 @@ internal suspend fun waveform(context: Context, uri: String, length: Long): Wave
     }
 }
 
-/** One small frame for a project card. Null when the source is gone or its permission lapsed. */
+/** High-resolution cover frame for Home screen project cards. Null when the source is gone or its permission lapsed. */
 internal suspend fun cover(context: Context, edit: Edit): Bitmap? = withContext(Dispatchers.IO) {
     val reader = MediaMetadataRetriever()
     try {
         reader.setDataSource(context, edit.source.toUri())
-        val us = edit.start * 1000
-        if (Build.VERSION.SDK_INT >= 27) reader.getScaledFrameAtTime(us, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, 192, 108)
-        else reader.getFrameAtTime(us, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)?.let { frame ->
-            frame.scale(192, 108).also { if (frame !== it) frame.recycle() }
+        val us = edit.start * 1000L
+        if (Build.VERSION.SDK_INT >= 27) {
+            reader.getScaledFrameAtTime(us, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, 480, 270)
+        } else {
+            reader.getFrameAtTime(us, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)?.let { frame ->
+                frame.scale(480, 270).also { if (frame !== it) frame.recycle() }
+            }
         }
-    } catch (_: Exception) { null } finally { reader.release() }
+    } catch (_: Exception) { null } finally { try { reader.release() } catch (_: Exception) {} }
 }

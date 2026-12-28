@@ -64,7 +64,7 @@ internal fun persistSessionRecovery(
 ): Edit? {
     if (transientUri) return null
     val decoded = runCatching { Edit.decode(snapshot) }.getOrNull() ?: return null
-    runCatching { files.saveRecovery(projectId, decoded) }
+    try { files.saveRecovery(projectId, decoded) } catch (_: Exception) {}
     return decoded
 }
 
@@ -119,6 +119,7 @@ internal fun EditorScreen(activity: ComponentActivity) {
         var exporting by rememberSaveable { mutableStateOf(false) }
         var aspect by rememberSaveable { mutableFloatStateOf(16f / 9) }
         var relinking by rememberSaveable { mutableStateOf<String?>(null) }
+        var pendingCanvas by rememberSaveable { mutableStateOf<Canvas?>(null) }
         var speed by rememberSaveable { mutableFloatStateOf(1f) }
         var hidden by remember(projectId) { mutableStateOf(emptySet<Glyph>()) }
         val history = state.history
@@ -224,14 +225,21 @@ internal fun EditorScreen(activity: ComponentActivity) {
         }
 
         fun pick(uri: Uri?, video: Boolean) {
-            if (uri == null) return
+            if (uri == null) {
+                if (video) pendingCanvas = null
+                return
+            }
             state.busy = true
+            val requestedCanvas = if (video) pendingCanvas else null
+            if (video) pendingCanvas = null
             scope.launch {
                 try {
-                    val (length, persisted) = withContext(Dispatchers.IO) { inspect(uri,video) }
+                    val (length, persisted) = withContext(Dispatchers.IO) { inspect(uri, video) }
                     val copied = !video && !persisted
                     val pickedUri = if (copied) withContext(Dispatchers.IO) { keepMusic(uri) } else uri
-                    val next = if (video) Edit(uri.toString(),length) else requireNotNull(state.edit).copy(audio=pickedUri.toString())
+                    val next = if (video) {
+                        Edit(uri.toString(), length, canvas = requestedCanvas ?: Canvas.Original)
+                    } else requireNotNull(state.edit).copy(audio = pickedUri.toString())
                     val previous = state.edit
                     val previousId = projectId
                     withContext(Dispatchers.IO) {
@@ -256,6 +264,25 @@ internal fun EditorScreen(activity: ComponentActivity) {
         }
         val video = rememberLauncherForActivityResult(OpenDocument()) { pick(it,true) }
         val music = rememberLauncherForActivityResult(OpenDocument()) { pick(it,false) }
+        val appendVideo = rememberLauncherForActivityResult(OpenDocument()) { uri ->
+            if (uri == null) return@rememberLauncherForActivityResult
+            val currentEdit = state.edit ?: return@rememberLauncherForActivityResult
+            state.busy = true
+            scope.launch {
+                try {
+                    val (length, _) = withContext(Dispatchers.IO) { inspect(uri, true) }
+                    val appended = currentEdit.appendClip(uri.toString(), length)
+                    if (appended != null) {
+                        change(appended)
+                        state.message = "Clip added to timeline"
+                    } else {
+                        state.message = "Maximum clip limit reached."
+                    }
+                } catch (cancelled: CancellationException) { throw cancelled }
+                catch (_: Exception) { state.message = "Cannot append this video. Check access." }
+                finally { state.busy = false }
+            }
+        }
         // Points a project at its video again after the file moved or the project came back from a backup.
         val relink = rememberLauncherForActivityResult(OpenDocument()) { uri ->
             val id = relinking
@@ -439,6 +466,20 @@ internal fun EditorScreen(activity: ComponentActivity) {
             catch (cancelled: CancellationException) { throw cancelled }
             catch (_: Exception) { value = emptyList() }
         }
+        val filterPreviews by produceState<Map<Look, android.graphics.Bitmap>>(emptyMap(), e?.source, e?.clips?.size) {
+            value = emptyMap()
+            if (e != null) {
+                try {
+                    val baseFrame = sampleFrame(activity.applicationContext, e, e.length / 4)
+                    if (baseFrame != null) {
+                        value = withContext(Dispatchers.Default) {
+                            Look.entries.associateWith { look -> FilterThumbnails.renderLook(baseFrame, look) }
+                        }
+                    }
+                } catch (cancelled: CancellationException) { throw cancelled }
+                catch (_: Exception) { value = emptyMap() }
+            }
+        }
         val wave by produceState<Wave?>(null, e?.audio, e?.length) {
             value = null
             e?.audio?.let { uri ->
@@ -539,7 +580,46 @@ internal fun EditorScreen(activity: ComponentActivity) {
                 }
             },
             tool = ::showTool,
-            settings = { live.pause(); selected = null; showSettings = true }
+            settings = { live.pause(); selected = null; showSettings = true },
+            appendClip = {
+                if (enabled && state.edit != null && state.preview == null) {
+                    live.pause()
+                    appendVideo.launch(arrayOf("video/*"))
+                }
+            },
+            toggleBeat = {
+                val now = state.edit
+                if (enabled && now != null && state.preview == null) {
+                    val at = clock.longValue.coerceIn(0L, now.effectiveLength)
+                    change(now.copy(beatMarkersMs = BeatDetector.toggleMarker(now.beatMarkersMs, at)))
+                }
+            },
+            deleteLayer = { id ->
+                val now = state.edit
+                if (enabled && now != null && state.preview == null) {
+                    now.removeLayer(id)?.let { change(it) }
+                }
+            },
+            splitLayer = { id ->
+                val now = state.edit
+                if (enabled && now != null && state.preview == null) {
+                    val newId = "layer-${UUID.randomUUID().toString().take(8)}"
+                    now.splitLayer(id, clock.longValue, newId)?.let { change(it) }
+                }
+            },
+            quickKeyframe = {
+                val now = state.edit
+                if (enabled && now != null && state.preview == null) {
+                    val at = clock.longValue.coerceIn(0L, now.effectiveLength)
+                    val track = now.keyframes.firstOrNull { it.property == KeyframeProperty.Scale }
+                    val existing = track?.keyframes?.firstOrNull { kotlin.math.abs(it.timeMs - at) <= 60L }
+                    if (existing == null) {
+                        val v = track?.evaluate(at, 1f) ?: 1f
+                        change(now.withKeyframe(KeyframeProperty.Scale, Keyframe(at, v, EasingType.EaseInOut)))
+                    }
+                    selected = Glyph.Keyframe
+                }
+            }
         )
         val projectName = e?.projectName?.ifBlank { "Untitled project" } ?: "Cutvia Mobile"
         var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -569,20 +649,31 @@ internal fun EditorScreen(activity: ComponentActivity) {
         val trimClip = remember(tool) { e?.clipAt(clock.longValue) ?: 0 }
         val updateBanner: (@Composable () -> Unit)? = update?.let { available -> {
             UpdateBanner(available, open = {
-                runCatching {
+                try {
                     activity.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,
                         available.page.toUri()))
-                }
+                } catch (_: Exception) {}
             }) { updates.dismiss(); update = null }
         } }
         val cards = remember(homeList, projectId, e != null) {
             val clock = System.currentTimeMillis()
             homeList?.groupBy { it.id }?.map { (id, versions) ->
                 val latest = versions.firstNotNullOfOrNull { it.edit }
-                ProjectCard(id, latest?.projectName?.ifBlank { "Untitled project" } ?: "Damaged project",
-                    android.text.format.DateUtils.getRelativeTimeSpanString(versions[0].file.lastModified(), clock,
-                        android.text.format.DateUtils.MINUTE_IN_MILLIS).toString(),
-                    latest?.length, latest?.clips?.size ?: 0, versions.size, id == projectId && e != null)
+                ProjectCard(
+                    id = id,
+                    name = latest?.projectName?.ifBlank { "Untitled project" } ?: "Damaged project",
+                    saved = android.text.format.DateUtils.getRelativeTimeSpanString(
+                        versions[0].file.lastModified(), clock, android.text.format.DateUtils.MINUTE_IN_MILLIS
+                    ).toString(),
+                    length = latest?.length,
+                    clips = latest?.clips?.size ?: 0,
+                    revisions = versions.size,
+                    current = id == projectId && e != null,
+                    aspectLabel = latest?.canvas?.takeIf { it != Canvas.Original }?.label ?: "16:9",
+                    layerCount = latest?.layers?.size ?: 0,
+                    hasKeyframes = latest?.keyframes?.isNotEmpty() == true,
+                    hasBeats = latest?.beatMarkersMs?.isNotEmpty() == true
+                )
             }
         }
         val covers by produceState(emptyMap<String, android.graphics.Bitmap>(), homeList) {
@@ -617,11 +708,18 @@ internal fun EditorScreen(activity: ComponentActivity) {
                 delete = { id -> deleting = id },
                 settings = { showSettings = true },
                 relink = { id -> if (enabled) { relinking = id; relink.launch(arrayOf("video/*")) } },
+                createWithCanvas = { chosenCanvas ->
+                    if (enabled) {
+                        pendingCanvas = chosenCanvas
+                        video.launch(arrayOf("video/*"))
+                    }
+                }
             ), updateBanner)
         else EditorScreen(e, projectName, saveLabel, canUndo, enabled, playing, speed, position,
             hidden, frames, wave, actions, state.preview != null, notice, selected ?: Glyph.Edit,
             canRedo = canRedo, exportLabel = ExportPlan.sizeLabel(size), videoAspect = aspect,
-            panel = if (tool != null && e != null) {{
+            filterPreviews = filterPreviews,
+            panel = if (tool != null) {{
                 QuickControls(tool, e, { change(it) }, { music.launch(arrayOf("audio/*")) },
                     speed, { speed = it }, trimClip) { selected = null }
             }} else null,
@@ -634,7 +732,7 @@ internal fun EditorScreen(activity: ComponentActivity) {
                         setShutterBackgroundColor(android.graphics.Color.BLACK)
                         if (!finished) FixedSurface.apply(this)
                     }
-                }, modifier = if (finished) Modifier.fillMaxSize() else FixedSurface.picture(aspect, fill = e?.canvas?.ratio != null && e.fillCanvas),
+                }, modifier = if (finished) Modifier.fillMaxSize() else FixedSurface.picture(aspect, fill = e.canvas.ratio != null && e.fillCanvas),
                     update = { it.player = player }, onRelease = { it.player = null })
             }
         }

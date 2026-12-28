@@ -1,8 +1,6 @@
 package dev.nexcut.studio
 
-import kotlin.math.roundToLong
-
-// Timeline positions run over all clips back to back; source positions are inside the video file.
+// Timeline positions run over all clips back to back; source positions are inside each clip's video file.
 
 /** Timeline position where clip [index] begins. */
 fun Edit.clipStart(index: Int): Long {
@@ -20,13 +18,13 @@ fun Edit.clipAt(position: Long): Int {
     return clips.lastIndex
 }
 
-/** The source time shown at a timeline position (clamped to the timeline), honoring clip speed. */
+/** The source time shown at a timeline position (clamped to the timeline), honoring clip speed and speed curves. */
 fun Edit.sourceTime(position: Long): Long {
     val at = position.coerceIn(0, length)
     val index = clipAt(at)
     val clip = clips[index]
     val offset = at - clipStart(index)
-    val sourceOffset = if (clip.speed == 1f) offset else (offset * clip.speed.toDouble()).roundToLong()
+    val sourceOffset = clip.speedCurve.sourceOffsetMs(offset, clip.sourceLength, clip.speed)
     return (clip.start + sourceOffset).coerceAtMost(clip.end)
 }
 
@@ -34,8 +32,7 @@ fun Edit.sourceTime(position: Long): Long {
 val Edit.cuts: List<Long> get() = clips.dropLast(1).runningFold(0L) { at, c -> at + c.length }.drop(1)
 
 /**
- * Splits clip [index] at the timeline [position] into two clips that together show exactly the same frames.
- * Title, audio, levels and effects belong to the whole edit, so they carry over unchanged.
+ * Splits clip [index] at the timeline [position] into two clips that together show the same frames.
  * Returns null when the playhead is outside the clip, within [MIN_CLIP_MS] of either edge,
  * or the edit already has [MAX_CLIPS] clips.
  */
@@ -44,23 +41,58 @@ fun Edit.split(index: Int, position: Long): Edit? {
     val clip = clips[index]
     val offset = position - clipStart(index)
     if (offset < MIN_CLIP_MS || clip.length - offset < MIN_CLIP_MS) return null
-    val sourceOffset = if (clip.speed == 1f) offset else (offset * clip.speed.toDouble()).roundToLong()
+    val sourceOffset = clip.speedCurve.sourceOffsetMs(offset, clip.sourceLength, clip.speed)
     val cut = (clip.start + sourceOffset).coerceIn(clip.start + 1, clip.end - 1)
-    val first = Clip(clip.start, cut, clip.speed, clip.transitionIn)
-    val second = Clip(cut, clip.end, clip.speed, null)
+    val first = clip.copy(end = cut, speedCurve = SpeedCurve.Normal)
+    val second = clip.copy(start = cut, transitionIn = null, speedCurve = SpeedCurve.Normal)
     return withClips(clips.take(index) + first + second + clips.drop(index + 1))
 }
 
-/** Changes the in and out points of clip [index]; returns null when they are not valid for the source. */
+/** Changes the in and out points of clip [index]; returns null when they are not valid for its source. */
 fun Edit.trimClip(index: Int, start: Long, end: Long): Edit? {
-    if (index !in clips.indices || start < 0 || end <= start || end > duration) return null
+    if (index !in clips.indices) return null
+    val limit = clips[index].effectiveSourceDuration(this)
+    if (start < 0 || end <= start || end > limit) return null
     return withClips(clips.mapIndexed { i, c -> if (i == index) c.copy(start = start, end = end) else c })
 }
 
 fun Edit.withClips(list: List<Clip>): Edit {
     require(list.isNotEmpty())
     val first = list[0]
-    return copy(start = first.start, end = first.end, speed = first.speed, extraClips = list.drop(1))
+    val primarySource = first.sourceUri ?: source
+    val primaryDuration = if (first.sourceUri != null && first.sourceDurationMs > 0L) first.sourceDurationMs else duration
+    val normalizedExtra = list.drop(1).map { c ->
+        // Preserve explicit source URI on any clip that originally referenced the previous primary source.
+        if (c.sourceUri == null && primarySource != source) {
+            c.copy(sourceUri = source, sourceDurationMs = duration)
+        } else if (c.sourceUri == primarySource) {
+            c.copy(sourceUri = null, sourceDurationMs = 0L)
+        } else c
+    }
+    return copy(
+        source = primarySource,
+        duration = primaryDuration,
+        start = first.start,
+        end = first.end,
+        speed = first.speed,
+        speedCurve = first.speedCurve,
+        extraClips = normalizedExtra
+    )
+}
+
+/** Appends a new local video clip at the end of the main video track (powers the timeline '+' button). */
+fun Edit.appendClip(uri: String, durationMs: Long): Edit? {
+    if (!uri.startsWith("content://") || durationMs < MIN_CLIP_MS || clips.size >= MAX_CLIPS) return null
+    val sameAsPrimary = uri == source
+    val appended = Clip(
+        start = 0L,
+        end = durationMs,
+        speed = 1f,
+        transitionIn = null,
+        sourceUri = if (sameAsPrimary) null else uri,
+        sourceDurationMs = if (sameAsPrimary) 0L else durationMs
+    )
+    return withClips(clips + appended)
 }
 
 /** Removes clip [index] from the timeline. Returns null for the last remaining clip. Other clips keep their frames. */
@@ -84,10 +116,20 @@ fun Edit.duplicateClip(index: Int): Edit? {
     return withClips(clips.toMutableList().apply { add(index + 1, get(index).copy(transitionIn = null)) })
 }
 
-/** Sets playback [speed] for clip [index]; returns null when invalid. */
+/** Sets constant playback [speed] for clip [index] (clears speed curve); returns null when invalid. */
 fun Edit.setClipSpeed(index: Int, speed: Float): Edit? {
     if (index !in clips.indices || !speed.isFinite() || speed !in MIN_SPEED..MAX_SPEED) return null
-    return withClips(clips.mapIndexed { i, c -> if (i == index) c.copy(speed = speed) else c })
+    return withClips(clips.mapIndexed { i, c ->
+        if (i == index) c.copy(speed = speed, speedCurve = SpeedCurve.Normal) else c
+    })
+}
+
+/** Sets a dynamic [curve] on clip [index]; returns null when index is out of bounds. */
+fun Edit.setClipSpeedCurve(index: Int, curve: SpeedCurve): Edit? {
+    if (index !in clips.indices) return null
+    return withClips(clips.mapIndexed { i, c ->
+        if (i == index) c.copy(speed = 1f, speedCurve = curve) else c
+    })
 }
 
 /** Sets incoming cut [transition] on clip [index] (must be > 0, i.e., after a cut). */
@@ -128,6 +170,21 @@ fun Edit.updateLayer(id: String, transform: (Layer) -> Layer): Edit? {
     return copy(layers = next)
 }
 
+/** Splits layer [id] at timeline [positionMs] into two adjacent layers. */
+fun Edit.splitLayer(id: String, positionMs: Long, newId: String): Edit? {
+    val idx = layers.indexOfFirst { it.id == id }
+    if (idx < 0 || layers.size >= MAX_LAYERS || layers.any { it.id == newId }) return null
+    val target = layers[idx]
+    if (positionMs - target.startMs < MIN_CLIP_MS || target.endMs - positionMs < MIN_CLIP_MS) return null
+    val first = target.copy(endMs = positionMs)
+    val second = target.copy(id = newId, startMs = positionMs)
+    val next = layers.toMutableList().apply {
+        this[idx] = first
+        add(idx + 1, second)
+    }
+    return copy(layers = next)
+}
+
 /** Removes layer [id]; returns null if not present. */
 fun Edit.removeLayer(id: String): Edit? =
     if (layers.none { it.id == id }) null else copy(layers = layers.filterNot { it.id == id })
@@ -154,5 +211,5 @@ fun Edit.layersAt(timelineMs: Long): List<Layer> =
  * Returns null when the new video is too short for the clips already cut.
  */
 fun Edit.relink(uri: String, newDuration: Long): Edit? =
-    if (uri == audio || newDuration <= 0 || clips.any { it.end > newDuration } || layers.any { it.sourceUri == uri }) null
+    if (uri == audio || newDuration <= 0 || clips.filter { it.sourceUri == null }.any { it.end > newDuration } || layers.any { it.sourceUri == uri }) null
     else copy(source = uri, duration = newDuration)

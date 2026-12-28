@@ -12,7 +12,18 @@ enum class Canvas(val label: String, val w: Int, val h: Int) {
 }
 
 /** One-tap color looks. Each is a starting point the sliders work on top of. */
-enum class Look { None, Vivid, Warm, Cool, Mono, Fade }
+enum class Look(val label: String) {
+    None("Original"),
+    Vivid("Vivid"),
+    Warm("Warm"),
+    Cool("Cool"),
+    Cinema("Cinema"),
+    TealOrange("Teal & Orange"),
+    Emerald("Emerald"),
+    Sunset("Sunset"),
+    Mono("Noir"),
+    Fade("Fade")
+}
 
 /**
  * Color math shared by the live preview and the export, so both show the same picture.
@@ -70,6 +81,10 @@ object ColorMath {
             Look.Vivid -> times(contrast(1.12f), saturation(1.35f))
             Look.Warm -> times(gain(1.10f, 1.01f, 0.86f), saturation(1.05f))
             Look.Cool -> times(gain(0.88f, 1.0f, 1.12f), saturation(1.02f))
+            Look.Cinema -> times(contrast(1.18f), times(gain(1.03f, 0.99f, 0.94f), saturation(0.92f)))
+            Look.TealOrange -> times(contrast(1.14f), times(gain(1.12f, 0.98f, 1.08f), saturation(1.18f)))
+            Look.Emerald -> times(contrast(1.08f), times(gain(0.90f, 1.08f, 0.98f), saturation(1.10f)))
+            Look.Sunset -> times(contrast(1.06f), times(gain(1.16f, 0.96f, 0.84f), saturation(1.22f)))
             Look.Mono -> saturation(0f)
             Look.Fade -> times(contrast(0.80f), saturation(0.80f))
         }

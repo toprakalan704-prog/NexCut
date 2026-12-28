@@ -22,12 +22,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.nexcut.studio.ui.theme.*
 
-// Paths share a 24-unit grid and are independent of platform emoji fonts.
+// Original 24×24 geometric vector glyphs designed specifically for Cutvia.
 enum class Glyph(val path: String, val solid: Boolean = false) {
     Back("M20 12H4 M11 5L4 12L11 19"),
     Undo("M9 5L4 10L9 15 M4 10H15C23 10 23 20 15 20H10"),
     Full("M4 9V4H9 M15 4H20V9 M20 15V20H15 M9 20H4V15 M4 4L10 10 M20 4L14 10 M4 20L10 14 M20 20L14 14"),
-    Play("M5 2L21 12L5 22Z", true),
+    Play("M6 3L20 12L6 21Z", true),
     Pause("M5 3H10V21H5Z M14 3H19V21H14Z", true),
     Prev("M3 3H6V21H3Z M20 3L6 12L20 21Z", true),
     Next("M18 3H21V21H18Z M4 3L18 12L4 21Z", true),
@@ -63,7 +63,13 @@ enum class Glyph(val path: String, val solid: Boolean = false) {
     Transition("M4 6L11 12L4 18Z M20 6L13 12L20 18Z", true),
     Relink("M10 13A5 5 0 0 0 17.5 13L19.5 11A5 5 0 0 0 12.5 4L11 5.5 M14 11A5 5 0 0 0 6.5 11L4.5 13A5 5 0 0 0 11.5 20L13 18.5"),
     Search("M11 4A7 7 0 1 0 11 18A7 7 0 1 0 11 4 M16.5 16.5L21 21"),
-    Warning("M12 3L22 20H2Z M12 9V14 M12 17V17.5")
+    Warning("M12 3L22 20H2Z M12 9V14 M12 17V17.5"),
+    Sticker("M12 3L14 9L20 11L14 13L12 19L10 13L4 11L10 9Z M19 4V7 M17.5 5.5H20.5"),
+    Effects("M12 2V6 M12 18V22 M2 12H6 M18 12H22 M5 5L8 8 M16 16L19 19 M19 5L16 8 M8 16L5 19 M12 9A3 3 0 1 0 12 15A3 3 0 1 0 12 9"),
+    Chroma("M4 4H12V12H4Z M12 12H20V20H12Z M4 12H12V20H4Z M12 4H20V12H12Z M15 9A3 3 0 1 1 9 9A3 3 0 1 1 15 9"),
+    Beat("M3 12H7L10 5L14 19L17 12H21"),
+    Theme("M12 3A9 9 0 1 0 21 12A7 7 0 0 1 12 3Z"),
+    Blend("M9 12A5 5 0 1 0 9 12.01 M15 12A5 5 0 1 0 15 12.01")
 }
 
 @Composable
@@ -78,7 +84,7 @@ fun Mark(icon: Glyph, size: Int = 22, tint: Color = Color.Unspecified) {
     }
 }
 
-/** The cut play mark, matching the launcher icon and adapting cleanly to Light & Dark One UI headers. */
+/** The cut play mark, rendered in crisp obsidian-signal contrast. */
 @Composable
 fun BrandMark(size: Int = 28) {
     val left = remember { PathParser().parsePathString(MARK_LEFT).toPath() }
@@ -94,59 +100,148 @@ fun BrandMark(size: Int = 28) {
 }
 
 @Composable
-fun ActionIcon(icon: Glyph, label: String, available: Boolean = true, width: Int = 44, action: () -> Unit) {
+fun ActionIcon(icon: Glyph, label: String, available: Boolean = true, width: Int = 42, action: () -> Unit) {
     Box(
-        Modifier.size(width.dp, 44.dp).clip(RoundedCornerShape(12.dp))
+        Modifier.size(width.dp, 40.dp).clip(RoundedCornerShape(10.dp))
             .clickable(enabled = available, role = Role.Button, onClick = action)
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center
     ) {
-        Mark(icon, tint = if (available) Ink else Muted.copy(alpha = .45f))
+        Mark(icon, 20, tint = if (available) Ink else Muted.copy(alpha = .42f))
     }
 }
 
+enum class ToolbarContext { Project, VideoClip, Layer }
+
+/**
+ * Contextual bottom toolbar: shows project-level add tools when nothing is selected,
+ * and switches directly to clip/layer editing tools (with a Back pill) when a clip or layer is tapped.
+ */
 @Composable
-fun ToolBar(selectedTool: Glyph, onSelect: (Glyph) -> Unit) {
-    val tools = listOf(
-        Glyph.Edit,
-        Glyph.Speed,
-        Glyph.Mask,
-        Glyph.Keyframe,
-        Glyph.Layers,
-        Glyph.Text,
-        Glyph.Adjust,
-        Glyph.Audio,
-        Glyph.Ratio
-    )
+fun ToolBar(
+    selectedTool: Glyph,
+    onSelect: (Glyph) -> Unit,
+    context: ToolbarContext = ToolbarContext.Project,
+    onClearSelection: () -> Unit = {},
+    onDirectSplit: (() -> Unit)? = null,
+    onDirectDuplicate: (() -> Unit)? = null,
+    onDirectDelete: (() -> Unit)? = null,
+    canSplit: Boolean = false,
+    canDelete: Boolean = false
+) {
+    val tools = when (context) {
+        ToolbarContext.Project -> listOf(
+            Glyph.Edit,
+            Glyph.Audio,
+            Glyph.Text,
+            Glyph.Sticker,
+            Glyph.Layers,
+            Glyph.Effects,
+            Glyph.Adjust,
+            Glyph.Ratio
+        )
+        ToolbarContext.VideoClip -> listOf(
+            Glyph.Split,
+            Glyph.Speed,
+            Glyph.Keyframe,
+            Glyph.Adjust,
+            Glyph.Chroma,
+            Glyph.Mask,
+            Glyph.Blend,
+            Glyph.Transition,
+            Glyph.Edit,
+            Glyph.Copy,
+            Glyph.Delete
+        )
+        ToolbarContext.Layer -> listOf(
+            Glyph.Split,
+            Glyph.Keyframe,
+            Glyph.Layers,
+            Glyph.Mask,
+            Glyph.Chroma,
+            Glyph.Blend,
+            Glyph.Delete
+        )
+    }
+
     HorizontalDivider(color = Outline)
     BoxWithConstraints(Modifier.fillMaxWidth().background(SurfaceColor)) {
         val minTabWidth = (60 * LocalDensity.current.fontScale).dp
-        val width = maxOf(maxWidth / tools.size, minTabWidth)
+        val effectiveCount = tools.size + if (context != ToolbarContext.Project) 1 else 0
+        val width = maxOf(maxWidth / effectiveCount, minTabWidth).coerceAtMost(84.dp)
         Row(
-            Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp, vertical = 5.dp),
-            verticalAlignment = Alignment.CenterVertically
+            Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 6.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(2.dp)
         ) {
-            tools.forEach { tool ->
-                val active = selectedTool == tool
-                val tint = if (active) Accent else Ink
+            if (context != ToolbarContext.Project) {
                 Column(
-                    Modifier.width(width)
-                        .padding(horizontal = 2.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(if (active) NavyDeep else Color.Transparent)
-                        .clickable(role = Role.Tab) { onSelect(tool) }
-                        .semantics { selected = active }
+                    Modifier.width(50.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Raised)
+                        .border(1.dp, Outline, RoundedCornerShape(12.dp))
+                        .clickable(role = Role.Button, onClick = onClearSelection)
+                        .semantics { contentDescription = "Back to main toolbar" }
                         .padding(vertical = 7.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Mark(tool, 22, tint)
+                    Mark(Glyph.Back, 18, Ink)
                     Spacer(Modifier.height(2.dp))
+                    Text("Back", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                }
+                Spacer(Modifier.width(4.dp))
+            }
+
+            tools.forEach { tool ->
+                val isDirectAction = (tool == Glyph.Split && onDirectSplit != null) ||
+                    (tool == Glyph.Copy && onDirectDuplicate != null) ||
+                    (tool == Glyph.Delete && onDirectDelete != null)
+                val enabled = when (tool) {
+                    Glyph.Split -> if (onDirectSplit != null) canSplit else true
+                    Glyph.Delete -> if (onDirectDelete != null) canDelete else true
+                    else -> true
+                }
+                val active = !isDirectAction && selectedTool == tool
+                val accentColor = toolAccent(tool)
+                val iconTint = when {
+                    !enabled -> Muted.copy(alpha = 0.38f)
+                    tool == Glyph.Delete -> Danger
+                    active -> accentColor
+                    else -> Ink
+                }
+                Column(
+                    Modifier.width(width)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(if (active) accentColor.copy(alpha = 0.16f) else Color.Transparent)
+                        .then(
+                            if (active) Modifier.border(1.dp, accentColor.copy(alpha = 0.55f), RoundedCornerShape(12.dp))
+                            else Modifier
+                        )
+                        .clickable(enabled = enabled, role = if (isDirectAction) Role.Button else Role.Tab) {
+                            when {
+                                tool == Glyph.Split && onDirectSplit != null -> onDirectSplit()
+                                tool == Glyph.Copy && onDirectDuplicate != null -> onDirectDuplicate()
+                                tool == Glyph.Delete && onDirectDelete != null -> onDirectDelete()
+                                else -> onSelect(tool)
+                            }
+                        }
+                        .semantics { selected = active }
+                        .padding(vertical = 6.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Mark(tool, 20, iconTint)
+                    Spacer(Modifier.height(3.dp))
                     Text(
                         toolLabel(tool),
-                        color = if (active) Accent else Muted,
-                        fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
-                        fontSize = if (width < 66.dp) 10.sp else 11.sp,
-                        lineHeight = 14.sp,
+                        color = when {
+                            !enabled -> Muted.copy(alpha = 0.38f)
+                            tool == Glyph.Delete -> Danger
+                            active -> accentColor
+                            else -> Muted
+                        },
+                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                        fontSize = if (width < 64.dp) 10.sp else 11.sp,
+                        lineHeight = 13.sp,
                         maxLines = 1
                     )
                 }
@@ -155,10 +250,29 @@ fun ToolBar(selectedTool: Glyph, onSelect: (Glyph) -> Unit) {
     }
 }
 
+@Composable
+private fun toolAccent(tool: Glyph): Color = when (tool) {
+    Glyph.Audio, Glyph.Beat -> TrackAudio
+    Glyph.Text -> TrackText
+    Glyph.Effects -> TrackFx
+    Glyph.Sticker -> TrackSticker
+    Glyph.Keyframe -> TrackKeyframe
+    Glyph.Delete -> Danger
+    else -> Accent
+}
+
 internal fun toolLabel(tool: Glyph) = when (tool) {
     Glyph.Edit -> "Trim"
     Glyph.Ratio -> "Canvas"
     Glyph.Keyframe -> "Keyframes"
+    Glyph.Adjust -> "Filters"
+    Glyph.Layers -> "Overlay"
+    Glyph.Sticker -> "Stickers"
+    Glyph.Effects -> "Effects"
+    Glyph.Chroma -> "Chroma"
+    Glyph.Blend -> "Blend"
+    Glyph.Transition -> "Transition"
+    Glyph.Copy -> "Duplicate"
     else -> tool.name
 }
 
@@ -166,8 +280,8 @@ internal fun toolLabel(tool: Glyph) = when (tool) {
 internal fun UpdateBanner(update: dev.nexcut.studio.account.Update, open: () -> Unit, dismiss: () -> Unit) {
     Row(
         Modifier.padding(horizontal = 16.dp, vertical = 6.dp).fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp)).background(SurfaceColor)
-            .border(1.dp, Accent.copy(alpha = .4f), RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(14.dp)).background(SurfaceColor)
+            .border(1.dp, Accent.copy(alpha = .45f), RoundedCornerShape(14.dp))
             .padding(start = 14.dp, top = 4.dp, bottom = 4.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -178,7 +292,7 @@ internal fun UpdateBanner(update: dev.nexcut.studio.account.Update, open: () -> 
             maxLines = 2,
             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
         )
-        TextButton(open) { Text("View") }
+        TextButton(open) { Text("View", color = Accent) }
         ActionIcon(Glyph.Close, "Dismiss update notice", action = dismiss)
     }
 }

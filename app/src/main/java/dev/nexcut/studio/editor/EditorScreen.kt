@@ -62,6 +62,11 @@ internal data class EditorActions(
     val trim: (Int, Long, Long) -> Unit = { _, _, _ -> },
     val moveLayer: (String, Long) -> Unit = { _, _ -> },
     val trimLayer: (String, Long, Long) -> Unit = { _, _, _ -> },
+    val appendClip: () -> Unit = {},
+    val toggleBeat: () -> Unit = {},
+    val deleteLayer: (String) -> Unit = {},
+    val splitLayer: (String) -> Unit = {},
+    val quickKeyframe: () -> Unit = {}
 )
 
 @Composable
@@ -85,6 +90,7 @@ internal fun EditorScreen(
     exportLabel: String = "1080p",
     /** Width divided by height of the picture the player shows. */
     videoAspect: Float = 16f / 9,
+    filterPreviews: Map<Look, Bitmap> = emptyMap(),
     panel: (@Composable () -> Unit)? = null,
     banner: (@Composable () -> Unit)? = null,
     video: @Composable () -> Unit
@@ -93,18 +99,59 @@ internal fun EditorScreen(
     var guides by rememberSaveable { mutableStateOf(false) }
     var snapEnabled by rememberSaveable { mutableStateOf(true) }
     var selectedLayerId by rememberSaveable { mutableStateOf<String?>(null) }
+    var selectedClipIndex by rememberSaveable { mutableStateOf<Int?>(null) }
+    var copiedCurve by remember { mutableStateOf<CubicBezierCurve?>(null) }
+    var kfProperty by rememberSaveable { mutableStateOf(KeyframeProperty.Scale) }
     val bridge = LocalStudioBridge.current
     BackHandler(full) { full = false }
 
-    val panelContext = remember(position, actions.seek, snapEnabled, selectedLayerId) {
+    // Clear stale layer/clip selection if the underlying edit removed them.
+    LaunchedEffect(edit) {
+        if (edit != null) {
+            if (selectedLayerId != null && edit.layers.none { it.id == selectedLayerId }) {
+                selectedLayerId = null
+            }
+            if (selectedClipIndex != null && selectedClipIndex !in edit.clips.indices) {
+                selectedClipIndex = null
+            }
+        }
+    }
+
+    val panelContext = remember(
+        position, actions.seek, snapEnabled, selectedLayerId, selectedClipIndex,
+        copiedCurve, filterPreviews, wave, kfProperty
+    ) {
         EditorPanelContext(
             positionMs = position,
             seekTo = actions.seek,
             snapEnabled = snapEnabled,
             toggleSnap = { snapEnabled = !snapEnabled },
             selectedLayerId = selectedLayerId,
-            selectLayer = { selectedLayerId = it }
+            selectLayer = { id ->
+                selectedLayerId = id
+                if (id != null) selectedClipIndex = null
+            },
+            selectedClipIndex = selectedClipIndex,
+            selectClip = { idx ->
+                selectedClipIndex = idx
+                if (idx != null) selectedLayerId = null
+            },
+            copiedCurve = copiedCurve,
+            copyCurve = { copiedCurve = it },
+            filterPreviews = filterPreviews,
+            wave = wave,
+            openKeyframesFor = { prop ->
+                kfProperty = prop
+                actions.tool(Glyph.Keyframe)
+            },
+            initialKeyframeProperty = kfProperty
         )
+    }
+
+    val toolbarContext = when {
+        selectedLayerId != null -> ToolbarContext.Layer
+        selectedClipIndex != null -> ToolbarContext.VideoClip
+        else -> ToolbarContext.Project
     }
 
     CompositionLocalProvider(LocalEditorPanelContext provides panelContext) {
@@ -113,8 +160,10 @@ internal fun EditorScreen(
             val large = LocalDensity.current.fontScale > 1.3f
             val layout = if (full) EditorLayout.Column else editorLayout(maxWidth.value, maxHeight.value)
             val ratio = (if (rendered) null else edit?.canvas?.ratio) ?: videoAspect.coerceIn(.3f, 3f)
+            // Keep preview compact when a bottom tool tray is open so Preview + Timeline + Tray stay harmonious.
             val previewHeight = if (compact) (maxHeight - 180.dp).coerceAtLeast(72.dp)
-            else minOf(maxWidth / ratio, maxHeight * if (ratio < 1f) .44f else .40f)
+            else if (panel != null) minOf(maxWidth / ratio, maxHeight * 0.30f).coerceAtLeast(148.dp)
+            else minOf(maxWidth / ratio, maxHeight * if (ratio < 1f) 0.44f else 0.40f)
 
             Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
                 if (!full) Header(name, saved, edit != null && enabled, exportLabel, actions)
@@ -122,12 +171,12 @@ internal fun EditorScreen(
                 if (!full && bridge.missingSourceOffer != null && edit != null) {
                     val offer = bridge.missingSourceOffer
                     Row(
-                        Modifier.padding(horizontal = 14.dp, vertical = 4.dp)
+                        Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(14.dp))
+                            .clip(RoundedCornerShape(12.dp))
                             .background(SurfaceColor)
-                            .border(1.dp, Danger.copy(alpha = 0.65f), RoundedCornerShape(14.dp))
-                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                            .border(1.dp, Danger.copy(alpha = 0.65f), RoundedCornerShape(12.dp))
+                            .padding(horizontal = 12.dp, vertical = 7.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Mark(Glyph.Warning, 18, Danger)
@@ -156,7 +205,7 @@ internal fun EditorScreen(
                         Button(
                             actions.add,
                             enabled = enabled,
-                            shape = RoundedCornerShape(14.dp),
+                            shape = RoundedCornerShape(12.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = OnAccent),
                             modifier = Modifier.padding(top = 20.dp)
                         ) { Text("Open video") }
@@ -165,161 +214,227 @@ internal fun EditorScreen(
                         Text("Cutvia Mobile ${BuildConfig.VERSION_NAME}", color = Muted, fontSize = 12.sp)
                     }
                 } else {
-
-                val previewBox: @Composable (Modifier) -> Unit = { modifier ->
-                    BoxWithConstraints(
-                        modifier.background(Color.Black),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        val wide = minOf(maxWidth, maxHeight * ratio)
-                        Box(Modifier.size(wide, wide / ratio).clipToBounds(), contentAlignment = Alignment.Center) {
-                            if (rendered || Glyph.Video !in hidden) video()
-                            if (!rendered) LayerPreview(edit, position)
-                            if (!rendered && Glyph.Text !in hidden && edit.title.isNotBlank()) TitlePreview(edit, position)
-                            if (guides) SafeGuides()
-                        }
-                        Hud(edit, position, rendered, ratio, guides, { guides = !guides }, full, { full = !full }, actions.fit)
-                    }
-                }
-
-                val playback: @Composable () -> Unit = {
-                    Playback(playing, speed, position, edit, enabled && !rendered, actions)
-                }
-                val noticeText: @Composable () -> Unit = {
-                    if (notice != null) Text(notice, Modifier.padding(horizontal = 16.dp, vertical = 6.dp), color = Mint, fontSize = 13.sp)
-                }
-
-                val timeline: @Composable () -> Unit = {
-                    val canSplit by remember(edit, position) {
-                        derivedStateOf { position().let { at -> edit.split(edit.clipAt(at), at) != null } }
-                    }
-                    val at by remember(edit, position) { derivedStateOf { edit.clipAt(position()) } }
-                    Timeline(
-                        edit = edit,
-                        position = position,
-                        seek = actions.seek,
-                        frames = frames,
-                        wave = wave,
-                        scrubStart = actions.scrubStart,
-                        scrub = actions.scrub,
-                        scrubEnd = actions.scrubEnd,
-                        tools = TimelineTools(
-                            canSplit = canSplit,
-                            split = actions.split,
-                            canDelete = edit.clips.size > 1,
-                            delete = actions.delete,
-                            canCopy = edit.clips.size < MAX_CLIPS,
-                            copy = actions.copy,
-                            canMoveEarlier = at > 0,
-                            canMoveLater = at < edit.clips.lastIndex,
-                            move = actions.move,
-                            canUndo = canUndo,
-                            undo = actions.undo,
-                            canRedo = canRedo,
-                            redo = actions.redo,
-                            add = actions.tool,
-                            trim = actions.trim,
-                            hidden = hidden,
-                            toggle = actions.layer,
-                            editable = enabled && !rendered,
-                            snapEnabled = snapEnabled,
-                            toggleSnap = { snapEnabled = !snapEnabled },
-                            selectTransition = { clipIdx ->
-                                actions.seek(edit.clipStart(clipIdx))
-                                actions.tool(Glyph.Mask)
-                            },
-                            moveLayer = actions.moveLayer,
-                            trimLayer = actions.trimLayer,
-                            selectLayer = { id ->
-                                selectedLayerId = id
-                                actions.tool(Glyph.Layers)
-                            },
-                            selectedLayerId = selectedLayerId
-                        ),
-                        low = layout == EditorLayout.Side
-                    )
-                }
-
-                val stage: @Composable (Modifier) -> Unit = { modifier ->
-                    BoxWithConstraints(modifier) {
-                        val stageWidth = maxWidth
-                        val reserve = if (large) 92.dp else 68.dp
-                        val height = (maxHeight - reserve).coerceAtLeast(90.dp)
-                        Column(
-                            Modifier.fillMaxSize(),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center
+                    val previewBox: @Composable (Modifier) -> Unit = { modifier ->
+                        BoxWithConstraints(
+                            modifier.background(Color.Black),
+                            contentAlignment = Alignment.Center
                         ) {
-                            previewBox(
-                                Modifier.fillMaxWidth()
-                                    .height(minOf(height, maxOf(stageWidth / ratio, 160.dp)))
-                                    .clip(RoundedCornerShape(16.dp))
-                            )
-                            Box(Modifier.widthIn(max = 720.dp)) { playback() }
+                            val wide = minOf(maxWidth, maxHeight * ratio)
+                            Box(Modifier.size(wide, wide / ratio).clipToBounds(), contentAlignment = Alignment.Center) {
+                                if (rendered || Glyph.Video !in hidden) video()
+                                if (!rendered) LayerPreview(edit, position)
+                                if (!rendered && Glyph.Text !in hidden && edit.title.isNotBlank()) TitlePreview(edit, position)
+                                if (guides) SafeGuides()
+                            }
+                            Hud(edit, position, rendered, ratio, guides, { guides = !guides }, full, { full = !full }, actions.fit)
                         }
                     }
-                }
 
-                when (layout) {
-                    EditorLayout.Wide -> {
-                        Row(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 14.dp)) {
-                            stage(Modifier.weight(1f).fillMaxHeight())
-                            if (panel != null) {
+                    val playback: @Composable () -> Unit = {
+                        TransportBar(playing, speed, position, edit, enabled && !rendered, actions)
+                    }
+                    val noticeText: @Composable () -> Unit = {
+                        if (notice != null) Text(
+                            notice,
+                            Modifier.padding(horizontal = 14.dp, vertical = 4.dp),
+                            color = Mint,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+
+                    val canSplitActive by remember(edit, position, selectedLayerId) {
+                        derivedStateOf {
+                            val at = position()
+                            val lid = selectedLayerId
+                            if (lid != null) {
+                                val l = edit.layers.firstOrNull { it.id == lid }
+                                l != null && at - l.startMs >= MIN_CLIP_MS && l.endMs - at >= MIN_CLIP_MS
+                            } else {
+                                edit.split(edit.clipAt(at), at) != null
+                            }
+                        }
+                    }
+                    val canDeleteActive = if (selectedLayerId != null) true else edit.clips.size > 1
+                    val atClip by remember(edit, position) { derivedStateOf { edit.clipAt(position()) } }
+
+                    val timeline: @Composable (Boolean) -> Unit = { isLow ->
+                        Timeline(
+                            edit = edit,
+                            position = position,
+                            seek = actions.seek,
+                            frames = frames,
+                            wave = wave,
+                            scrubStart = actions.scrubStart,
+                            scrub = actions.scrub,
+                            scrubEnd = actions.scrubEnd,
+                            tools = TimelineTools(
+                                canSplit = canSplitActive,
+                                split = {
+                                    val lid = selectedLayerId
+                                    if (lid != null) actions.splitLayer(lid) else actions.split()
+                                },
+                                canDelete = canDeleteActive,
+                                delete = {
+                                    val lid = selectedLayerId
+                                    if (lid != null) {
+                                        actions.deleteLayer(lid)
+                                        selectedLayerId = null
+                                    } else actions.delete()
+                                },
+                                canCopy = edit.clips.size < MAX_CLIPS,
+                                copy = actions.copy,
+                                canMoveEarlier = atClip > 0,
+                                canMoveLater = atClip < edit.clips.lastIndex,
+                                move = actions.move,
+                                canUndo = canUndo,
+                                undo = actions.undo,
+                                canRedo = canRedo,
+                                redo = actions.redo,
+                                add = actions.tool,
+                                trim = actions.trim,
+                                hidden = hidden,
+                                toggle = actions.layer,
+                                editable = enabled && !rendered,
+                                snapEnabled = snapEnabled,
+                                toggleSnap = { snapEnabled = !snapEnabled },
+                                selectTransition = { clipIdx ->
+                                    selectedClipIndex = clipIdx
+                                    actions.seek(edit.clipStart(clipIdx))
+                                    actions.tool(Glyph.Transition)
+                                },
+                                moveLayer = actions.moveLayer,
+                                trimLayer = actions.trimLayer,
+                                selectLayer = { id ->
+                                    selectedLayerId = id
+                                    selectedClipIndex = null
+                                },
+                                selectedLayerId = selectedLayerId,
+                                selectedClipIndex = selectedClipIndex,
+                                selectClip = { idx ->
+                                    selectedClipIndex = idx
+                                    if (idx != null) selectedLayerId = null
+                                },
+                                appendClip = actions.appendClip,
+                                toggleBeatAtPlayhead = actions.toggleBeat
+                            ),
+                            low = isLow
+                        )
+                    }
+
+                    val bottomToolbar: @Composable () -> Unit = {
+                        ToolBar(
+                            selectedTool = selected,
+                            onSelect = actions.tool,
+                            context = toolbarContext,
+                            onClearSelection = {
+                                selectedClipIndex = null
+                                selectedLayerId = null
+                            },
+                            onDirectSplit = {
+                                val lid = selectedLayerId
+                                if (lid != null) actions.splitLayer(lid) else actions.split()
+                            },
+                            onDirectDuplicate = actions.copy,
+                            onDirectDelete = {
+                                val lid = selectedLayerId
+                                if (lid != null) {
+                                    actions.deleteLayer(lid)
+                                    selectedLayerId = null
+                                } else actions.delete()
+                            },
+                            canSplit = canSplitActive,
+                            canDelete = canDeleteActive
+                        )
+                    }
+
+                    val stage: @Composable (Modifier) -> Unit = { modifier ->
+                        BoxWithConstraints(modifier) {
+                            val stageWidth = maxWidth
+                            val reserve = if (large) 80.dp else 56.dp
+                            val height = (maxHeight - reserve).coerceAtLeast(90.dp)
+                            Column(
+                                Modifier.fillMaxSize(),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center
+                            ) {
+                                previewBox(
+                                    Modifier.fillMaxWidth()
+                                        .height(minOf(height, maxOf(stageWidth / ratio, 160.dp)))
+                                        .clip(RoundedCornerShape(12.dp))
+                                )
+                                Box(Modifier.widthIn(max = 720.dp)) { playback() }
+                            }
+                        }
+                    }
+
+                    when (layout) {
+                        EditorLayout.Wide -> {
+                            Row(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp)) {
+                                stage(Modifier.weight(1f).fillMaxHeight())
+                                if (panel != null) {
+                                    Column(
+                                        Modifier.width(370.dp).fillMaxHeight().padding(start = 10.dp, bottom = 6.dp)
+                                            .clip(RoundedCornerShape(14.dp))
+                                            .background(SurfaceColor)
+                                            .border(1.dp, Outline, RoundedCornerShape(14.dp))
+                                            .verticalScroll(key(selected) { rememberScrollState() })
+                                    ) {
+                                        noticeText()
+                                        panel()
+                                    }
+                                }
+                            }
+                            if (panel == null) noticeText()
+                            timeline(false)
+                            bottomToolbar()
+                        }
+                        EditorLayout.Side -> Row(Modifier.weight(1f).fillMaxWidth()) {
+                            stage(Modifier.weight(1f).fillMaxHeight().padding(start = 10.dp, end = 6.dp))
+                            Column(Modifier.weight(1f).fillMaxHeight()) {
                                 Column(
-                                    Modifier.width(380.dp).fillMaxHeight().padding(start = 12.dp, bottom = 8.dp)
-                                        .clip(RoundedCornerShape(18.dp))
-                                        .background(SurfaceColor)
-                                        .border(1.dp, Outline, RoundedCornerShape(18.dp))
-                                        .verticalScroll(key(selected) { rememberScrollState() })
+                                    Modifier.weight(1f).fillMaxWidth()
+                                        .verticalScroll(key(selected, panel != null) { rememberScrollState() })
                                 ) {
                                     noticeText()
-                                    panel()
+                                    if (panel != null) panel() else timeline(true)
                                 }
+                                bottomToolbar()
                             }
                         }
-                        if (panel == null) noticeText()
-                        timeline()
-                        ToolBar(selected, actions.tool)
-                    }
-                    EditorLayout.Side -> Row(Modifier.weight(1f).fillMaxWidth()) {
-                        stage(Modifier.weight(1f).fillMaxHeight().padding(start = 14.dp, end = 6.dp))
-                        Column(Modifier.weight(1f).fillMaxHeight()) {
-                            Column(
-                                Modifier.weight(1f).fillMaxWidth()
-                                    .verticalScroll(key(selected, panel != null) { rememberScrollState() })
-                            ) {
-                                noticeText()
-                                if (panel != null) panel() else timeline()
-                            }
-                            ToolBar(selected, actions.tool)
-                        }
-                    }
-                    EditorLayout.Column -> {
-                        val preview = if (full) Modifier.weight(1f).fillMaxWidth()
-                        else Modifier.fillMaxWidth().height(previewHeight)
-                            .padding(horizontal = 10.dp)
-                            .clip(RoundedCornerShape(16.dp))
-                        previewBox(preview)
-                        if (!compact || full) playback()
-                        if (!full) {
-                            Column(
-                                Modifier.weight(1f).fillMaxWidth()
-                                    .verticalScroll(key(selected, panel != null) { rememberScrollState() })
-                            ) {
-                                if (compact) playback()
-                                HorizontalDivider(color = Outline)
-                                noticeText()
-                                if (panel != null) {
-                                    panel()
-                                } else {
-                                    timeline()
-                                    Spacer(Modifier.height(if (large) 16.dp else 4.dp))
+                        EditorLayout.Column -> {
+                            val preview = if (full) Modifier.weight(1f).fillMaxWidth()
+                            else Modifier.fillMaxWidth().height(previewHeight)
+                                .padding(horizontal = 8.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                            previewBox(preview)
+                            if (!compact || full) playback()
+                            if (!full) {
+                                Column(
+                                    Modifier.weight(1f).fillMaxWidth()
+                                        .verticalScroll(key(selected, panel != null) { rememberScrollState() })
+                                ) {
+                                    if (compact) playback()
+                                    noticeText()
+                                    if (panel != null) {
+                                        // Keep a compact timeline strip visible ABOVE the tool tray so the timeline is NEVER hidden!
+                                        timeline(true)
+                                        HorizontalDivider(color = Outline)
+                                        Box(
+                                            Modifier.fillMaxWidth()
+                                                .background(SurfaceColor)
+                                        ) {
+                                            panel()
+                                        }
+                                    } else {
+                                        timeline(false)
+                                        Spacer(Modifier.height(if (large) 14.dp else 4.dp))
+                                    }
                                 }
+                                bottomToolbar()
                             }
-                            ToolBar(selected, actions.tool)
                         }
                     }
-                }
                 }
             }
         }
@@ -339,26 +454,26 @@ private fun TimeReadout(position: () -> Long, length: Long, modifier: Modifier) 
         },
         modifier.semantics { contentDescription = "$elapsed of $total" },
         color = Ink,
-        fontSize = 13.sp,
-        fontWeight = FontWeight.Medium
+        fontSize = 12.sp,
+        fontWeight = FontWeight.Bold
     )
 }
 
 @Composable
-private fun BadgeText(label: String, on: Boolean = false) {
+private fun BadgeText(label: String, tint: Color = Color.White) {
     Text(
         label,
-        Modifier.background(Color(0xB80C1018), RoundedCornerShape(8.dp))
-            .padding(horizontal = 8.dp, vertical = 4.dp),
-        color = if (on) Accent else Color.White,
-        fontSize = 11.sp,
-        lineHeight = 14.sp,
-        fontWeight = FontWeight.SemiBold,
+        Modifier.background(Color(0xC2090A0E), RoundedCornerShape(6.dp))
+            .padding(horizontal = 7.dp, vertical = 3.dp),
+        color = tint,
+        fontSize = 10.5.sp,
+        lineHeight = 13.sp,
+        fontWeight = FontWeight.Bold,
         maxLines = 1
     )
 }
 
-/** Facts and switches that sit on top of the preview: frame shape, clip, color, guides, fit and fullscreen. */
+/** Crisp preview HUD badges: ratio, clip count, active look/keyframe/mask/chroma, guides & fullscreen. */
 @Composable
 private fun BoxScope.Hud(
     edit: Edit,
@@ -372,24 +487,26 @@ private fun BoxScope.Hud(
     fit: () -> Unit
 ) {
     val clip by remember(edit, position) { derivedStateOf { edit.clipAt(position()) + 1 } }
-    Row(Modifier.align(Alignment.TopStart).padding(8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    Row(Modifier.align(Alignment.TopStart).padding(8.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
         BadgeText(
             when {
                 rendered -> "Rendered"
                 edit.canvas.ratio != null -> edit.canvas.label
                 else -> aspectLabel(ratio)
             },
-            rendered
+            if (rendered) TrackAudio else Color.White
         )
         if (!rendered && edit.clips.size > 1) BadgeText("Clip $clip/${edit.clips.size}")
         if (!rendered && !ColorMath.isNeutral(edit)) {
-            BadgeText(if (edit.look == Look.None) "Adjusted" else edit.look.name, true)
+            BadgeText(if (edit.look == Look.None) "Adjusted" else edit.look.label, Accent)
         }
-        if (!rendered && edit.mask.isActive) BadgeText("Mask", true)
+        if (!rendered && edit.keyframes.isNotEmpty()) BadgeText("◆ Keyframed", TrackKeyframe)
+        if (!rendered && edit.chromaKey.enabled) BadgeText("Chroma", TrackAudio)
+        if (!rendered && edit.mask.isActive) BadgeText("Mask", TrackFx)
     }
     if (!rendered && edit.canvas.ratio != null) {
         Box(
-            Modifier.align(Alignment.TopEnd).sizeIn(minWidth = 54.dp, minHeight = 44.dp)
+            Modifier.align(Alignment.TopEnd).sizeIn(minWidth = 50.dp, minHeight = 40.dp)
                 .clickable(role = Role.Button, onClick = fit)
                 .semantics { contentDescription = "Video fit" },
             contentAlignment = Alignment.Center
@@ -399,7 +516,7 @@ private fun BoxScope.Hud(
     }
     Row(
         Modifier.align(Alignment.BottomEnd).padding(6.dp)
-            .background(Color(0xB80C1018), RoundedCornerShape(12.dp))
+            .background(Color(0xB8090A0E), RoundedCornerShape(10.dp))
     ) {
         HudIcon(Glyph.Guides, if (guides) "Hide safe area guides" else "Show safe area guides", toggleGuides)
         HudIcon(Glyph.Full, if (full) "Exit fullscreen" else "Fullscreen", toggleFull)
@@ -409,12 +526,12 @@ private fun BoxScope.Hud(
 @Composable
 private fun HudIcon(icon: Glyph, label: String, action: () -> Unit) {
     Box(
-        Modifier.size(40.dp).clip(RoundedCornerShape(10.dp))
+        Modifier.size(36.dp).clip(RoundedCornerShape(8.dp))
             .clickable(role = Role.Button, onClick = action)
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center
     ) {
-        Mark(icon, 20, Color.White)
+        Mark(icon, 18, Color.White)
     }
 }
 
@@ -446,72 +563,69 @@ private fun SafeGuides() {
 private fun Header(name: String, saved: String, ready: Boolean, exportLabel: String, actions: EditorActions) =
     BoxWithConstraints {
         val large = LocalDensity.current.fontScale > 1.3f
-        val chip = maxWidth / LocalDensity.current.fontScale >= 350.dp
+        val chip = maxWidth / LocalDensity.current.fontScale >= 340.dp
         Row(
-            Modifier.fillMaxWidth().heightIn(min = 58.dp).padding(start = 4.dp, end = 8.dp),
+            Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(start = 4.dp, end = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            ActionIcon(Glyph.Back, "Back to home", action = actions.projects)
+            ActionIcon(Glyph.Back, "Back to home", width = 38, action = actions.projects)
             Column(
-                Modifier.weight(1f).heightIn(min = 44.dp).clickable(onClick = actions.info)
-                    .padding(horizontal = 6.dp, vertical = 4.dp),
+                Modifier.weight(1f).heightIn(min = 40.dp).clickable(onClick = actions.info)
+                    .padding(horizontal = 4.dp, vertical = 2.dp),
                 verticalArrangement = Arrangement.Center
             ) {
                 Text(
                     name,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    style = MaterialTheme.typography.titleLarge,
+                    style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold
                 )
                 Text(
                     saved,
                     color = Muted,
-                    fontSize = 12.sp,
-                    lineHeight = 16.sp,
+                    fontSize = 11.sp,
+                    lineHeight = 14.sp,
                     maxLines = if (large) 2 else 1,
                     overflow = TextOverflow.Ellipsis
                 )
             }
             if (chip) {
-                Box(
-                    Modifier.heightIn(min = 44.dp).clickable(enabled = ready, onClick = actions.export)
-                        .semantics { contentDescription = "Export size $exportLabel. Change in export settings" },
-                    contentAlignment = Alignment.Center
+                Row(
+                    Modifier.clip(RoundedCornerShape(10.dp))
+                        .background(SurfaceColor)
+                        .border(1.dp, Outline, RoundedCornerShape(10.dp))
+                        .clickable(enabled = ready, onClick = actions.export)
+                        .semantics { contentDescription = "Export size $exportLabel. Change in export settings" }
+                        .padding(start = 9.dp, end = 4.dp, top = 5.dp, bottom = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(
-                        Modifier.clip(RoundedCornerShape(12.dp))
-                            .background(SurfaceColor)
-                            .border(1.dp, Outline, RoundedCornerShape(12.dp))
-                            .padding(start = 10.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(exportLabel, color = if (ready) Ink else Muted, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                        Mark(Glyph.Down, 15, Muted)
-                    }
+                    Text(exportLabel, color = if (ready) Ink else Muted, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                    Mark(Glyph.Down, 14, Muted)
                 }
             }
             Spacer(Modifier.width(6.dp))
             Box(
-                Modifier.heightIn(min = 44.dp).clickable(enabled = ready, onClick = actions.export),
+                Modifier.clip(CircleShape)
+                    .background(if (ready) Accent else Outline)
+                    .clickable(enabled = ready, onClick = actions.export)
+                    .padding(horizontal = if (large) 10.dp else 14.dp, vertical = 7.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
                     "Export",
                     color = if (ready) OnAccent else Muted,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 13.sp,
-                    modifier = Modifier.clip(RoundedCornerShape(14.dp))
-                        .background(if (ready) Accent else Outline)
-                        .padding(horizontal = if (large) 10.dp else 16.dp, vertical = 8.dp)
+                    fontSize = 12.5.sp
                 )
             }
-            ActionIcon(Glyph.More, "Settings and account", action = actions.settings)
+            ActionIcon(Glyph.More, "Settings and account", width = 36, action = actions.settings)
         }
     }
 
+/** Sleek transport bar with timecode, Play/Pause, quick ±5s step, and inline '◆+ Keyframe' trigger. */
 @Composable
-private fun Playback(
+private fun TransportBar(
     playing: Boolean,
     speed: Float,
     position: () -> Long,
@@ -520,44 +634,46 @@ private fun Playback(
     actions: EditorActions
 ) {
     val length = edit.effectiveLength.coerceAtLeast(1L)
-    val progress by remember(position, length) {
-        derivedStateOf { (position().toFloat() / length).coerceIn(0f, 1f) }
-    }
-    Column(Modifier.fillMaxWidth()) {
-        Box(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp).height(4.dp).clip(CircleShape).background(Outline)) {
-            Box(Modifier.fillMaxWidth(progress).fillMaxHeight().background(Accent))
-        }
-        val stacked = LocalDensity.current.fontScale > 1.3f
+    val stacked = LocalDensity.current.fontScale > 1.3f
+    Column(Modifier.fillMaxWidth().background(Background)) {
         if (stacked) TimeReadout(position, length, Modifier.fillMaxWidth().padding(top = 4.dp).wrapContentWidth())
-        Box(Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
+        Box(
+            Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 4.dp),
+            contentAlignment = Alignment.Center
+        ) {
             if (!stacked) TimeReadout(position, length, Modifier.align(Alignment.CenterStart))
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                ActionIcon(Glyph.Prev, "Back five seconds") { actions.seek((position() - 5000).coerceAtLeast(0)) }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ActionIcon(Glyph.Prev, "Back five seconds", width = 34) { actions.seek((position() - 5000).coerceAtLeast(0)) }
                 Box(
-                    Modifier.size(44.dp).clip(CircleShape).background(Accent)
+                    Modifier.size(38.dp).clip(CircleShape).background(Ink)
                         .clickable(role = Role.Button, onClick = actions.play)
                         .semantics { contentDescription = if (playing) "Pause" else "Play" },
                     contentAlignment = Alignment.Center
                 ) {
-                    Mark(if (playing) Glyph.Pause else Glyph.Play, 20, OnAccent)
+                    Mark(if (playing) Glyph.Pause else Glyph.Play, 17, Background)
                 }
-                ActionIcon(Glyph.Next, "Forward five seconds") { actions.seek((position() + 5000).coerceAtMost(length - 1)) }
+                ActionIcon(Glyph.Next, "Forward five seconds", width = 34) { actions.seek((position() + 5000).coerceAtMost(length - 1)) }
             }
-            Box(
-                Modifier.align(Alignment.CenterEnd).heightIn(min = 44.dp)
-                    .clickable(enabled = editable, onClick = actions.speed)
-                    .semantics { contentDescription = "Preview speed ${speed}x" },
-                contentAlignment = Alignment.Center
+            Row(
+                Modifier.align(Alignment.CenterEnd),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Text(
-                    speed.toString().removeSuffix(".0") + "x",
-                    modifier = Modifier.clip(RoundedCornerShape(10.dp))
-                        .background(SurfaceColor)
-                        .border(1.dp, Outline, RoundedCornerShape(10.dp))
-                        .padding(horizontal = 10.dp, vertical = 5.dp),
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold
-                )
+                // Quick Alight-Motion / CapCut Diamond Keyframe trigger right beside transport
+                Row(
+                    Modifier.height(30.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(TrackKeyframe.copy(alpha = 0.16f))
+                        .border(1.dp, TrackKeyframe.copy(alpha = 0.6f), RoundedCornerShape(8.dp))
+                        .clickable(enabled = editable, role = Role.Button, onClick = actions.quickKeyframe)
+                        .semantics { contentDescription = "Add or edit keyframe" }
+                        .padding(horizontal = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Mark(Glyph.Keyframe, 12, TrackKeyframe)
+                    Text("KF", color = TrackKeyframe, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
+                }
             }
         }
     }

@@ -63,6 +63,20 @@ data class CubicBezierCurve(val x1: Float, val y1: Float, val x2: Float, val y2:
         val EaseIn = CubicBezierCurve(0.42f, 0f, 1f, 1f)
         val EaseOut = CubicBezierCurve(0f, 0f, 0.58f, 1f)
         val EaseInOut = CubicBezierCurve(0.42f, 0f, 0.58f, 1f)
+        val SnapFast = CubicBezierCurve(0.16f, 1f, 0.30f, 1f)
+        val SmoothAccel = CubicBezierCurve(0.70f, 0f, 0.84f, 0f)
+        val Overshoot = CubicBezierCurve(0.34f, 1.45f, 0.64f, 1f)
+        val Anticipate = CubicBezierCurve(0.36f, -0.40f, 0.66f, 1f)
+
+        val presets: List<Pair<String, CubicBezierCurve>> = listOf(
+            "Linear" to Linear,
+            "Ease In" to EaseIn,
+            "Ease Out" to EaseOut,
+            "Smooth S" to EaseInOut,
+            "Snap" to SnapFast,
+            "Overshoot" to Overshoot,
+            "Anticipate" to Anticipate
+        )
     }
 }
 

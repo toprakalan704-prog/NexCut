@@ -33,8 +33,9 @@ object TimelineSnap {
                 add(SnapPoint(layer.endMs, SnapTargetKind.LayerEnd, layer.name))
             }
         }
-        markersMs.filter { it >= 0L }.forEachIndexed { idx, marker ->
-            add(SnapPoint(marker, SnapTargetKind.Marker, "Marker ${idx + 1}"))
+        val allMarkers = (edit.beatMarkersMs + markersMs).filter { it >= 0L }.distinct().sorted()
+        allMarkers.forEachIndexed { idx, marker ->
+            add(SnapPoint(marker, SnapTargetKind.Marker, "Beat ${idx + 1}"))
         }
     }
 

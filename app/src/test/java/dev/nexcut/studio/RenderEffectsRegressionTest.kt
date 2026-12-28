@@ -176,4 +176,65 @@ class RenderEffectsRegressionTest {
         }
         src.recycle()
     }
+
+    @Test fun v2FeaturesWireIntoRenderCompositionAndLiveFilterThumbnails() {
+        var edit = Edit(
+            source = "content://video/a",
+            duration = 10_000L,
+            chromaKey = ChromaKeySpec(enabled = true),
+            mask = MaskSpec(MaskShape.Split, feather = 0.06f),
+            fadeInMs = 1000,
+            fadeOutMs = 2000
+        )
+        edit = requireNotNull(edit.appendClip("content://video/b", 6_000L))
+        edit = requireNotNull(edit.setClipSpeedCurve(1, SpeedCurve.forPreset(SpeedCurvePreset.Bullet)))
+        edit = requireNotNull(
+            edit.addLayer(
+                Layer(
+                    id = "fx-glow",
+                    kind = LayerKind.Effect,
+                    name = "Soft Glow",
+                    startMs = 500L,
+                    endMs = 4_000L,
+                    effectKind = VideoEffectKind.SoftGlow,
+                    effectIntensity = 0.7f
+                )
+            )
+        )
+        edit = requireNotNull(
+            edit.addLayer(
+                Layer(
+                    id = "st-sparkle",
+                    kind = LayerKind.Sticker,
+                    name = "Sparkle",
+                    startMs = 0L,
+                    endMs = 3_000L,
+                    stickerKind = StickerKind.Sparkle
+                )
+            )
+        )
+
+        val comp = edit.composition(app, videoMode)
+        val items = comp.sequences[0].editedMediaItems
+        assertEquals(2, items.size)
+        assertEquals("content://video/a", items[0].mediaItem.localConfiguration?.uri.toString())
+        assertEquals("content://video/b", items[1].mediaItem.localConfiguration?.uri.toString())
+        assertTrue(items[0].effects.videoEffects.any { it is CutviaVideoShaderEffect })
+        assertTrue(items[1].effects.audioProcessors.isNotEmpty())
+        assertTrue("Master composition must include ShapeAudioProcessor for fades", comp.effects.audioProcessors.any { it is ShapeAudioProcessor })
+
+        // Verify SpeedCurveProvider produces multiple speed transitions over the source clip.
+        val provider = SpeedCurveProvider(SpeedCurve.forPreset(SpeedCurvePreset.Montage), 10_000L)
+        val firstChange = provider.getNextSpeedChangeTimeUs(0L)
+        assertTrue("SpeedCurveProvider must step across segments", firstChange > 0L && firstChange < 10_000_000L)
+
+        // Verify FilterThumbnails transforms pixels for non-None looks.
+        val sample = Bitmap.createBitmap(4, 4, Bitmap.Config.ARGB_8888).apply {
+            eraseColor(Color.argb(255, 80, 140, 200))
+        }
+        val warmThumb = FilterThumbnails.renderLook(sample, Look.Warm)
+        assertNotEquals(sample.getPixel(0, 0), warmThumb.getPixel(0, 0))
+        warmThumb.recycle()
+        sample.recycle()
+    }
 }

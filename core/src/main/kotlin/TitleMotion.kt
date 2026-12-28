@@ -13,6 +13,7 @@ object TitleMotion {
         TitleAnimation.Fade -> 600
         TitleAnimation.Slide -> 600
         TitleAnimation.Pop -> 450
+        TitleAnimation.Bounce -> 700
         TitleAnimation.Typewriter -> (chars * 55L).coerceIn(400, 2500)
     }
 
@@ -25,6 +26,10 @@ object TitleMotion {
             TitleAnimation.Fade -> TitleFrame(ease, 1f, 0f, chars)
             TitleAnimation.Slide -> TitleFrame(ease, 1f, -0.06f * (1 - ease), chars)
             TitleAnimation.Pop -> TitleFrame(ease.coerceAtMost(1f), 0.6f + 0.4f * ease + 0.08f * sin(PI * p).toFloat(), 0f, chars)
+            TitleAnimation.Bounce -> {
+                val bounce = kotlin.math.abs(sin(PI * 2.5 * p)).toFloat() * (1f - p) * 0.14f
+                TitleFrame((p * 3f).coerceIn(0f, 1f), 0.88f + 0.12f * ease, bounce, chars)
+            }
             TitleAnimation.Typewriter -> TitleFrame(1f, 1f, 0f, (chars * p).toInt().coerceIn(0, chars))
         }
     }

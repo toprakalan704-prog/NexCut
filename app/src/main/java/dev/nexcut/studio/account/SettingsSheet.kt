@@ -21,6 +21,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.nexcut.studio.BuildConfig
+import dev.nexcut.studio.editor.LocalStudioBridge
 import dev.nexcut.studio.ui.theme.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -50,6 +51,24 @@ internal fun SettingsSheet(
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)
             .padding(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Text("Settings", style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
+
+            val bridge = LocalStudioBridge.current
+            bridge.toggleTheme?.let { toggle ->
+                Card("Appearance") {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Dark theme", fontWeight = FontWeight.Medium)
+                            Text(
+                                if (bridge.isDarkTheme) "Obsidian Signal darkroom active."
+                                else "Studio Paper light theme active.",
+                                color = Muted,
+                                fontSize = 13.sp
+                            )
+                        }
+                        Switch(bridge.isDarkTheme, { toggle() })
+                    }
+                }
+            }
 
             Card("Account and home cloud") { CloudCard() }
 
@@ -90,11 +109,11 @@ internal fun SettingsSheet(
             }
 
             Card("Help") {
-                HelpLine("Trim", "Drag the green handles on the clip under the playhead, or open Trim in the tool bar.")
-                HelpLine("Split and delete", "Move the playhead, then use the buttons above the timeline to split, copy, reorder or delete a clip.")
-                HelpLine("Layers", "Tap a lane icon beside the timeline to hide text, video or music in the preview.")
-                HelpLine("Undo", "Undo and Redo above the timeline step through your edits.")
-                HelpLine("Export", "Export renders on this device at the size and frame rate you choose.")
+                HelpLine("Timeline & Playhead", "Slide the timeline under the center playhead, pinch with two fingers to zoom, and tap '+' at the end of clips to append more footage.")
+                HelpLine("Clip tools", "Tap any clip or layer on the timeline to switch the bottom bar to clip tools: Split, Speed Curve, Keyframes, Filters, Chroma Key, Mask, and Blend.")
+                HelpLine("Keyframes & Curves", "Tap the diamond ◇ button on any property to add keyframes, then drag the Bezier curve handles or copy & paste curves across properties.")
+                HelpLine("Audio & Beats", "Tune independent fade-in/out ramps, tap Auto-Detect Beats, or mark beats manually so cuts snap directly to rhythm.")
+                HelpLine("Export", "Export renders locally on this device at verified hardware limits with zero watermarks or ads.")
                 HelpLine("Recovery", "Each project keeps its five most recent saved versions. Open Projects & recovery to go back.")
             }
 

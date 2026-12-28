@@ -36,6 +36,7 @@ internal class LivePreview(
     private var userPreviewSpeed = 1f
     internal val previewEffects: List<Effect> = if (finished) emptyList() else listOf(
         KeyframedRgbMatrix({ activeEdit }, fallbackMatrix = { color }),
+        CutviaVideoShaderEffect({ activeEdit }, dynamic = true),
         KeyframedMatrixTransformation({ activeEdit }),
         BlendModeEffect({ activeEdit }, dynamic = true)
     )
@@ -122,7 +123,7 @@ internal class LivePreview(
         // Opening the same project again is also a way out of an error.
         if (video.playerError != null && next != null) recover()
         val old = current
-        val clipSpeedChanged = edit?.clips?.any { it.speed != 1f } == true
+        val clipSpeedChanged = edit?.clips?.any { it.speed != 1f || it.speedCurve.isActive } == true
         if (old == next && music == live?.music && musicVolume == (live?.musicVolume ?: 0f) && !clipSpeedChanged) return
         current = next
         val changedMusic = music != live?.music
@@ -164,11 +165,11 @@ internal class LivePreview(
                 video.setMediaItem(item.build(), keep.coerceAtMost(clipLen))
             } else {
                 // One window for all clips, so positions, seeking and music sync use timeline time.
-                val clips = listOf(Clip(next.start, end, edit.speed)) + next.extra
+                val clips = edit.clips
                 val sourceFactory = ConcatenatingMediaSource2.Builder().useDefaultMediaSourceFactory(context)
                 clips.forEach { clip ->
                     sourceFactory.add(
-                        MediaItem.Builder().setUri(next.uri).setClippingConfiguration(
+                        MediaItem.Builder().setUri(clip.effectiveSource(edit)).setClippingConfiguration(
                             MediaItem.ClippingConfiguration.Builder()
                                 .setStartPositionMs(clip.start).setEndPositionMs(clip.end).build()
                         ).build(),
@@ -193,10 +194,19 @@ internal class LivePreview(
         }
 
     private var wanted = plainColor
-    private var lastBlendMode = BlendMode.Normal
+    private var lastShaderSig = 0
     private val turns = DrawTurns()
     private val main = android.os.Handler(android.os.Looper.getMainLooper())
     private val nextTurn = Runnable { frameDrawn() }
+
+    private fun shaderSignature(edit: Edit?): Int {
+        if (edit == null) return 0
+        var h = edit.blendMode.hashCode()
+        h = 31 * h + edit.mask.hashCode()
+        h = 31 * h + edit.chromaKey.hashCode()
+        h = 31 * h + edit.layers.filter { it.kind == LayerKind.Effect }.hashCode()
+        return h
+    }
 
     /** The same colors as the export, so the preview shows the picture that will be saved. */
     private fun applyLook(edit: Edit?) {
@@ -209,18 +219,18 @@ internal class LivePreview(
      * change at a time. Changes that arrive meanwhile are not queued: only the newest is drawn.
      */
     private fun giveLook() {
-        val currentBlend = activeEdit?.blendMode ?: BlendMode.Normal
-        val blendChanged = currentBlend != lastBlendMode
+        val currentSig = shaderSignature(activeEdit)
+        val shaderChanged = currentSig != lastShaderSig
         val hasDynamicEffects = activeEdit?.let { it.keyframes.isNotEmpty() || it.clips.any { c -> c.transitionIn != null } } == true
-        if (finished || (!hasDynamicEffects && !blendChanged && wanted.contentEquals(color))) return
+        if (finished || (!hasDynamicEffects && !shaderChanged && wanted.contentEquals(color))) return
         if (video.isPlaying || video.mediaItemCount == 0 || video.playbackState == Player.STATE_IDLE) {
             color = wanted
-            lastBlendMode = currentBlend
+            lastShaderSig = currentSig
             return
         }
         if (!turns.start()) return
         color = wanted
-        lastBlendMode = currentBlend
+        lastShaderSig = currentSig
         redraw()
         // The player reports the frame. The time is only a way out in case it never does.
         main.removeCallbacks(nextTurn)
@@ -252,18 +262,36 @@ internal class LivePreview(
     private fun applyClipSpeed() {
         val edit = activeEdit ?: return
         val pos = video.currentPosition.coerceAtLeast(0L)
-        val clipSpeed = edit.clips[edit.clipAt(pos)].speed
+        val clipIdx = edit.clipAt(pos)
+        val clip = edit.clips[clipIdx]
+        val localOffset = (pos - edit.clipStart(clipIdx)).coerceAtLeast(0L)
+        val normSource = if (clip.sourceLength > 0L) {
+            clip.speedCurve.sourceOffsetMs(localOffset, clip.sourceLength, clip.speed).toFloat() / clip.sourceLength
+        } else 0f
+        val clipSpeed = clip.speedCurve.speedAt(normSource, clip.speed)
         val currentSpeed = video.playbackParameters.speed
         if (lastClipSpeed == 1f && clipSpeed == 1f) {
             userPreviewSpeed = currentSpeed
-            return
-        }
-        if (lastClipSpeed != clipSpeed) {
+        } else if (kotlin.math.abs(lastClipSpeed - clipSpeed) > 0.02f) {
             val base = if (lastClipSpeed > 0f) (currentSpeed / lastClipSpeed) else userPreviewSpeed
             userPreviewSpeed = base.coerceIn(0.25f, 4f)
             val nextSpeed = (userPreviewSpeed * clipSpeed).coerceIn(0.25f, 8f)
             video.setPlaybackSpeed(nextSpeed)
             lastClipSpeed = clipSpeed
+        }
+        // Apply live master audio fade-in / fade-out envelope so fades match export during preview playback.
+        val mix = current ?: return
+        if (!rendered) {
+            val totalLen = edit.effectiveLength.coerceAtLeast(1L)
+            var env = 1f
+            val fIn = edit.effectiveFadeInMs
+            val fOut = edit.effectiveFadeOutMs
+            if (fIn > 0 && pos < fIn) env *= (pos.toFloat() / fIn).coerceIn(0f, 1f)
+            val rem = (totalLen - pos).coerceAtLeast(0L)
+            if (fOut > 0 && rem < fOut) env *= (rem.toFloat() / fOut).coerceIn(0f, 1f)
+            val volTrack = edit.keyframes.firstOrNull { it.property == KeyframeProperty.Volume }
+            if (volTrack != null) env *= volTrack.evaluate(pos, 1f).coerceIn(0f, 2f)
+            video.volume = (mix.originalVolume * env).coerceIn(0f, 1f)
         }
     }
 
