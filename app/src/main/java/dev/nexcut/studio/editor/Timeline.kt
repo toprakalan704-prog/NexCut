@@ -134,8 +134,10 @@ internal fun Timeline(
         ActionIcon(Glyph.Redo, "Redo", tools.editable && tools.canRedo, 36, tools.redo)
         Box(Modifier.size(1.dp, 18.dp).background(Outline))
         ActionIcon(Glyph.Split, "Split at playhead", tools.editable && tools.canSplit, 36, tools.split)
-        ActionIcon(Glyph.Earlier, "Move clip earlier", tools.editable && tools.canMoveEarlier, 34) { tools.move(-1) }
-        ActionIcon(Glyph.Later, "Move clip later", tools.editable && tools.canMoveLater, 34) { tools.move(1) }
+        if (edit.clips.size > 1) {
+            ActionIcon(Glyph.Earlier, "Move clip earlier", tools.editable && tools.canMoveEarlier, 34) { tools.move(-1) }
+            ActionIcon(Glyph.Later, "Move clip later", tools.editable && tools.canMoveLater, 34) { tools.move(1) }
+        }
         Box(Modifier.size(1.dp, 18.dp).background(Outline))
 
         // Magnetic Snap pill

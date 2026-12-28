@@ -33,6 +33,14 @@ class Studio : ComponentActivity() {
         setContent {
             val prefs = remember { getSharedPreferences("cutvia_ui", MODE_PRIVATE) }
             var isDarkTheme by remember { mutableStateOf(prefs.getBoolean("dark_theme", true)) }
+            SideEffect {
+                val bar = if (isDarkTheme) {
+                    SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+                } else {
+                    SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
+                }
+                enableEdgeToEdge(statusBarStyle = bar, navigationBarStyle = bar)
+            }
             NexCutTheme(darkTheme = isDarkTheme) {
                 val state = remember(this) { ViewModelProvider(this)[StudioState::class.java] }
                 val files = remember(this) { EditorFiles(this) }
