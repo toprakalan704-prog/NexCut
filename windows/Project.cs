@@ -16,9 +16,14 @@ public record Source(string Path, string Kind, double Seconds, int Width, int He
 public record Clip(Source Media, double In, double Out, double Rate=1, double Gain=1,
     double Fade=0, int Crop=0, int Turns=0, string Title="", bool Mono=false, bool Dip=false,
     Tone? Sound=null, int Art=0, int Look=0, int Brightness=0, int Contrast=0, int Saturation=0,
-    double Opacity=1, int Motion=0, int Easing=0, int Mask=0, int Blend=0, int TitleAnim=0)
+    double Opacity=1, int Motion=0, int Easing=0, int Mask=0, int Blend=0, int TitleAnim=0,
+    double FadeOut=-1, int SpeedCurve=0, bool ChromaEnabled=false, string ChromaColor="0x00B140",
+    double ChromaSimilarity=0.28, double ChromaBlend=0.10, int VideoFx=0, int TransitionIn=0,
+    double BezierX1=0.42, double BezierY1=0, double BezierX2=0.58, double BezierY2=1,
+    int TitleStyle=0, string TitleColor="white")
 {
-    public double Length => (Out-In)/Rate;
+    public double EffectiveFadeOut => FadeOut>=0?FadeOut:Fade;
+    public double Length => SpeedCurve>0?SpeedRamp.EffectiveDuration(Out-In,SpeedCurve):(Out-In)/Rate;
     public static Clip From(Source source) => new(source,0,source.Kind=="Still"?5:source.Seconds);
     public void Check()
     {
@@ -26,12 +31,40 @@ public record Clip(Source Media, double In, double Out, double Rate=1, double Ga
         if(Art is <0 or >2)throw new InvalidDataException("Unknown overlay.");
         if(Look<0||Look>=Grade.Looks.Length||new[]{Brightness,Contrast,Saturation}.Any(v=>v is <-100 or >100))throw new InvalidDataException("Color values must be between −100 and +100.");
         if(!double.IsFinite(Opacity)||Opacity is <0 or >1)throw new InvalidDataException("Opacity must be between 0% and 100%.");
-        if(Motion is <0 or >4||Easing is <0 or >3||Mask is <0 or >2||Blend is <0 or >3||TitleAnim is <0 or >3)
-            throw new InvalidDataException("Invalid motion, mask, blend or title animation preset.");
+        if(Motion is <0 or >4||Easing is <0 or >4||Mask is <0 or >4||Blend is <0 or >5||TitleAnim is <0 or >3||TitleStyle is <0 or >4)
+            throw new InvalidDataException("Invalid motion, mask, blend or title preset.");
+        if(SpeedCurve is <0 or >5||VideoFx is <0 or >5||TransitionIn is <0 or >4)
+            throw new InvalidDataException("Invalid speed curve, effect, or transition preset.");
+        if(!double.IsFinite(ChromaSimilarity)||ChromaSimilarity is <0.02 or >0.9||!double.IsFinite(ChromaBlend)||ChromaBlend is <0 or >0.5)
+            throw new InvalidDataException("Invalid chroma key settings.");
+        if(!double.IsFinite(BezierX1)||BezierX1 is <0 or >1||!double.IsFinite(BezierX2)||BezierX2 is <0 or >1||!double.IsFinite(BezierY1)||!double.IsFinite(BezierY2))
+            throw new InvalidDataException("Invalid easing curve handles.");
         if (!(In>=0 && Out<=Media.Seconds+.001 && Out-In>=.10 && Rate>=.5 && Rate<=2 &&
-              Gain>=0 && Gain<=2 && Fade>=0 && Fade<=Length/2 && Crop is >=0 and <=40 &&
+              Gain>=0 && Gain<=2 && Fade>=0 && Fade<=Length/2 && EffectiveFadeOut>=0 && EffectiveFadeOut<=Length/2 && Crop is >=0 and <=40 &&
               Turns is >=0 and <4 && Title is {Length: <=120} && !Title.Any(char.IsControl)))
             throw new InvalidDataException("Check trim points, gain, speed, crop and fades. Minimum trim is 0.1 s.");
+    }
+}
+
+/// Shared speed-ramp profiles matching Cutvia Mobile's SpeedCurve presets (evaluated in preview & export).
+public static class SpeedRamp
+{
+    public static readonly string[] Names=["Normal","Montage","Hero","Bullet","Flash In","Flash Out"];
+    public static double[] Segments(int preset)=>preset switch{
+        1=>[1.0,2.5,0.55,2.2,1.0],
+        2=>[1.6,2.4,0.45,0.55,1.8],
+        3=>[2.8,2.6,0.45,0.50,2.4],
+        4=>[2.8,1.5,1.0,0.9,0.9],
+        5=>[0.9,0.9,1.0,1.6,2.8],
+        _=>[1.0]
+    };
+    public static double EffectiveDuration(double sourceSeconds,int preset)
+    {
+        var segs=Segments(preset);
+        double slice=sourceSeconds/segs.Length;
+        double total=0;
+        foreach(var s in segs)total+=slice/s;
+        return Math.Max(0.1,total);
     }
 }
 
@@ -49,7 +82,7 @@ public record Layer(Clip Audio,double Offset)
 }
 
 public record Project(Source[] Bin, Clip[] Clips, Source? Bed=null, double Mix=.25, int Version=2,
-    Layer[]? Layers=null,double Room=0,Credit[]? Credits=null)
+    Layer[]? Layers=null,double Room=0,Credit[]? Credits=null,double[]? BeatMarkers=null,int CanvasAspect=0)
 {
     [System.Text.Json.Serialization.JsonIgnore]
     public Layer[] Tracks => Layers??[];
@@ -240,7 +273,7 @@ static class Local
     }
 }
 
-record UiPrefs(string ThemeMode="System",double MediaWidth=280,double InspectorWidth=315,double TimelineHeight=250,
+record UiPrefs(string ThemeMode="Dark",double MediaWidth=270,double InspectorWidth=330,double TimelineHeight=256,
     bool MediaOpen=true,bool InspectorOpen=true,bool Snap=true,string[]? Recent=null)
 {
     public UiPrefs Sanitized()=>this with{

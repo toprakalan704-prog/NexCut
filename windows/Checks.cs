@@ -156,6 +156,18 @@ static class Checks
         var comic=mix with{Bin=[..mix.Bin,image],Clips=[new Clip(image,0,2,Art:1), new Clip(image,0,2,Art:2)]};
         await Engine.Render(comic,FileAt("comic.mp4"),720,false,4,new Progress<double>(),token);
         Log("PASS comic overlay render with layered audio");
+        // Cutvia v2 Studio feature checks: looks, speed curve, chroma key, video fx, custom bezier motion, fade-out & beats
+        var v2Clip=new Clip(video,0,2.5,Fade:0.25,FadeOut:0.35,Look:6,Motion:1,Easing:4,BezierX1:0.2,BezierY1:1.15,BezierX2:0.35,BezierY2:1.0,
+            SpeedCurve:1,ChromaEnabled:true,ChromaColor:"#008080",ChromaSimilarity:0.25,ChromaBlend:0.1,VideoFx:1,TitleStyle:3,Title:"V2 FX");
+        var v2Proj=new Project([video],[v2Clip],BeatMarkers:[0.5,1.0,1.5,2.0]);
+        Local.Save(v2Proj,FileAt("v2.nexcut"));
+        var v2Loaded=await Local.Open(FileAt("v2.nexcut"),token);
+        Require(v2Loaded.Clips[0].SpeedCurve==1&&v2Loaded.Clips[0].ChromaEnabled&&v2Loaded.Clips[0].VideoFx==1&&
+            v2Loaded.Clips[0].EffectiveFadeOut==0.35&&(v2Loaded.BeatMarkers?.Length??0)==4,"v2 project round trip");
+        await Engine.Render(v2Loaded,FileAt("v2-fx.mp4"),360,false,4,new Progress<double>(),token);
+        Require(new FileInfo(FileAt("v2-fx.mp4")).Length>4096,"v2 speed curve, chroma key, video fx, bezier & fade-out render");
+        var beats=Engine.DetectBeats(Engine.Peaks(FileAt("extract.wav"),400,token),10.0);
+        Require(beats.Length>=5,"v2 audio beat detector finds beats ("+beats.Length+")");
         Require(hash.SequenceEqual(SHA256.HashData(File.ReadAllBytes(video.Path))),"source hash");
     }
 }

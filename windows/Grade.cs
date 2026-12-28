@@ -2,26 +2,34 @@ using System.Text;
 
 namespace NexCut;
 
-/// Color looks and sliders. Same math as Cutvia Mobile (core/Look.kt), written as a 3D LUT for ffmpeg.
+/// Color looks and sliders. Same math as Cutvia Mobile (core/Look.kt), written as a 3D LUT for ffmpeg
+/// AND evaluated directly on pixels to render live filter preview thumbnails in the Inspector.
 static class Grade
 {
-    public static readonly string[] Looks=["None","Vivid","Warm","Cool","Fade"];
+    public static readonly string[] Looks=["None","Vivid","Warm","Cool","Cinema","Teal & Orange","Emerald","Sunset","Noir","Fade"];
     const double R=.2126,G=.7152,B=.0722;
 
     public static bool Neutral(Clip c)=>c.Look==0&&c.Brightness==0&&c.Contrast==0&&c.Saturation==0;
 
     /// Rows of a 3×4 matrix: r' = m[0,0]r + m[0,1]g + m[0,2]b + m[0,3].
-    internal static double[,] Matrix(Clip c)
+    internal static double[,] Matrix(int lookIndex,int brightness=0,int contrast=0,int saturation=0)
     {
-        var look=c.Look switch{
+        var look=lookIndex switch{
             1=>Times(Contrast(1.12),Saturation(1.35)),
             2=>Times(Gain(1.10,1.01,.86),Saturation(1.05)),
             3=>Times(Gain(.88,1,1.12),Saturation(1.02)),
-            4=>Times(Contrast(.80),Saturation(.80)),
+            4=>Times(Contrast(1.18),Times(Gain(1.03,0.99,0.94),Saturation(0.92))),
+            5=>Times(Contrast(1.14),Times(Gain(1.12,0.98,1.08),Saturation(1.18))),
+            6=>Times(Contrast(1.08),Times(Gain(0.90,1.08,0.98),Saturation(1.10))),
+            7=>Times(Contrast(1.06),Times(Gain(1.16,0.96,0.84),Saturation(1.22))),
+            8=>Saturation(0),
+            9=>Times(Contrast(.80),Saturation(.80)),
             _=>Gain(1,1,1)};
-        double exposure=Math.Pow(2,c.Brightness/100d);
-        return Times(Contrast(1+c.Contrast/200d),Times(Gain(exposure,exposure,exposure),Times(Saturation(1+c.Saturation/100d),look)));
+        double exposure=Math.Pow(2,brightness/100d);
+        return Times(Contrast(1+contrast/200d),Times(Gain(exposure,exposure,exposure),Times(Saturation(1+saturation/100d),look)));
     }
+
+    internal static double[,] Matrix(Clip c)=>Matrix(c.Look,c.Brightness,c.Contrast,c.Saturation);
 
     public static string Cube(Clip c,int size=33)
     {

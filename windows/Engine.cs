@@ -117,9 +117,34 @@ static partial class Engine
                 else args.AddRange(["-ss",N(c.In),"-t",N(c.Out-c.In)]);
                 args.AddRange(["-threads","2","-i",s.Path]);
                 string len=N(c.Length);
-                filters.Add(AudioChain(c,i)+$"[a{i}]");
-                if(audioOnly)continue;
-                var v=s.Kind=="Audio"?$"color=c=0x182735:s={width}x{height}:r={fps}:d={len}":$"[{i}:V:0]setpts=(PTS-STARTPTS)/{N(c.Rate)}";
+                if(c.SpeedCurve>0&&s.Kind!="Audio"){
+                    var segs=SpeedRamp.Segments(c.SpeedCurve);
+                    double srcSlice=(c.Out-c.In)/segs.Length;
+                    var aSegs=new List<string>();
+                    var vSegs=new List<string>();
+                    for(int k=0;k<segs.Length;k++){
+                        double t0=k*srcSlice,t1=(k+1)*srcSlice,spd=segs[k];
+                        string at=spd<0.5?$"atempo=0.5,atempo={N(spd/0.5)}":spd>2.0?$"atempo=2.0,atempo={N(spd/2.0)}":$"atempo={N(spd)}";
+                        if(s.Audio)filters.Add($"[{i}:a:0]atrim=start={N(t0)}:end={N(t1)},asetpts=PTS-STARTPTS,aresample=48000,{at}[ra{i}_{k}]");
+                        else filters.Add($"anullsrc=r=48000:cl=stereo,atrim=duration={N(srcSlice/spd)}[ra{i}_{k}]");
+                        aSegs.Add($"[ra{i}_{k}]");
+                        if(!audioOnly){
+                            filters.Add($"[{i}:V:0]trim=start={N(t0)}:end={N(t1)},setpts=(PTS-STARTPTS)/{N(spd)}[rv{i}_{k}]");
+                            vSegs.Add($"[rv{i}_{k}]");
+                        }
+                    }
+                    string aOut=$"{string.Concat(aSegs)}concat=n={segs.Length}:v=0:a=1,aformat=sample_fmts=fltp:channel_layouts=stereo,volume={N(c.Gain)},apad,atrim=duration={len},asetpts=N/SR/TB";
+                    if(c.Fade>0)aOut+=$",afade=in:d={N(c.Fade)}";
+                    if(c.EffectiveFadeOut>0)aOut+=$",afade=out:st={N(Math.Max(0,c.Length-c.EffectiveFadeOut))}:d={N(c.EffectiveFadeOut)}";
+                    filters.Add(aOut+$"[a{i}]");
+                    if(audioOnly)continue;
+                    filters.Add($"{string.Concat(vSegs)}concat=n={segs.Length}:v=1:a=0[vsrc{i}]");
+                }else{
+                    filters.Add(AudioChain(c,i)+$"[a{i}]");
+                    if(audioOnly)continue;
+                }
+                var v=s.Kind=="Audio"?$"color=c=0x182735:s={width}x{height}:r={fps}:d={len}"
+                    :c.SpeedCurve>0?$"[vsrc{i}]null":$"[{i}:V:0]setpts=(PTS-STARTPTS)/{N(c.Rate)}";
                 if(c.Crop>0) v+=$",crop=trunc(iw*{N(1-c.Crop/100d)}/2)*2:trunc(ih*{N(1-c.Crop/100d)}/2)*2";
                 for(int t=0;t<c.Turns;t++)v+=",transpose=clock";
                 string color="";
@@ -136,6 +161,7 @@ static partial class Engine
                         1=>$"pow({pNorm}\\,2)",
                         2=>$"(1-pow(1-{pNorm}\\,2))",
                         3=>$"(3*pow({pNorm}\\,2)-2*pow({pNorm}\\,3))",
+                        4=>$"clip(3*pow(1-{pNorm}\\,2)*{pNorm}*{N(c.BezierY1)}+3*(1-{pNorm})*pow({pNorm}\\,2)*{N(c.BezierY2)}+pow({pNorm}\\,3)\\,-0.4\\,1.4)",
                         _=>pNorm
                     };
                     string zp=c.Motion switch{
@@ -146,17 +172,37 @@ static partial class Engine
                     };
                     v+=$",zoompan={zp}:d=1:s={width}x{height}:fps={fps},setsar=1,format=yuv420p";
                 }
+                if(c.ChromaEnabled&&s.Kind!="Audio"){
+                    string keyHex=System.Text.RegularExpressions.Regex.IsMatch(c.ChromaColor,"^0x[0-9A-Fa-f]{6}$")?c.ChromaColor:"0x00B140";
+                    string despillType=keyHex.Equals("0x0047BB",StringComparison.OrdinalIgnoreCase)?"blue":"green";
+                    v+=$",format=rgba,colorkey={keyHex}:{N(c.ChromaSimilarity)}:{N(Math.Max(0.01,c.ChromaBlend))},despill=type={despillType},format=yuv420p";
+                }
+                if(c.VideoFx!=0&&s.Kind!="Audio"){
+                    v+=c.VideoFx switch{
+                        1=>",rgbashift=rh=6:bh=-6",
+                        2=>",gblur=sigma=1.4,eq=brightness=0.05:saturation=1.12",
+                        3=>",vignette=angle=PI/3.2",
+                        4=>",noise=alls=14:allf=t+u",
+                        _=>",drawgrid=w=0:h=4:t=1:c=black@0.28"
+                    };
+                }
                 if(c.Blend!=0&&s.Kind!="Audio"){
                     v+=c.Blend switch{
                         1=>",curves=all='0/0 0.5/0.62 1/1'",
                         2=>",curves=all='0/0 0.5/0.38 1/1'",
-                        _=>",curves=all='0/0 0.25/0.18 0.75/0.82 1/1'"
+                        3=>",curves=all='0/0 0.25/0.18 0.75/0.82 1/1'",
+                        4=>",curves=all='0/0.06 0.5/0.68 1/1'",
+                        _=>",curves=all='0/0 0.5/0.30 1/0.92'"
                     };
                 }
                 if(c.Mask==1&&s.Kind!="Audio")
                     v+=",drawbox=x=0:y=0:w=iw:h=ih*0.08:color=black@1:t=fill,drawbox=x=0:y=ih*0.92:w=iw:h=ih*0.08:color=black@1:t=fill";
                 else if(c.Mask==2&&s.Kind!="Audio")
                     v+=",vignette=angle=PI/3.5";
+                else if(c.Mask==3&&s.Kind!="Audio")
+                    v+=",format=rgba,geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='if(lte(hypot((X-W/2)/(W*0.36),(Y-H/2)/(H*0.36)),1),255,0)',format=yuv420p";
+                else if(c.Mask==4&&s.Kind!="Audio")
+                    v+=",drawbox=x=0:y=0:w=iw:h=ih*0.24:color=black@1:t=fill,drawbox=x=0:y=ih*0.76:w=iw:h=ih*0.24:color=black@1:t=fill";
                 if(c.Opacity<0.999&&s.Kind!="Audio"){
                     string op=N(c.Opacity);
                     v+=$",lutrgb=r='val*{op}':g='val*{op}':b='val*{op}',format=yuv420p";
@@ -177,7 +223,23 @@ static partial class Engine
                         3=>":alpha='if(lt(t\\,0.45)\\,t/0.45\\,1)'",
                         _=>""
                     };
-                    v+=$",drawtext=fontfile=title.ttf:textfile=t{i}.txt:expansion=none:fontcolor=white:fontsize={height/18}:box=1:boxcolor=black@0.68:boxborderw={height/65}:x=(w-tw)/2:y='{yExpr}'{alphaExpr}";
+                    string titleCol=c.TitleColor is "white" or "#FF5E4D" or "#2DD4BF" or "#FBBF24" or "#38BDF8"?c.TitleColor:"white";
+                    string styleArgs=c.TitleStyle switch{
+                        1=>$":fontcolor={titleCol}:fontsize={height/14}:borderw=4:bordercolor=black@0.9",
+                        2=>$":fontcolor=black:fontsize={height/18}:box=1:boxcolor={titleCol}@0.95:boxborderw={height/55}",
+                        3=>$":fontcolor={titleCol}:fontsize={height/22}:shadowcolor=black@0.75:shadowx=2:shadowy=2",
+                        4=>$":fontcolor=white:fontsize={height/17}:box=1:boxcolor=0x090A0E@0.82:boxborderw={height/55}",
+                        _=>$":fontcolor={titleCol}:fontsize={height/18}:box=1:boxcolor=black@0.68:boxborderw={height/65}"
+                    };
+                    v+=$",drawtext=fontfile=title.ttf:textfile=t{i}.txt:expansion=none{styleArgs}:x=(w-tw)/2:y='{yExpr}'{alphaExpr}";
+                }
+                if(c.TransitionIn>0&&i>0){
+                    var trFade=Math.Min(0.45,c.Length/2);
+                    v+=c.TransitionIn switch{
+                        1 or 2=>$",fade=in:d={N(trFade)}",
+                        3=>$",fade=in:d={N(trFade/2)}",
+                        _=>$",fade=in:d={N(trFade)}"
+                    };
                 }
                 if(c.Dip){
                     var fade=Math.Min(.35,c.Length/2);

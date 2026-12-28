@@ -209,8 +209,9 @@ public partial class Studio
             win.Track.SelectedIndex=1;
             win.StartAt.Text="1";win.EndAt.Text="6";
             win.Caption.Text="Coastal Drive · Cutvia Studio";
-            win.LookBox.SelectedIndex=1;win.MotionBox.SelectedIndex=1;win.EasingBox.SelectedIndex=3;
-            win.TitleAnimBox.SelectedIndex=1;win.Apply(win,new());
+            win.LookBox.SelectedIndex=6;win.MotionBox.SelectedIndex=1;win.EasingBox.SelectedIndex=4;
+            win.TitleAnimBox.SelectedIndex=1;win.TitleStyleBox.SelectedIndex=3;win.Apply(win,new());
+            win.Commit(win.model with{BeatMarkers=[0.8,1.6,2.4,3.2,4.0,4.8]},1);
             win.Track.SelectedIndex=0;
             Local.Save(win.model,At("coastal.nexcut"));
             Local.RememberRecent(At("coastal.nexcut"));
@@ -223,7 +224,11 @@ public partial class Studio
             await Task.Delay(600);
             win.Pause();
             win.Width=1440;win.Height=900;await Task.Delay(400);
+            win.SwitchInspTab(win.TabBtnColor,new());await Task.Delay(250);
             SaveShot("windows-editor.png");
+            win.SwitchInspTab(win.TabBtnMotion,new());await Task.Delay(250);
+            SaveShot("windows-editor-curves.png");
+            win.SwitchInspTab(win.TabBtnColor,new());await Task.Delay(150);
 
             async Task DialogShot(Window dialog,string file){
                 dialog.Owner=win;dialog.ShowActivated=false;dialog.Show();

@@ -13,8 +13,44 @@ static partial class Engine
             if(fx.Treble!=0)s+=$",treble=f=7500:g={N(fx.Treble)}";
         }
         s+=$",aformat=sample_fmts=fltp:channel_layouts=stereo,volume={N(c.Gain)},apad,atrim=duration={N(c.Length)},asetpts=N/SR/TB";
-        if(c.Fade>0)s+=$",afade=in:d={N(c.Fade)},afade=out:st={N(c.Length-c.Fade)}:d={N(c.Fade)}";
+        if(c.Fade>0)s+=$",afade=in:d={N(c.Fade)}";
+        if(c.EffectiveFadeOut>0)s+=$",afade=out:st={N(Math.Max(0,c.Length-c.EffectiveFadeOut))}:d={N(c.EffectiveFadeOut)}";
         return s;
+    }
+
+    /// Deterministic local energy-flux beat detector matching Cutvia Mobile's BeatDetector.
+    public static double[] DetectBeats(double[] peaks,double durationSeconds,double sensitivity=0.55)
+    {
+        if(peaks.Length<8||durationSeconds<=0)return [];
+        double peakMax=0;
+        for(int i=0;i<peaks.Length;i++)if(peaks[i]>peakMax)peakMax=peaks[i];
+        if(peakMax<1e-4)return [];
+        var sens=Math.Clamp(sensitivity,0.05,0.95);
+        var norm=new double[peaks.Length];
+        for(int i=0;i<peaks.Length;i++)norm[i]=Math.Clamp(peaks[i]/peakMax,0,1);
+        var flux=new double[peaks.Length];
+        for(int i=1;i<peaks.Length;i++){
+            double p0=norm[i-1],p1=norm[i];
+            flux[i]=Math.Max(0,p1*p1-p0*p0);
+        }
+        int win=Math.Clamp(peaks.Length/64,6,24);
+        double mult=2.15-sens*1.15,floorVal=0.025*(1.25-sens);
+        var cands=new List<(double t,double v)>();
+        for(int i=1;i<flux.Length-1;i++){
+            double v=flux[i];
+            if(v<=floorVal||v<flux[i-1]||v<flux[i+1])continue;
+            int lo=Math.Max(0,i-win),hi=Math.Min(flux.Length-1,i+win);
+            double sum=0;for(int k=lo;k<=hi;k++)sum+=flux[k];
+            if(v>(sum/(hi-lo+1))*mult&&norm[i]>0.18)
+                cands.Add((i*durationSeconds/peaks.Length,v));
+        }
+        var picked=new List<(double t,double v)>();
+        foreach(var c in cands){
+            if(picked.Count>0&&c.t-picked[^1].t<0.26){
+                if(c.v>picked[^1].v)picked[^1]=c;
+            }else picked.Add(c);
+        }
+        return picked.Take(256).Select(x=>Math.Round(x.t,3)).ToArray();
     }
 
     static void MixAudio(Project p,string work,List<string> args,List<string> filters,int index)

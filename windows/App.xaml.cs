@@ -16,25 +16,32 @@ public partial class App:Application
         IsLightTheme=light;
         if(mode!=null)ActiveThemeMode=mode;
         foreach(var (key,darkHex,lightHex) in new[]{
-            ("Ground","#0E1117","#EFF2F7"),
-            ("Panel","#161A23","#FFFFFF"),
-            ("PanelAlt","#1B202C","#F7F9FC"),
-            ("Field","#1F2634","#E5EAF3"),
-            ("Line","#2C3547","#CFD8E6"),
-            ("Ink","#F3F6FC","#141923"),
-            ("Muted","#98A4B8","#5A657A"),
-            ("Lane","#11151E","#F4F6FA"),
-            ("Brand","#4F6BFF","#4F6BFF"),
-            ("BrandHover","#667EFF","#3B56E8"),
-            ("BrandSoft","#1E294D","#E6EBFF"),
+            ("Ground","#090A0E","#F6F6F3"),
+            ("Panel","#13151D","#FFFFFF"),
+            ("PanelAlt","#171A24","#F0F0EC"),
+            ("Field","#1C1F2B","#ECECE7"),
+            ("Line","#262A3A","#DFDFDA"),
+            ("Ink","#F5F7FA","#14161D"),
+            ("Muted","#8D95A8","#636978"),
+            ("Lane","#0C0E14","#F2F2EE"),
+            ("Brand","#FF5E4D","#DC3B2A"),
+            ("BrandHover","#FF7566","#C13122"),
+            ("BrandSoft","#2C191A","#FBE7E4"),
             ("OnBrand","#FFFFFF","#FFFFFF"),
-            ("Navy","#273452","#364FC7"),
-            ("NavySoft","#7C92FF","#657DFF"),
-            ("Sky","#8AA0FF","#4F6BFF"),
-            ("SectionInk","#94A6FF","#3B55E6"),
-            ("Success","#2EC486","#138A5B"),
-            ("SuccessBg","#152E27","#DCF4EA"),
-            ("Danger","#F05252","#D9383A")
+            ("Navy","#232736","#EAEAE4"),
+            ("NavySoft","#FF8A7D","#DC3B2A"),
+            ("Sky","#2DD4BF","#0D9488"),
+            ("TrackAudio","#2DD4BF","#0D9488"),
+            ("TrackAudioBg","#112826","#E0F5F2"),
+            ("TrackText","#38BDF8","#0284C7"),
+            ("TrackTextBg","#112536","#E0F2FE"),
+            ("TrackFx","#A78BFA","#7C3AED"),
+            ("TrackFxBg","#211A36","#EDE9FE"),
+            ("TrackKeyframe","#FBBF24","#D97706"),
+            ("SectionInk","#FF8577","#DC3B2A"),
+            ("Success","#2DD4BF","#0D9488"),
+            ("SuccessBg","#112826","#E0F5F2"),
+            ("Danger","#FF4D5E","#C81E2B")
         }){
             var brush=new SolidColorBrush((Color)ColorConverter.ConvertFromString(light?lightHex:darkHex));
             brush.Freeze();
@@ -95,7 +102,8 @@ public partial class App:Application
             ClearCache();
             try{Engine.PruneVisuals();}catch(UnauthorizedAccessException){}
             var uiPrefs=Local.LoadPrefs();
-            ApplyTheme(uiPrefs.ThemeMode=="Light"||(uiPrefs.ThemeMode=="System"&&Local.SystemPrefersLight()),uiPrefs.ThemeMode);
+            bool useLight=uiPrefs.ThemeMode=="Light"||(uiPrefs.ThemeMode=="System"&&Local.SystemPrefersLight());
+            ApplyTheme(useLight,uiPrefs.ThemeMode);
             await Engine.Verify();
             ShutdownMode=ShutdownMode.OnMainWindowClose;
             Launch();
