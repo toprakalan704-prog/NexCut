@@ -87,7 +87,9 @@ Every visible button, tab, toggle, and dialog across both Cutvia Android and Cut
 
 ## Half Done / Limitations
 
-- **Physical phone (`R5GYC1NG5FR`) install**: Left untouched as instructed after earlier `INSTALL_FAILED_UPDATE_INCOMPATIBLE` (different debug keystore `ca43460e` on the existing phone install). Nothing on the phone was uninstalled or modified.
+- **Physical phone (`R5GYC1NG5FR`, `SM_S731B`)**:
+  - Recorded old build (`dev.nexcut.studio`, `0.3.0-alpha01`, `versionCode=12`, `CN=Android Debug`, SHA-256 `95cd3fd82cca1975e7da47af05336682ee761c0e5260a717d02fd367cb384a1a`), uninstalled ONLY that package per Teto's approval, and installed the new debug build (`0.3.0-alpha01`, `versionCode=12`, SHA-256 `e2b0b4884716231001e35e6c3e4439642298230434813f5fc1852421ce0e6dcd`).
+  - Launched `dev.nexcut.studio/.Studio` with **zero crashes** in `logcat -b crash`, but the screen was asleep/locked (AOD only), and the phone disconnected from ADB before unlocked on-device screenshots could be captured. Nothing else on the phone was opened, modified, or uninstalled.
 - **Android simultaneous multi-video compositing**: Single primary video track + GPU `CutviaVideoShaderEffect` (Chroma Key, Masks, timed Video Effects, Wipe transitions) + animated Text/Sticker/Image/Video overlay layers work in preview and export; multi-audio layer tracks remain intentionally scoped to the single soundtrack track (`Audio` panel) so preview and export stay 100% identical.
 - **Windows public installer release**: Cutvia Studio runs and exports cleanly locally on Windows 11, while the public site honestly shows `"Windows: coming soon"` until a signed release is approved.
 
@@ -95,5 +97,5 @@ Every visible button, tab, toggle, and dialog across both Cutvia Android and Cut
 
 ## Waiting for Teto
 
-1. **Phone install & App ID**: Your phone (`R5GYC1NG5FR`) and package ID (`dev.nexcut.studio`) were left untouched for your decision.
-2. **Merge / Release / Deploy**: Pushed only to `redesign/editor-v2` (never `main`). No release, website deploy, or merge was performed, and signing keys were never opened.
+1. **Unlocked phone screenshots**: Both new debug builds are installed on `R5GYC1NG5FR`; plug the phone back in unlocked if you want me to open Cutvia & Ozvia on-device, capture real phone screenshots, and check `logcat` live.
+2. **Merge / Release / Deploy / App ID**: Pushed only to `redesign/editor-v2` (never `main`). No release, website deploy, merge, or `applicationId` change (`dev.nexcut.studio`) was performed, and signing keys were never opened.
