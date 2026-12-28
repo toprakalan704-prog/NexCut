@@ -171,7 +171,7 @@ test("offline build renders EN/TR pages, SEO files, real screenshots, and honest
     assert.match(indexHtml, /\/screenshots\/windows-editor\.png/);
     assert.match(indexHtml, /\/screenshots\/windows-home\.png/);
     assert.match(indexHtml, /\/screenshots\/windows-export\.png/);
-    assert.match(indexHtml, /Android Robolectric UI preview/);
+    assert.match(indexHtml, /Real Android 17 emulator capture/);
     assert.match(indexHtml, /"@type":"SoftwareApplication"/);
 
     const windowsHtml = await readFile(join(tmpOut, "windows.html"), "utf8");
@@ -180,7 +180,7 @@ test("offline build renders EN/TR pages, SEO files, real screenshots, and honest
 
     const trIndexHtml = await readFile(join(tmpOut, "tr/index.html"), "utf8");
     assert.match(trIndexHtml, /Videonu kes\. Kontrol sende kalsın\./);
-    assert.match(trIndexHtml, /Android Robolectric arayüz önizlemesi/);
+    assert.match(trIndexHtml, /Gerçek Android 17 emülatör görüntüsü/);
 
     const sitemapXml = await readFile(join(tmpOut, "sitemap.xml"), "utf8");
     assert.match(sitemapXml, /<urlset xmlns="http:\/\/www\.sitemaps\.org\/schemas\/sitemap\/0\.9"/);
