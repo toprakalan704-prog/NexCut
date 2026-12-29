@@ -548,9 +548,9 @@
      </StackPanel>
      <Button Name="HomeNewButton" Style="{StaticResource Primary}" Content="＋  New Project" Padding="14,10" Margin="0,0,0,14" Click="NewProjectFromHome"/>
      <Button Name="HomeNavProjects" Style="{StaticResource NavPill}" Content="Projects" Click="HomeFilterAll"/>
-     <Button Name="HomeNavRecovered" Style="{StaticResource NavPill}" Content="Recovered Drafts" Click="HomeFilterRecovered"/>
-     <Button Name="HomeNavImport" Style="{StaticResource NavPill}" Content="Import Local Media…" Click="HomeImport"/>
-     <Button Name="HomeNavOpen" Style="{StaticResource NavPill}" Content="Open .nexcut File…" Click="HomeOpen"/>
+     <Button Name="HomeNavRecovered" Style="{StaticResource NavPill}" Content="Autosave History" Click="HomeFilterRecovered"/>
+     <Button Name="HomeNavImport" Style="{StaticResource NavPill}" Content="Import Media…" Click="HomeImport"/>
+     <Button Name="HomeNavOpen" Style="{StaticResource NavPill}" Content="Open Project…" Click="HomeOpen"/>
     </StackPanel>
     <StackPanel DockPanel.Dock="Bottom" VerticalAlignment="Bottom">
      <Button Style="{StaticResource NavPill}" Content="Media Hub ↗" Click="Browse"/>
@@ -568,8 +568,8 @@
      <TextBlock Name="HomeSearchHint" Text="Search projects…" Foreground="{DynamicResource Muted}" Margin="12,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False"/>
     </Grid>
     <StackPanel>
-     <TextBlock Text="Cutvia Studio" Style="{StaticResource Title}" FontSize="26"/>
-     <TextBlock Text="Offline darkroom editor · zero watermarks · zero ads · zero cloud uploads" Style="{StaticResource Sub}" Margin="0,3,0,0"/>
+     <TextBlock Text="Projects" Style="{StaticResource Title}" FontSize="26"/>
+     <TextBlock Text="Local darkroom editing · no watermarks · no ads" Style="{StaticResource Sub}" Margin="0,3,0,0"/>
     </StackPanel>
    </DockPanel>
 
@@ -592,58 +592,56 @@
     </UniformGrid>
    </StackPanel>
 
-   <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,12">
+   <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,14">
     <Button Name="HomeTabAll" Style="{StaticResource Accent}" Content="All Projects" Margin="0,0,8,0" Click="HomeFilterAll"/>
     <Button Name="HomeTabRecent" Style="{StaticResource Quiet}" Content="Recent" Margin="0,0,8,0" Click="HomeFilterRecent"/>
-    <Button Name="HomeTabRecovered" Style="{StaticResource Quiet}" Content="Recovered" Margin="0,0,8,0" Click="HomeFilterRecovered"/>
-    <Button Name="HomeEnterEditor" Style="{StaticResource Quiet}" Content="Go to Timeline →" Click="HideHome"/>
+    <Button Name="HomeTabRecovered" Style="{StaticResource Quiet}" Content="Autosaves" Margin="0,0,8,0" Click="HomeFilterRecovered"/>
+    <Button Name="HomeEnterEditor" Style="{StaticResource Quiet}" Content="Back to Timeline →" Click="HideHome"/>
    </StackPanel>
    <DockPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
     <TextBlock DockPanel.Dock="Right" Text="No ads · no watermarks · no paywalls" Style="{StaticResource Sub}"/>
     <TextBlock Name="HomeStorageText" Text="Local storage ready" Style="{StaticResource Sub}"/>
    </DockPanel>
    <ScrollViewer VerticalScrollBarVisibility="Auto">
-    <ItemsControl Name="HomeCards">
-     <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="3"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+    <ItemsControl Name="HomeCards" VerticalAlignment="Top">
+     <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="3" VerticalAlignment="Top"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
      <ItemsControl.ItemTemplate><DataTemplate>
-      <Button Margin="0,0,12,12" Padding="0" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" Background="{DynamicResource Panel}" BorderBrush="{DynamicResource Line}" BorderThickness="1" Click="HomeCardClick" Tag="{Binding}">
+      <Button Margin="0,0,14,14" Padding="0" VerticalAlignment="Top" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Top" Background="{DynamicResource Panel}" BorderBrush="{DynamicResource Line}" BorderThickness="1" Click="HomeCardClick" Tag="{Binding}">
        <StackPanel>
-        <!-- Large real video thumbnail header -->
-        <Border Height="138" CornerRadius="8,8,0,0" Background="{DynamicResource Lane}" ClipToBounds="True">
+        <!-- Crisp 16:9 real video/photo cover thumbnail -->
+        <Border Height="174" CornerRadius="9,9,0,0" Background="{DynamicResource Lane}" ClipToBounds="True">
          <Grid>
           <Border>
            <Border.Background>
             <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-             <GradientStop Color="#191C27" Offset="0"/>
-             <GradientStop Color="#2B1B1D" Offset="1"/>
+             <GradientStop Color="#141720" Offset="0"/>
+             <GradientStop Color="#23191D" Offset="1"/>
             </LinearGradientBrush>
            </Border.Background>
           </Border>
-          <Image Source="{Binding Thumbnail}" Stretch="UniformToFill"/>
+          <Image Source="{Binding Thumbnail}" Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality"/>
           <Border>
            <Border.Background>
             <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-             <GradientStop Color="#33000000" Offset="0"/>
-             <GradientStop Color="#00000000" Offset="0.5"/>
-             <GradientStop Color="#C4090A0E" Offset="1"/>
+             <GradientStop Color="#38000000" Offset="0"/>
+             <GradientStop Color="#00000000" Offset="0.48"/>
+             <GradientStop Color="#CC090A0E" Offset="1"/>
             </LinearGradientBrush>
            </Border.Background>
           </Border>
-          <Border HorizontalAlignment="Left" VerticalAlignment="Top" Margin="8" Background="#CC090A0E" CornerRadius="6" Padding="7,2">
-           <TextBlock Text="{Binding MetaBadge}" Foreground="White" FontSize="10.5" FontWeight="SemiBold"/>
+          <Border HorizontalAlignment="Left" VerticalAlignment="Top" Margin="10" Background="#CC090A0E" CornerRadius="6" Padding="8,3">
+           <TextBlock Text="{Binding MetaBadge}" Foreground="White" FontSize="11" FontWeight="SemiBold"/>
           </Border>
-          <Border HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="8" Background="#CC090A0E" CornerRadius="6" Padding="7,2">
-           <TextBlock Text="{Binding DurationBadge}" Foreground="{DynamicResource TrackAudio}" FontSize="10.5" FontWeight="Bold"/>
+          <Border HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="10" Background="#CC090A0E" CornerRadius="6" Padding="8,3">
+           <TextBlock Text="{Binding DurationBadge}" Foreground="White" FontSize="11" FontWeight="Bold"/>
           </Border>
          </Grid>
         </Border>
-        <StackPanel Margin="12,10,12,11">
-         <TextBlock Text="{Binding Title}" FontFamily="{StaticResource HeadFont}" FontWeight="Bold" FontSize="14.5" TextTrimming="CharacterEllipsis"/>
+        <StackPanel Margin="14,11,14,12">
+         <TextBlock Text="{Binding Title}" FontFamily="{StaticResource HeadFont}" FontWeight="Bold" FontSize="15" TextTrimming="CharacterEllipsis"/>
          <DockPanel Margin="0,5,0,0">
           <TextBlock DockPanel.Dock="Right" Text="{Binding Updated}" Style="{StaticResource Sub}" Margin="8,0,0,0" VerticalAlignment="Center"/>
-          <Border Background="{DynamicResource SuccessBg}" CornerRadius="5" Padding="6,2" HorizontalAlignment="Left">
-           <TextBlock Text="{Binding StatusBadge}" Foreground="{DynamicResource Success}" FontSize="10.5" FontWeight="SemiBold"/>
-          </Border>
+          <TextBlock Text="{Binding StatusBadge}" Style="{StaticResource Sub}" Foreground="{DynamicResource Muted}" FontSize="11.5" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
          </DockPanel>
         </StackPanel>
        </StackPanel>

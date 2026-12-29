@@ -16,17 +16,18 @@ public partial class Studio:Window
     sealed class HomeCardItem:INotifyPropertyChanged
     {
         ImageSource? thumb;
+        string meta,status,duration;
         public string Title {get;}
-        public string MetaBadge {get;}
-        public string StatusBadge {get;}
-        public string DurationBadge {get;set;}
+        public string MetaBadge {get=>meta;set{meta=value;PropertyChanged?.Invoke(this,new(nameof(MetaBadge)));}}
+        public string StatusBadge {get=>status;set{status=value;PropertyChanged?.Invoke(this,new(nameof(StatusBadge)));}}
+        public string DurationBadge {get=>duration;set{duration=value;PropertyChanged?.Invoke(this,new(nameof(DurationBadge)));}}
         public string Updated {get;}
         public string ActionKind {get;}
         public string? TargetPath {get;}
         public ImageSource? Thumbnail {get=>thumb;set{thumb=value;PropertyChanged?.Invoke(this,new(nameof(Thumbnail)));}}
         public event PropertyChangedEventHandler? PropertyChanged;
         public HomeCardItem(string title,string meta,string status,string duration,string updated,string kind,string? path)
-        {Title=title;MetaBadge=meta;StatusBadge=status;DurationBadge=duration;Updated=updated;ActionKind=kind;TargetPath=path;}
+        {Title=title;this.meta=meta;this.status=status;this.duration=duration;Updated=updated;ActionKind=kind;TargetPath=path;}
     }
 
     Project model=Project.Empty;
@@ -168,6 +169,16 @@ public partial class Studio:Window
 
     // Home Dashboard + Real Thumbnails
     int homeThumbEpoch;
+    Task homeThumbTask=Task.CompletedTask;
+    internal Task WaitForHomeThumbnails()=>homeThumbTask;
+    static string AspectBadge(int aspect)=>aspect switch{1=>"9:16",2=>"1:1",3=>"4:5",_=>"16:9"};
+    static string PrettyProjectName(string path)
+    {
+        var raw=Path.GetFileNameWithoutExtension(path).Replace('-',' ').Replace('_',' ').Trim();
+        if(string.IsNullOrEmpty(raw))return "Untitled Project";
+        return string.Join(' ',raw.Split(' ',StringSplitOptions.RemoveEmptyEntries)
+            .Select(w=>char.ToUpperInvariant(w[0])+(w.Length>1?w[1..]:"")));
+    }
     internal void ShowHome(object s,RoutedEventArgs e)
     {
         if(job!=null){Note("Home is available after the current job finishes.");return;}
@@ -220,36 +231,56 @@ public partial class Studio:Window
         HomeTabRecovered.Style=homeFilter=="Recovered"?activeStyle:quietStyle;
         var query=HomeSearch.Text.Trim();
         var cards=new List<HomeCardItem>();
-        if(homeFilter is "All" or "Recovered"){
-            if(File.Exists(Local.Recovery)){
-                var dt=File.GetLastWriteTime(Local.Recovery);
-                cards.Add(new HomeCardItem("Current Autosave Draft","Recovery · Local","Instant Recovery","Local",dt.ToString("MMM d, HH:mm"),"Open",Local.Recovery));
+        var recentPaths=(Local.LoadPrefs().Recent??[])
+            .Where(File.Exists)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        var revisions=Local.Revisions().ToArray();
+        bool hasRecovery=File.Exists(Local.Recovery);
+        int autosaveCount=(hasRecovery?1:0)+revisions.Length;
+
+        if(homeFilter is "All" or "Recent"){
+            for(int i=0;i<recentPaths.Count;i++){
+                var path=recentPaths[i];
+                var dt=File.GetLastWriteTime(path);
+                // Group local autosaves neatly under the most recent project instead of showing separate snapshot cards.
+                string sub=(i==0&&autosaveCount>0)
+                    ?$"{autosaveCount} autosave{(autosaveCount==1?"":"s")} saved"
+                    :"Local project";
+                cards.Add(new HomeCardItem(PrettyProjectName(path),"16:9",sub,"0:00",dt.ToString("MMM d, HH:mm"),"Open",path));
             }
-            int revNum=1;
-            foreach(var rev in Local.Revisions().Take(3)){
-                var dt=File.GetLastWriteTime(rev);
-                cards.Add(new HomeCardItem($"Autosave Snapshot #{revNum++}","SHA-256 Verified","Auto-Recovered","Revision",dt.ToString("MMM d, HH:mm"),"Open",rev));
+            // Only show a standalone draft card if there is an unsaved autosave and no saved recent projects yet.
+            if(recentPaths.Count==0&&hasRecovery){
+                var dt=File.GetLastWriteTime(Local.Recovery);
+                string sub=autosaveCount>1?$"{autosaveCount} autosaves":"Unsaved draft";
+                cards.Add(new HomeCardItem("Untitled Project","16:9",sub,"0:00",dt.ToString("MMM d, HH:mm"),"Open",Local.Recovery));
             }
         }
-        if(homeFilter is "All" or "Recent"){
-            foreach(var path in (Local.LoadPrefs().Recent??[]).Where(File.Exists)){
-                var dt=File.GetLastWriteTime(path);
-                cards.Add(new HomeCardItem(Path.GetFileNameWithoutExtension(path),".nexcut project","Saved Locally","Project",dt.ToString("MMM d, HH:mm"),"Open",path));
+        if(homeFilter=="Recovered"){
+            if(hasRecovery){
+                var dt=File.GetLastWriteTime(Local.Recovery);
+                string sub=revisions.Length>0?$"Latest draft · {revisions.Length} older version{(revisions.Length==1?"":"s")}":"Latest local draft";
+                cards.Add(new HomeCardItem("Current Draft","16:9",sub,"0:00",dt.ToString("MMM d, HH:mm"),"Open",Local.Recovery));
+            }
+            int idx=1;
+            foreach(var rev in revisions.Take(5)){
+                var dt=File.GetLastWriteTime(rev);
+                cards.Add(new HomeCardItem($"Earlier Version #{idx++}","16:9","Local backup","0:00",dt.ToString("MMM d, HH:mm"),"Open",rev));
             }
         }
         if(cards.Count==0&&string.IsNullOrEmpty(query)){
-            cards.Add(new HomeCardItem("Blank Timeline Project","1080p · 2K · 4K","Ready · Local","Start fresh","Now","New",null));
-            cards.Add(new HomeCardItem("Import Local Media","MP4 · MOV · WAV · PNG","Zero Uploads","Drop or browse","PC","Import",null));
-            cards.Add(new HomeCardItem("Open Existing Project",".nexcut v1 / v2","Relink Supported","Browse PC","Disk","BrowseFile",null));
+            cards.Add(new HomeCardItem("New Timeline","16:9","Start from scratch","Blank","Now","New",null));
+            cards.Add(new HomeCardItem("Import Media","MP4 · MOV · PNG","Videos, photos & audio","Browse","PC","Import",null));
+            cards.Add(new HomeCardItem("Open Project",".nexcut","Resume a saved file","Open","Disk","BrowseFile",null));
         }
         if(!string.IsNullOrEmpty(query))
             cards=cards.Where(c=>c.Title.Contains(query,StringComparison.OrdinalIgnoreCase)||c.MetaBadge.Contains(query,StringComparison.OrdinalIgnoreCase)).ToList();
         HomeCards.ItemsSource=cards;
-        _=LoadHomeCardThumbnails(cards,++homeThumbEpoch);
+        homeThumbTask=LoadHomeCardThumbnails(cards,++homeThumbEpoch);
         try{
             var root=Path.GetPathRoot(Local.Root)??"C:\\";
             double freeGb=new DriveInfo(root).AvailableFreeSpace/1073741824.0;
-            HomeStorageText.Text=$"Local storage: {freeGb:0.#} GB available on {root.TrimEnd('\\')} · No cloud upload required";
+            HomeStorageText.Text=$"Local storage: {freeGb:0.#} GB free on {root.TrimEnd('\\')} · Stays on this PC";
         }catch{HomeStorageText.Text="Local storage ready";}
     }
     async Task LoadHomeCardThumbnails(List<HomeCardItem> cards,int epoch)
@@ -262,12 +293,16 @@ public partial class Studio:Window
                 var bytes=await File.ReadAllBytesAsync(card.TargetPath);
                 var proj=JsonSerializer.Deserialize<Project>(bytes);
                 if(proj==null||proj.Clips==null||proj.Clips.Length==0)continue;
-                card.DurationBadge=$"{proj.Clips.Length} clip{(proj.Clips.Length==1?"":"s")} · {Time(proj.Duration)}";
+                card.MetaBadge=AspectBadge(proj.CanvasAspect);
+                card.DurationBadge=Time(proj.Duration);
+                string clipText=$"{proj.Clips.Length} clip{(proj.Clips.Length==1?"":"s")}";
+                if(card.StatusBadge.Contains("autosave"))card.StatusBadge=$"{clipText} · {card.StatusBadge}";
+                else if(card.StatusBadge=="Local project")card.StatusBadge=clipText;
                 var firstVisual=proj.Clips.FirstOrDefault(c=>c.Media.Kind!="Audio"&&File.Exists(c.Media.Path));
                 if(firstVisual!=null){
-                    var png=await Engine.Thumbnail(firstVisual.Media,firstVisual.In+(firstVisual.Out-firstVisual.In)*0.25,CancellationToken.None);
+                    var png=await Engine.Thumbnail(firstVisual.Media,firstVisual.In+(firstVisual.Out-firstVisual.In)*0.30,CancellationToken.None);
                     if(png!=null&&epoch==homeThumbEpoch){
-                        card.Thumbnail=Picture(png,240);
+                        card.Thumbnail=Picture(png,480);
                     }
                 }
             }catch{}

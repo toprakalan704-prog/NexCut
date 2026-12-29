@@ -199,10 +199,11 @@ public partial class Studio
                 png.Save(output);
             }
             var mediaPaths=new List<string>{At("test.mp4"),At("bed.wav")};
-            if(File.Exists(At("harbour.jpg")))mediaPaths.Insert(0,At("harbour.jpg"));
-            if(File.Exists(At("nightfall.jpg")))mediaPaths.Insert(0,At("nightfall.jpg"));
+            if(File.Exists(At("harbour.jpg")))mediaPaths.Add(At("harbour.jpg"));
+            if(File.Exists(At("nightfall.jpg")))mediaPaths.Add(At("nightfall.jpg"));
             await win.LoadFiles([..mediaPaths]);
-            win.Bin.SelectedIndex=win.Bin.Items.Count-2;
+            // Add test.mp4 again as Clip 2 so StartAt=1..EndAt=6 stays valid and Coastal Drive uses the sunset video thumbnail!
+            win.Bin.SelectedIndex=0;
             win.Add(win,new());
             int audioIdx=Array.FindIndex(win.model.Bin,s=>s.Kind=="Audio");
             if(audioIdx>=0){win.Bin.SelectedIndex=audioIdx;win.Soundtrack(win,new());}
@@ -213,8 +214,21 @@ public partial class Studio
             win.TitleAnimBox.SelectedIndex=1;win.TitleStyleBox.SelectedIndex=3;win.Apply(win,new());
             win.Commit(win.model with{BeatMarkers=[0.8,1.6,2.4,3.2,4.0,4.8]},1);
             win.Track.SelectedIndex=0;
-            Local.Save(win.model,At("coastal.nexcut"));
-            Local.RememberRecent(At("coastal.nexcut"));
+            // Save 3 distinct real local projects so Home showcases grouped autosaves + real thumbnails!
+            if(File.Exists(At("nightfall.jpg"))){
+                var nightSrc=await Engine.Probe(At("nightfall.jpg"),default);
+                var nightProj=new Project([nightSrc],[NexCut.Clip.From(nightSrc) with{Out=6}],CanvasAspect:2);
+                Local.Save(nightProj,At("nightfall-loop.nexcut"));
+                Local.RememberRecent(At("nightfall-loop.nexcut"));
+            }
+            if(File.Exists(At("harbour.jpg"))){
+                var harbSrc=await Engine.Probe(At("harbour.jpg"),default);
+                var harbProj=new Project([harbSrc],[NexCut.Clip.From(harbSrc) with{Out=8}],CanvasAspect:1);
+                Local.Save(harbProj,At("harbour-reel.nexcut"));
+                Local.RememberRecent(At("harbour-reel.nexcut"));
+            }
+            Local.Save(win.model,At("coastal-drive.nexcut"));
+            Local.RememberRecent(At("coastal-drive.nexcut"));
             for(int i=0;i<300&&(win.BedWave.Data==null||win.clipThumbs.Any(t=>t.Background is not ImageBrush));i++)await Task.Delay(100);
             win.FitTimeline(win,new());win.Seek.Value=2.5;
             win.Track.SelectedIndex=1;
@@ -235,16 +249,16 @@ public partial class Studio
                 await Task.Delay(500);SaveShot(file,dialog);dialog.Close();
             }
             var info=await Engine.Analyze(win.model,default);
-            await DialogShot(new ExportDialog(info,win.model.Duration,true,default),"windows-export.png");
+            await DialogShot(new ExportDialog(info,win.model.Duration,true,default,win.model.CanvasAspect),"windows-export.png");
 
             win.ShowShortcuts(win,new());await Task.Delay(300);SaveShot("windows-shortcuts.png");win.HideShortcuts(win,new());
 
-            win.ShowHome(win,new());await Task.Delay(400);SaveShot("windows-home.png");
+            win.ShowHome(win,new());await win.WaitForHomeThumbnails();await Task.Delay(350);SaveShot("windows-home.png");
             win.Theme(win,new());await Task.Delay(300);SaveShot("windows-home-light.png");
             win.HideHome(win,new());
             win.GuidesToggle.IsChecked=true;win.ToggleGuides(win,new());
             await Task.Delay(400);SaveShot("windows-editor-light.png");
-            await DialogShot(new ExportDialog(info,win.model.Duration,true,default),"windows-export-light.png");
+            await DialogShot(new ExportDialog(info,win.model.Duration,true,default,win.model.CanvasAspect),"windows-export-light.png");
             win.Close();return;
         }
         if(mode=="--window-demo"){
@@ -323,9 +337,9 @@ public partial class Studio
             await win.Work("Exporting 720p MP4…",ct=>win.Render(outMp4,720,true,ct,exportSettings));
             await Task.Delay(3500);
             // Save project & briefly show Home card with real thumbnail
-            Local.Save(win.model,At("demo-project.nexcut"));
-            Local.RememberRecent(At("demo-project.nexcut"));
-            win.ShowHome(win,new());await Task.Delay(3500);
+            Local.Save(win.model,At("coastal-drive.nexcut"));
+            Local.RememberRecent(At("coastal-drive.nexcut"));
+            win.ShowHome(win,new());await win.WaitForHomeThumbnails();await Task.Delay(3500);
             Log("PASS windows demo export: "+outMp4);
             win.Close();return;
         }

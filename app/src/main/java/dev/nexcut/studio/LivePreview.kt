@@ -87,6 +87,7 @@ internal class LivePreview(
     private var music: String? = null
     private var musicVolume = 0f
     private var rendered = false
+    private var hasDrawnFrame = false
     var scrubbing = false
         private set
     private var lastRealignAt = 0L
@@ -108,7 +109,15 @@ internal class LivePreview(
                 // Scrub seeks are followed by the throttled tick instead of one music seek per event.
                 if (!scrubbing) sync(true)
             }
-            override fun onRenderedFirstFrame() = frameDrawn()
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                if (playbackState == Player.STATE_READY && !video.playWhenReady && !scrubbing && !hasDrawnFrame) {
+                    redraw()
+                }
+            }
+            override fun onRenderedFirstFrame() {
+                hasDrawnFrame = true
+                frameDrawn()
+            }
             // The drawing area keeps one size (see FixedSurface), so this only comes when it is made anew,
             // for example after returning to the app. A paused video has to draw its frame again then.
             override fun onSurfaceSizeChanged(width: Int, height: Int) {
@@ -186,6 +195,7 @@ internal class LivePreview(
         song.volume = if (this.rendered && !scrubbing) 0f else effectiveMusicVol
         if (changedVideo) {
             pause()
+            hasDrawnFrame = false
             // Same video with new cuts (split, trim, undo, redo): stay at the playhead.
             val keep = if (old?.uri == next.uri) video.currentPosition.coerceAtLeast(0) else 0L
             val item = MediaItem.Builder().setUri(next.uri)
